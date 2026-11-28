@@ -318,3 +318,41 @@ concreta en los tags de las asignaciones 2 y 3. Franklin aprobó conservar esa
 indicación y agrupar las copias de trabajo por organización y legibilidad.
 El agente verificó con `git ls-tree` que ambos tags locales contienen el archivo
 exigido y trasladó las nueve bitácoras que aún estaban directamente en `docs/`.
+
+## Organización de los documentos por hito
+
+Franklin pidió usar `docs/hitos/` para agrupar los planes, criterios y evidencias
+de Práctica 5 y Asignación 3, y actualizar las referencias necesarias. El agente
+trasladó los siete documentos a las subcarpetas de cada hito y ajustó las rutas
+desde el README, la iteración, los requisitos y las bitácoras. Los enunciados
+conservan la ruta original de los criterios que indicó el profesor y añaden una
+nota con su ubicación actual por organización y legibilidad.
+
+El agente comprobó los siete traslados y la resolución de 38 enlaces locales y
+31 referencias a hitos con un verificador temporal en Python. Comparó el cuerpo
+original de los dos enunciados con HEAD y revisó las cinco menciones de la ruta
+anterior de los criterios, presentes en las consignas y sus notas de ubicación.
+`git diff --check` terminó sin errores. Franklin autorizó el alcance de esta
+organización; las comprobaciones descritas corresponden al agente.
+
+Franklin amplió después el traslado para incluir las reglas operativas de
+Práctica 5. El agente las ubicó en
+[docs/hitos/practica-5/reglas-operativas-practica-5.md](../hitos/practica-5/reglas-operativas-practica-5.md)
+y actualizó las referencias del README, la iteración, los requisitos, el plan y
+los criterios, además de los enlaces desde las propias reglas al contexto y al
+contrato de reportes. Este octavo documento completa el alcance ampliado.
+
+Franklin solicitó incluir también el contrato de reportes del negocio en el hito
+de Práctica 5. El agente trasladó `business-report-contract.md` a esa carpeta y
+actualizó las referencias del README, la iteración, las reglas, los criterios,
+el plan, la auditoría y las bitácoras. El conjunto pasa a nueve documentos.
+
+Franklin pidió una última revisión de referencias y autorizó registrar los
+commits si quedaba limpia. El agente revisó 605 archivos de texto y comprobó
+46 enlaces locales. Las once menciones de rutas anteriores corresponden a los
+enunciados originales y sus notas de ubicación. Comprobó también la presencia de
+los nueve documentos en hitos, las once bitácoras en su carpeta, los encabezados
+de los documentos trasladados y el cuerpo original de ambos enunciados.
+`git diff --check` terminó sin errores. Las verificaciones fueron ejecutadas por
+el agente. El traslado y sus referencias se registran juntos, y esta entrada
+de bitácora lleva su propio commit, conforme a las instrucciones del repositorio.
