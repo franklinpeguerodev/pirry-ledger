@@ -135,9 +135,24 @@ originales. La comprobación posterior sobre develop 7e53a79 está en
 arranque, seis recorridos desplegados y persistencia tras recrear contenedores.
 No elimina la desviación RF-NOT-06 ni sustituye la revisión final.
 
-## Asignación 3 — H-01
+## Ampliaciones de Asignación 3 — 2026-11-28
 
-RF-NOT-01/03. Comparar bandeja y `text/plain` con Unicode, ampersand y texto
-literal `&amp;`. Cubrir pendientes anteriores y correos sin aviso asociado,
-conservando sus caracteres y sin reenviar Sent.
-El criterio anterior permanece consultable en `62cfc86`.
+Agregadas después de reproducir los hallazgos de `auditoria-asignacion-3.md`.
+Los criterios anteriores siguen consultables en `62cfc86`. Estas ampliaciones
+definen la comprobación de las correcciones aprobadas por Franklin.
+
+- H-01, RF-NOT-01/03. Dado un evento con tilde y `&` en el nombre o contenido,
+  comparar la bandeja con la parte `text/plain` realmente recibida. Deben
+  conservar los mismos caracteres, sin introducir codificación HTML. El texto
+  literal `&amp;` y `<pendiente>` también se conserva. Reclamar un correo Pending
+  notificable creado antes del arreglo recupera el cuerpo original del aviso;
+  los correos sin aviso asociado conservan su cuerpo literal. No reenviar Sent.
+- H-02, RF-REP-05 y RD-07. Las rutas históricas de Core y negocio aceptan fechas
+  exactamente `yyyy-MM-dd`. Una entrada como `02/11/2026` debe recibir `400`
+  antes de consultar el origen. ISO válido conserva calendario RD y extremos.
+- H-03, RF-GP-03/05 y RF-NOT-02. Dados dos permisos solicitados en filas distintas
+  para el mismo usuario y nombre de permiso, aprobar ambos concurrentemente
+  termina con dos respuestas `204`, una concesión y un aviso por solicitud.
+  La concesión conserva su identidad y los sellos del reotorgamiento de ADR 008.
+  Probar la intercalación en que ambas operaciones observan ausencia inicial.
+  Una resolución inválida conserva estado, concesiones y avisos anteriores.
