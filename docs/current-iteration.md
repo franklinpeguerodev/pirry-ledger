@@ -2,6 +2,13 @@
 
 ## Current work
 
+Franklin authorized documentation corrections and atomic commits after the
+static comparison of c8cc3fa with production code. Current work on
+docs/organize-logbooks aligns API examples, architecture, schema, implementation
+status and state-machine documentation with that code and accepted ADR amendments.
+Verification distinguishes static checks from historical runtime evidence.
+No implementation decision is open for this documentation correction.
+
 PRs 118 (planning), 119 (audit), 120 (H-01), 122 (typed H-02) and 123 (H-03)
 are integrated. PR 121 was closed without merging and replaced at Franklin's
 request. Integrated candidate: develop `ae6842db6e1fbc3cc6755a31ff21aa12cae1de26`.

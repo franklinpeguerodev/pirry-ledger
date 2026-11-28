@@ -2017,11 +2017,15 @@ Desde ADR 013 **no hay alta pública**. El alta la hace un Administrador con
 existe. La decisión y sus alternativas están en
 `docs/adr/013-admin-created-users.md`.
 
+Reutiliza `$branch.id` de la sucursal física creada en el paso 8. El alta exige
+una sucursal activa y física, además de nombre, correo y contraseña.
+
 ```powershell
 $alta = @{
     name = 'Ana'
     email = 'ana@ejemplo.com'
     password = 'abc12345'
+    branchId = $branch.id
 } | ConvertTo-Json
 
 Invoke-RestMethod -Uri http://localhost:8090/api/admin/users -Method Post `
@@ -3031,8 +3035,10 @@ solicitud nueva es de la semana 10 (RF-NEG-07).
 
 ### 3.12 Operaciones del negocio protegidas por acceso (RF-NEG-02, RF-NEG-06, RF-GP-01, RD-06)
 
-Todo lo de esta sección se ejecutó contra la API levantada con los pasos 1 a 7 y
-PostgreSQL local, y las salidas son reales. Las rutas viven en
+Las salidas históricas de esta sección se obtuvieron contra PostgreSQL local.
+Los ejemplos de petición se ajustaron al contrato actual mediante revisión del
+código; esta corrección documental requiere una nueva ejecución HTTP para
+renovar su evidencia. Las rutas viven en
 `Src/Business/PirryLedger.Business/PirryLedger.Business.Api/` (RD-01) y solo
 traducen HTTP a un caso de uso (RD-02). El acceso no se decide en el endpoint:
 cada ruta declara **qué operación es** con `WithAccess(Operation.X)` y el filtro
@@ -3068,7 +3074,9 @@ comprobación: el conjunto de roles del sistema es cerrado —`Administrator` y
 `Standard`—, así que `AnySession` significa «cualquiera de los dos» y el conjunto
 de roles admitidos es el conjunto completo de roles que existen. Exigir un rol
 concreto dejaría fuera al otro y rompería el uso real: el cajero y el
-Administrador leen las mismas facturas.
+Administrador acceden según el alcance del repositorio. El Estándar consulta
+sus propias facturas de su sucursal; el Administrador tiene alcance global
+(ADR 025). Las consultas de deudas tienen su contrato por sucursal (ADR 027).
 
 #### Preparación
 
@@ -3102,13 +3110,17 @@ function Pedir([string]$metodo, [string]$ruta, $cabeceras, $cuerpo) {
 
 $estHeaders = @{ Authorization = "Bearer $tokenDelEstandar" }
 $adminHeaders = @{ Authorization = "Bearer $tokenDelAdministrador" }
-$combo = @{ isDelivery = $false; items = @(@{ name = 'Combo'; unitPrice = 500; quantity = 1 }) }
+$producto = Invoke-RestMethod -Uri "$base/api/admin/products" -Method Post `
+    -Headers $adminHeaders -ContentType 'application/json' `
+    -Body (@{ name = 'Combo'; description = 'Producto para la prueba'; price = 500 } | ConvertTo-Json)
+$combo = @{ isDelivery = $false; items = @(@{ productId = $producto.id; quantity = 1 }) }
 ```
 
 #### Emitir, cobrar y anular con permiso (RF-NEG-02, RF-NEG-06, RF-GP-01)
 
-El recorrido completo del permiso son cinco llamadas: cobrar, intentar anular,
-volver a intentarlo, aprobar y anular.
+El recorrido emite y cobra una factura, solicita la anulación, comprueba el
+rechazo del segundo intento y aprueba la solicitud. La aprobación anula la
+factura automáticamente (ADR 022).
 
 ```powershell
 $r = Pedir Post '/api/billing/invoices' $estHeaders $combo
@@ -3658,7 +3670,7 @@ criterio y qué rol exige cada uno. Todos piden `Authorization: Bearer <token>`.
 
 | Método | Ruta | Qué hace |
 |---|---|---|
-| `POST` | `/api/billing/invoices` | Emite una factura seleccionando productos activos. Cuerpo `{"isDelivery":false,"items":[{"productId":"<guid>","quantity":1}]}`. Responde `201` con la factura y conserva el nombre/precio aplicados. |
+| `POST` | `/api/billing/invoices` | Exige `Standard` y toma su sucursal de la sesión. Emite una factura seleccionando productos activos. Cuerpo `{"isDelivery":false,"items":[{"productId":"<guid>","quantity":1}]}`. Responde `201` con la factura y conserva el nombre/precio aplicados. |
 | `POST` | `/api/billing/invoices/{id}/collect` | Cobra la factura. Cuerpo `{"payments":[{"method":"Cash","amount":500,"receivedAmount":600}]}`. Responde `200`. |
 | `POST` | `/api/billing/invoices/{id}/debt` | Deja la factura en deuda. Cuerpo `{"debtorName":"Ana Perez","payments":[]}`. Responde `200`. |
 | `PUT` | `/api/billing/invoices/{id}/items` | Reemplaza los ítems de una factura emitida y guarda el historial. Responde `200`. |
@@ -3675,7 +3687,7 @@ criterio y qué rol exige cada uno. Todos piden `Authorization: Bearer <token>`.
 
 | Método | Ruta | Qué hace |
 |---|---|---|
-| `POST` | `/api/admin/users` | Crea un usuario y encola el email de activación. Cuerpo `{"name":"...","email":"...","password":"..."}`, sin `role`. Responde `201` con el `id`. |
+| `POST` | `/api/admin/users` | Crea un usuario y encola el email de activación. Cuerpo `{"name":"...","email":"...","password":"...","branchId":"<guid de sucursal física activa>"}`, sin `role`. Responde `201` con el `id`. |
 | `GET` | `/api/admin/users` | Lista usuarios con role y status. Exige Administrador. |
 | `POST` | `/api/admin/users/{id}/role` | Cambia el role de otro usuario. Exige Administrador. |
 | `POST` | `/api/admin/users/{id}/deactivate` | Desactiva otro usuario e invalida sus sesiones. Exige Administrador. |
