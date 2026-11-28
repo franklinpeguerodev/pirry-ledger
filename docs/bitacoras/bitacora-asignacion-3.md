@@ -309,3 +309,12 @@ El cierre documental quedó registrado en `0d17f6d`,
 `Record final acceptance for H-01, H-02 and H-03 (RD-12)`. Antes de registrar
 ambos commits se revisaron estado y diff preparado; `git diff --staged --check`
 terminó sin errores. Este segundo commit conserva la bitácora separada.
+
+## Organización de las bitácoras después de la entrega
+
+Franklin pidió reunir las once bitácoras y actualizar los documentos que las citan.
+Al revisar los enunciados, el agente detectó que el profesor exigió una ruta
+concreta en los tags de las asignaciones 2 y 3. Franklin aprobó conservar esa
+indicación y agrupar las copias de trabajo por organización y legibilidad.
+El agente verificó con `git ls-tree` que ambos tags locales contienen el archivo
+exigido y trasladó las nueve bitácoras que aún estaban directamente en `docs/`.
