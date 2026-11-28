@@ -1,4 +1,7 @@
 # PirryLedger — verificación manual completa de la Práctica 2.
+# Guion histórico de la etiqueta practica-2. El registro público y los
+# resultados esperados corresponden a esa versión. Para el alta vigente
+# por un Administrador, usa PirryLedger.Host.http (ADR 013).
 #
 # Qué es este archivo: el guion que recorre, contra la API real, todo lo que la
 # Práctica 2 pide comprobar. Está ordenado en las mismas secciones del brief
