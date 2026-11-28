@@ -46,3 +46,11 @@ las nueve rutas históricas de Core y negocio. El formato ajeno responde 400 ant
 de abrir la lectura. Se conservan las reglas de rango y calendario RD.
 Se agrega la regresión `PruebasDeFormatoDeFechaEnReportes`. La autorización conserva las decisiones
 existentes de audiencia, agrupación, persistencia y límites entre módulos.
+
+## Revisión de H-02 solicitada por Franklin — 2026-11-28
+
+Franklin cerró el PR 121 sin integrarlo y pidió revertir el parseo manual de
+fechas en los manejadores. Se conservan el contrato `yyyy-MM-dd` y las regresiones.
+La sustitución autorizada mueve esa conversión al enlace tipado de parámetros
+de Reports.Api. Este punto de reversión restaura temporalmente el comportamiento
+anterior para demostrar el fallo; no modifica la decisión de agregación o calendario.

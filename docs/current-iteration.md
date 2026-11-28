@@ -13,6 +13,11 @@ H-03 remains on its separate branch. Preserve the integrated audit and logbook.
 The isolated H-02 branch passed 736 tests before incorporating H-01.
 The combined H-01/H-02 tree passed 740 tests, zero failed or skipped.
 Franklin explicitly authorized syncing H-02, publishing it and opening its PR.
+PR 121 was closed without merging. Franklin rejected manual date parsing inside
+handlers and explicitly requested reverting it and using typed ISO parameter
+binding. The endpoint implementation from 2b815fc is reverted; its 27 regression
+cases are retained. This temporary reversion is not a delivery candidate.
+No implementation decision remains open for this replacement.
 Historical audit branch: chore/assignment-3-audit, starting at develop 62cfc86.
 Local and Codespace suites passed 709 tests. Codespace log has no NU1900.
 H-01 plain-text mail encoding, H-02 non-ISO report dates and H-03 concurrent

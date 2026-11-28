@@ -66,3 +66,11 @@ Las ocho rutas históricas de negocio exigen exactamente `yyyy-MM-dd` para from
 y to, conforme al contrato publicado. El rechazo de otro formato ocurre en la
 frontera HTTP antes de abrir la lectura. La ruta de jornadas abiertas conserva
 su consulta sin rango. Se mantienen agregación SQL, calendario y paginación.
+
+## Revisión de H-02 solicitada por Franklin — 2026-11-28
+
+Franklin cerró el PR 121 sin integrarlo y pidió revertir el parseo manual de
+fechas en los manejadores. Se conservan el contrato `yyyy-MM-dd` y las regresiones.
+La sustitución autorizada mueve esa conversión al enlace tipado de parámetros
+de Reports.Api. Este punto de reversión restaura temporalmente el comportamiento
+anterior para demostrar el fallo; no modifica la decisión de agregación o calendario.

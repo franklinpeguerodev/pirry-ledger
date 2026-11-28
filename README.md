@@ -1,13 +1,11 @@
 # Pirry Ledger
 
-## Corrección H-02 — Asignación 3
+## Revisión de H-02 — Asignación 3
 
-Las nueve rutas históricas de reportes exigen fechas exactamente `yyyy-MM-dd`.
-Otros formatos reciben 400 antes de abrir la lectura. Se conservan los rangos,
-el calendario RD y la agregación existente. La regresión xUnit incluye 27 casos
-de rechazo sin lectura ni cambios. H-01 se conserva desde el PR 120 integrado.
-La solución con H-01 y H-02 pasó **740 pruebas**, cero fallidas y omitidas,
-con `dotnet test pirry-ledger.slnx --configuration Release -v q`.
+Franklin cerró el PR 121 sin integrarlo y pidió revertir el parseo manual de
+fechas en los manejadores. Esta reversión conserva las regresiones del hallazgo.
+La sustitución autorizada usará enlace de parámetros ISO tipados en Reports.Api.
+La corrección H-01 integrada se conserva. Este punto de reversión no es una entrega.
 
 ## Corrección H-01 — Asignación 3
 
