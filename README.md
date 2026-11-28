@@ -3232,8 +3232,11 @@ Pedir Post "/api/billing/invoices/$delivery/not-delivered" $estHeaders $null | O
 
 $r = Pedir Post '/api/billing/invoices' $estHeaders $combo
 $editable = ($r.Cuerpo | ConvertFrom-Json).id
+$productoEditado = Invoke-RestMethod -Uri "$base/api/admin/products" -Method Post `
+    -Headers $adminHeaders -ContentType 'application/json' `
+    -Body (@{ name = 'Combo nuevo'; description = 'Producto para la edición'; price = 700 } | ConvertTo-Json)
 Pedir Put "/api/billing/invoices/$editable/items" $estHeaders `
-    @{ items = @(@{ name = 'Combo nuevo'; unitPrice = 700; quantity = 1 }) } | Out-Null
+    @{ items = @(@{ productId = $productoEditado.id; quantity = 1 }) } | Out-Null
 
 Pedir Get "/api/billing/invoices/$editable/edits" $adminHeaders $null | Out-Null
 Pedir Get "/api/billing/invoices/$editable/edits" $estHeaders $null | Out-Null
