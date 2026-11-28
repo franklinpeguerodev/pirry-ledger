@@ -32,7 +32,7 @@ public sealed class NotificationDeliveryStore(NotificationsDbContext context, IC
         if (inserted == 1 && email)
         {
             context.EmailQueueItems.Add(EmailQueueItem.ForNotification(id, recipient.UserId,
-                recipient.Email, notification.Subject, System.Net.WebUtility.HtmlEncode(notification.Body), createdAtUtc));
+                recipient.Email, notification.Subject, notification.Body, createdAtUtc));
             await context.SaveChangesAsync(cancellationToken);
         }
     }

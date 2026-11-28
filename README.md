@@ -1,5 +1,83 @@
 # Pirry Ledger
 
+## Aceptación integrada — Asignación 3
+
+Los PR 119, 120, 122 y 123 están integrados en `develop`. El agente verificó el
+commit `ae6842db6e1fbc3cc6755a31ff21aa12cae1de26` desde un clon limpio del Codespace:
+compilación sin advertencias ni errores y **753 pruebas aprobadas**, cero fallidas
+y omitidas. Docker se reconstruyó desde ese mismo commit y pasaron los seis
+frentes acumulados, SMTP hacia Mailpit, fechas inválidas y concurrencia real.
+La sesión, documento, ventas y cierre persistieron al recrear contenedores
+conservando volúmenes. Evidencia en la [auditoría](docs/auditoria-asignacion-3.md).
+
+Franklin revisó los PR y los resultados del agente; confirmó que no ejecutó
+comandos. Sus decisiones y la explicación de los casos omitidos están en la
+[bitácora](docs/bitacora-asignacion-3.md). Este cierre documental está preparado
+para su revisión. La etiqueta `asignacion-3` y la entrega requieren su autorización.
+
+## Corrección H-03 — Concesiones concurrentes
+
+PostgreSQL resuelve la concesión por usuario y permiso mediante un upsert
+parametrizado dentro de la transacción. Reotorgar conserva el identificador y
+actualiza fecha, autor y la copia seguida por EF. ADR 035 complementa ADR 008.
+Las regresiones `PruebasDeConcesionConcurrente` cubren la creación concurrente
+y el reotorgamiento de una entidad ya seguida. H-01 y H-02 integradas se conservan.
+La suite conjunta pasó **753 pruebas**, cero fallidas y omitidas, con
+`dotnet test pirry-ledger.slnx --configuration Release`. Windows emitió NU1900.
+
+## Corrección H-02 — Enlace de fechas ISO
+
+Las nueve rutas históricas de reportes reciben parámetros `IsoDate` definidos
+en Reports.Api. ASP.NET llama a su `TryParse` antes de ejecutar el manejador.
+Acepta exactamente `yyyy-MM-dd` con cultura invariante. Los casos de uso siguen
+recibiendo `DateOnly`; conservan las reglas de rango, calendario y agregación.
+Un formato inválido produce `400` y el JSON con mensaje en español de la frontera
+de errores común. No se convierten cadenas ni se lanza una excepción de formato
+desde los manejadores.
+
+La suite previa con H-01 y la sustitución de H-02 pasó **751 pruebas**,
+cero fallidas y omitidas. Los 27 casos de regresión originales se conservan.
+Se agregan siete pruebas unitarias de `IsoDate` y cuatro casos HTTP de error en
+español con ambas configuraciones de `ThrowOnBadRequest`. Windows emitió NU1900.
+El PR 121 anterior fue cerrado sin integrar y su implementación de parseo manual
+se revirtió a petición de Franklin. La revisión está en la bitácora.
+
+## Corrección H-01 — Asignación 3
+
+Los correos notificables conservan el cuerpo original de texto plano. Al reclamar
+un Pending creado antes del arreglo, la cola recupera el texto del aviso asociado.
+Los correos sin aviso conservan su cuerpo literal y Sent sigue terminal.
+`PruebasDeTextoPlanoEnCola` cubre cuatro casos. La solución con H-01 pasó 713
+pruebas; las 742 corresponden a la composición anterior a la revisión de H-02.
+
+## Auditoría — Asignación 3
+
+La auditoría de `62cfc86` reprodujo tres hallazgos, contenido HTML visible en
+correos de texto plano, formatos ambiguos de fechas en reportes y conflicto de
+concesiones al aprobar solicitudes distintas concurrentemente.
+Evidencia, gravedad, requisitos y planes de corrección en
+[auditoria-asignacion-3.md](docs/auditoria-asignacion-3.md). La política de canales
+aprobada en ADR 023/024 sigue siendo la referencia funcional.
+
+En el Codespace de prueba, con Python 3 y la composición activa configurada desde
+`.env.example`, ejecutar desde la raíz del repositorio en su terminal Bash.
+
+```sh
+python3 scripts/audit/assignment-3.py --case all
+```
+
+El script crea sucursal, usuario, solicitudes, avisos y correos sintéticos y
+muestra JSON de lo observado. Conserva esos datos. Para sincronizar la carrera
+de concesiones toma un bloqueo temporal de ocho segundos sobre la tabla de
+concesiones del entorno de pruebas. La autenticación usa la configuración de
+ejemplo y la activación se recibe en Mailpit.
+
+Franklin aprobó las tres correcciones y el upsert atómico con ADR 035.
+Cada arreglo y su bitácora están registrados en commits separados. El PR 121
+fue cerrado y sustituido por el enlace tipado del PR 122. Los resultados de
+709, 742 y 751 pruebas describen etapas anteriores; la aceptación integrada
+vigente es la de 753 pruebas indicada al inicio.
+
 ## Revisión acumulada — Práctica 5
 
 Las funcionalidades están integradas en develop. El 26 de noviembre de 2026
@@ -1804,24 +1882,22 @@ estado y con el checklist de la rúbrica.
 
 ### Pruebas
 
+Desde la raíz de un clon limpio, este único comando restaura y ejecuta toda la suite:
+
 ```powershell
-dotnet test pirry-ledger.slnx
+dotnet test pirry-ledger.slnx --configuration Release
 ```
 
-Un solo comando, desde un clon limpio, ejecuta **las seis** suites y ninguna
-necesita base de datos ni servidor SMTP: AccessControl (155), Notifications (12),
-Permissions (52), Business (220), Documentos (40) e Integración (4). Son **483
-pruebas** en total.
-Las cuatro primeras cubren la máquina de estados de la solicitud, los casos de
-uso, los repositorios y la máquina de estados de `Invoice` con una prueba por
-fila de sus tablas. La suite de integración (sección
-[3.13](#313-integración-real-entre-business-y-permissions-rf-neg-06))
-usa las piezas reales de Business y Permissions sobre EF Core en memoria y
-demuestra las dos caras de la anulación. Todas usan un reloj falso (RD-12).
+En `ae6842d` se aprobaron **753 pruebas** en siete proyectos: AccessControl (172),
+Notifications (78), Permissions (60), Reports (30), Business (366),
+Documentos (40) e Integración (7). Cero fallidas y omitidas. Son pruebas xUnit
+con dobles y reloj falso donde corresponde, sin base de datos ni SMTP reales
+y sin arrancar el Host (RD-12). La integración Business/Permissions usa EF Core
+en memoria. Las regresiones H-01/02/03 están incluidas en ese mismo comando.
 
-Termina con todas las pruebas superadas y ninguna con error. El envío SMTP real
-y la lectura de sus credenciales desde variables de entorno se verifican
-manualmente con `--send-mail`, más abajo.
+El clon nuevo del Codespace compiló sin advertencias ni errores con SDK 10.0.403.
+Las comprobaciones PostgreSQL, SMTP y persistencia se ejecutaron por separado
+sobre Docker; sus resultados están en la auditoría de Asignación 3.
 
 ### Defectos
 

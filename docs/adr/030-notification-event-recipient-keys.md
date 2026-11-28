@@ -62,3 +62,11 @@ no vacío. PostgreSQL exige NOT NULL y rechaza UUID vacío, sin valor predetermi
 Esto sustituye la columna opcional anterior. La alternativa de conservar null y
 agruparlo en reportes fue descartada por Franklin. No se reconstruye una sucursal
 histórica usando la asignación actual. Inventario previo: cero solicitudes.
+
+## Corrección aprobada de Asignación 3 — H-01
+
+Franklin autorizó la corrección el 2026-11-28. Se conserva el cuerpo original al
+encolar. Al reclamar un pendiente notificable anterior, se toma el texto del aviso
+asociado. Los mensajes sin aviso conservan su cuerpo literal y Sent sigue terminal.
+Se agrega la regresión `PruebasDeTextoPlanoEnCola`. La autorización conserva las decisiones
+existentes de audiencia, agrupación, persistencia y límites entre módulos.

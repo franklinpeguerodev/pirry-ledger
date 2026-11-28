@@ -59,3 +59,31 @@ Las pruebas separan cálculo, acceso, SQL real y consistencia concurrente.
 El proveedor Billing es opcional para la composición del Core. Su ausencia
 produce un rechazo 404 controlado al consultar reportes del negocio. Se conserva
 la dependencia unidireccional y la ejecución independiente de los módulos Core.
+
+## Corrección aprobada de Asignación 3 — H-02
+
+Las ocho rutas históricas de negocio exigen exactamente `yyyy-MM-dd` para from
+y to, conforme al contrato publicado. El rechazo de otro formato ocurre en la
+frontera HTTP antes de abrir la lectura. La ruta de jornadas abiertas conserva
+su consulta sin rango. Se mantienen agregación SQL, calendario y paginación.
+
+## Revisión de H-02 solicitada por Franklin — 2026-11-28
+
+Franklin cerró el PR 121 sin integrarlo y pidió revertir el parseo manual de
+fechas en los manejadores. Se conservan el contrato `yyyy-MM-dd` y las regresiones.
+La sustitución autorizada mueve esa conversión al enlace tipado de parámetros
+de Reports.Api. Este punto de reversión restaura temporalmente el comportamiento
+anterior para demostrar el fallo; no modifica la decisión de agregación o calendario.
+
+## Sustitución de H-02 mediante enlace tipado — 2026-11-28
+
+Por instrucción de Franklin, `IsoDate` pertenece exclusivamente a Reports.Api.
+Su `TryParse` exige `yyyy-MM-dd` con cultura invariante y devuelve false ante
+una entrada inválida. ASP.NET realiza el enlace de from y to antes del manejador.
+Este entrega sus valores DateOnly al caso de uso, sin analizar cadenas.
+
+Los fallos de enlace usan la frontera común de errores del API y conservan 400
+y JSON con mensaje seguro en español, tanto si el framework lanza una excepción
+de petición inválida como si responde directamente con 400. No se añaden filtros,
+middleware, paquetes ni reglas de negocio en presentación. El rango y el calendario
+siguen bajo los casos de uso. Se conserva el contrato HTTP y la agregación SQL.

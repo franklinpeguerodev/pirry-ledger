@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using PirryLedger.Core.AccessControl.Api;
 using PirryLedger.Core.Contracts.Auth;
+using PirryLedger.Core.Reports.Api.Binding;
 using PirryLedger.Core.Reports.Application;
 
 namespace PirryLedger.Core.Reports.Api;
@@ -11,12 +12,12 @@ public static class EndpointRegistration
 {
     public static IEndpointRouteBuilder MapReports(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet("/api/reports/permission-requests", async (DateOnly from, DateOnly to,
+        endpoints.MapGet("/api/reports/permission-requests", async (IsoDate from, IsoDate to,
             Guid[]? branchIds, GetPermissionRequestReport report, CancellationToken cancellationToken) =>
         {
             try
             {
-                var result = await report.ExecuteAsync(from, to, branchIds ?? [], cancellationToken);
+                var result = await report.ExecuteAsync(from.Value, to.Value, branchIds ?? [], cancellationToken);
                 return Results.Ok(result);
             }
             catch (ArgumentException error)

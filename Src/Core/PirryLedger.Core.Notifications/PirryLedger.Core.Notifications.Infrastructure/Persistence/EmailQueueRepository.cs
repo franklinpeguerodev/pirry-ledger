@@ -30,14 +30,16 @@ internal sealed class EmailQueueRepository : IEmailQueueRepository
         ResetTracking();
         var emails = await _context.EmailQueueItems
             .FromSqlInterpolated($$"""
-                UPDATE not_email_queue
+                UPDATE not_email_queue AS queued
                 SET status = {{(int)EmailStatus.Processing}},
-                    attempts = attempts + 1,
+                    body = COALESCE((SELECT notice.body FROM not_notifications AS notice
+                        WHERE notice.id = queued.notification_id), queued.body),
+                    attempts = queued.attempts + 1,
                     last_attempt_at_utc = {{attemptedAtUtc}},
                     status_changed_at_utc = {{attemptedAtUtc}}
-                WHERE id = {{id}} AND status = {{(int)EmailStatus.Pending}}
-                    AND attempts < {{EmailQueueItem.MaximumAttempts}}
-                RETURNING *;
+                WHERE queued.id = {{id}} AND queued.status = {{(int)EmailStatus.Pending}}
+                    AND queued.attempts < {{EmailQueueItem.MaximumAttempts}}
+                RETURNING queued.*;
                 """)
             .ToListAsync(cancellationToken);
 
