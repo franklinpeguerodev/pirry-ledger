@@ -25,22 +25,58 @@ registrarán al ejecutarse en la auditoría. Esta entrada documenta la preparaci
 
 ## Hallazgos
 
-Se registra debajo el hallazgo de esta rama y sus seis campos. La auditoría
-general y los demás hallazgos se preparan en sus ramas correspondientes.
+El agente ejecutó la auditoría el 2026-11-28, sobre `62cfc86` en el Codespace
+autorizado. Compilación, suite y sondeos se detallan en `auditoria-asignacion-3.md`.
+La suite local y la del Codespace pasaron 709 pruebas. Las verificaciones descritas
+en estas entradas fueron realizadas por el agente. La comprobación personal de
+Franklin queda pendiente de que él comunique su resultado.
 
-| Campo | Información por registrar |
-|---|---|
-| Hallazgo | H-XX, título, gravedad y motivo, requisito/criterio y evidencia reproducible. |
-| Qué se pidió | Instrucción o criterio original, fuente y SHA de Práctica 5. |
-| Qué entregó el agente | Comportamiento observado, comando, esperado/obtenido y SHA. |
-| Por qué pasó | Explicación revisada por Franklin sobre criterio ausente/ambiguo, instrucción incompleta o revisión insuficiente. |
-| Corrección | Autor, instrucción real si fue delegada, archivos, commit, prueba nueva y fallo anterior/paso posterior. Verificaciones del agente y de Franklin con atribución y comandos. |
-| Qué cambias | Cambio aplicado al contexto o criterios, ruta y commit donde se comprueba. |
+### H-01 — Entidades HTML visibles en correo de texto plano
 
-Las instrucciones y verificaciones personales de Franklin se incorporan cuando
-él las proporciona. Cada entrada acompaña el PR de su hallazgo en un commit propio.
+- **Hallazgo.** Gravedad media, contenido alterado en avisos de RF-NOT-01/03.
+- **Qué se pidió.** La matriz de `criterios-notificaciones-reportes.md` en
+  `62cfc86` pide verificar destinatarios y canales conforme a la política de negocio.
+- **Qué entregó el agente.** `NotificationDeliveryStore` codifica el cuerpo como
+  HTML y el transporte lo envía como texto plano. El script versionado mostró
+  `Auditoría &` en bandeja y `Auditor&#237;a &amp;` en Mailpit para el mismo evento.
+- **Por qué pasó.** El agente identifica una omisión de cobertura, los criterios
+  y las pruebas de publicación comprobaban canales y cantidades y omitían el
+  contraste del contenido Unicode realmente recibido. Franklin debe confirmar
+  su explicación de la revisión original.
+- **Corrección.** El agente la implementó después de que Franklin respondió «sí»
+  a aprobar los tres planes y el ADR. Conserva texto al encolar y recupera el
+  aviso original al reclamar pendientes anteriores. `PruebasDeTextoPlanoEnCola`
+  compila sobre `62cfc86` y falla por contenido codificado; después pasa sus cuatro
+  casos. La suite aislada pasó 713 pruebas. SMTP real conservó Unicode y el
+  literal `&amp;`; el legado terminó Sent/1 y no se duplicó. Verificó el agente.
+  Rama `fix/h-01-plain-text-notifications`; arreglo `5760cbbbd3c0`,
+  bitácora `3b3ea5c108ed`.
+- **Qué cambias.** Se agregó el criterio H-01 a los criterios de notificaciones,
+  con comparación de bandeja y parte `text/plain`, tildes y `&`.
 
-## H-03 — Conflicto al crear concesiones concurrentes
+### H-02 — Formatos ambiguos de fechas aceptados por reportes
+
+- **Hallazgo.** Gravedad media, RF-REP-05 y RD-07, formato ajeno al contrato aceptado.
+- **Qué se pidió.** `business-report-contract.md` exige `yyyy-MM-dd`. Los criterios
+  RF-REP-05 de `62cfc86` piden rechazar rangos inválidos y respetar sus extremos.
+- **Qué entregó el agente.** Enlace automático a `DateOnly`. Las dos peticiones
+  del script con `02/11/2026` y `02/12/2026` respondieron `200` y consultaron
+  del 11 al 12 de febrero. La evidencia conserva ambas rutas y fechas devueltas.
+- **Por qué pasó.** El agente identifica un criterio incompleto, faltaba rechazar
+  un formato que el analizador considera válido pero que el contrato excluye.
+  Las pruebas anteriores validaban orden y obligatoriedad del rango. Franklin
+  debe confirmar su explicación de por qué la revisión original lo dejó pasar.
+- **Corrección.** El agente aplicó el análisis exacto aprobado por Franklin en
+  las nueve rutas históricas. `PruebasDeFormatoDeFechaEnReportes` falló sus 27
+  casos sobre el código anterior por recibir OK, y pasó después con BadRequest,
+  sin lectura ni cambios. Suite aislada 736. HTTP real devolvió 400 en Core y
+  negocio; ISO válido conservó ventas. Verificó el agente.
+  Rama `fix/h-02-report-date-format`; arreglo `2b815fc52f4e`,
+  bitácora `2cf4cb3f55df`.
+- **Qué cambias.** El criterio H-02 exige rechazar fechas ambiguas con `400` antes
+  de consultar el origen, conservando el calendario RD para ISO válido.
+
+### H-03 — Conflicto al crear concesiones concurrentes
 
 - **Hallazgo.** Gravedad media, RF-GP-03/05 y flujo RF-NOT-02. Dos solicitudes
   distintas del mismo permiso y usuario producen respuestas `204` y `500`.
@@ -62,25 +98,147 @@ Las instrucciones y verificaciones personales de Franklin se incorporan cuando
   después; el caso de reotorgamiento seguido conserva compatibilidad. Suite
   aislada 711. PostgreSQL real respondió 204/204 y dejó una concesión, dos Applied
   y dos avisos. Verificó el agente. Rama `fix/h-03-concurrent-permission-grants`;
-  arreglo `45c5478628a6`.
+  arreglo `45c5478628a6`, bitácora `53faa3d007e6`.
 - **Qué cambias.** El criterio H-03 añade dos solicitudes distintas con ausencia
   inicial de concesión, dos aprobaciones concurrentes, una concesión y dos avisos.
 
-### Aceptación conjunta complementaria
+## Atribución y revisión personal pendientes
 
-El agente verificó los seis frentes en la composición reconstruida del Codespace.
-El documento conservó identificador y SHA-256 después de down/up sin borrar
-volúmenes. La venta ISO conservó una factura y 100 de efectivo. H-01 conservó
-también un Pending legado sin duplicación y H-03 dejó una concesión, dos Applied
-y dos avisos en PostgreSQL real. Evidencia conjunta en la rama de auditoría.
-La prueba de esta rama por sí sola se distingue del árbol conjunto de 742 tests.
+Cada PR de corrección distingue lo verificado por el agente de las
+comprobaciones personales que Franklin comunique.
 
-### Autorización y registro
+| Campo | Información por registrar |
+|---|---|
+| Hallazgo | H-XX, título, gravedad y motivo, requisito/criterio y evidencia reproducible. |
+| Qué se pidió | Instrucción o criterio original, fuente y SHA de Práctica 5. |
+| Qué entregó el agente | Comportamiento observado, comando, esperado/obtenido y SHA. |
+| Por qué pasó | Explicación revisada por Franklin sobre criterio ausente/ambiguo, instrucción incompleta o revisión insuficiente. |
+| Corrección | Autor, instrucción real si fue delegada, archivos, commit, prueba nueva y fallo anterior/paso posterior. Verificaciones del agente y de Franklin con atribución y comandos. |
+| Qué cambias | Cambio aplicado al contexto o criterios, ruta y commit donde se comprueba. |
 
-Franklin autorizó crear los commits después de recibir la evidencia de
-pruebas y aceptación. El agente creó el arreglo `45c5478628a684928b288bdf079a6d11fe4b705c`,
-con padre exacto `62cfc86148368396354dbee657adf370e782a274`. La regresión
-final ya se ejecutó sobre ese código padre, falló por comportamiento y
-pasó con el arreglo. Esta entrada se registra en un commit separado.
-La autorización y la revisión de evidencia no se atribuyen como pruebas
-personales ejecutadas por Franklin. La publicación sigue pendiente.
+Las instrucciones y verificaciones personales de Franklin se incorporan cuando
+él las proporciona. Cada entrada acompaña el PR de su hallazgo en un commit propio.
+
+## Verificación conjunta de las correcciones
+
+El agente ejecutó `dotnet test pirry-ledger.slnx --configuration Release -v q`
+en el Codespace, 742 aprobadas, cero fallidas y omitidas. Reconstruyó con
+`docker compose --env-file .env.example up --build -d` y repitió los tres casos
+mediante `python3 scripts/audit/assignment-3.py --case all`.
+Se comprobaron los seis frentes y la persistencia después de recrear contenedores,
+con evidencia detallada en `auditoria-asignacion-3.md`. Windows emitió NU1900.
+Franklin autorizó y dirigió estas correcciones, pero aún no comunicó sus pruebas
+personales ni su reflexión sobre la revisión inicial. Esos campos conservan
+esa atribución pendiente. Franklin aprobó crear los commits y el agente
+registró un arreglo y una bitácora por hallazgo. No se publicaron PR ni etiqueta.
+
+## Autorización para registrar la evidencia
+
+Franklin respondió «si esta todo probado y garantizado si» a la propuesta de
+registrar auditoría, arreglos y bitácoras separados. El agente aclaró que las
+pruebas ejecutadas respaldan los cambios y no constituyen garantía absoluta
+de ausencia de errores. Se mantuvo el alcance de esa aprobación, creación
+de commits locales. Los seis SHA de arreglos/bitácoras están en la auditoría.
+
+## Comprobación adicional desde clon nuevo
+
+El agente creó una copia nueva del repositorio en el Codespace, comprobó que
+partía limpia de `62cfc86`, sin archivos de restauración previos ni .env, y aplicó
+solo Src, Tests y ADR de los commits autorizados. Verificó los bytes contra los
+blobs Git. Ejecutó `dotnet build pirry-ledger.slnx --configuration Release` y
+`dotnet test pirry-ledger.slnx --configuration Release`. Resultado, compilación
+sin advertencias ni errores y 742 aprobadas, cero fallidas y cero omitidas.
+La copia de ensayo conserva los cambios aplicados como diff. La integración del
+candidato de entrega sigue pendiente. No se atribuye esta prueba a Franklin.
+
+## Registro de la auditoría
+
+El agente registró la auditoría, criterios y evidencia en el commit
+`8bca0d6724474070121649bd56ec67719f19cdf6`, con aprobación de Franklin.
+Esta bitácora se incorpora en el commit siguiente, conservando la
+separación exigida por el flujo del repositorio. No se publica la rama
+ni se integra develop como parte de esta autorización.
+
+## Preparación del PR H-01 después de la auditoría
+
+Franklin comunicó que aprobó el PR 119 y autorizó abrir el siguiente. El agente
+comprobó que 119 está integrado en develop, commit `2291226`, y preparó H-01.
+La rama conserva los commits `5760cbbbd3c0` y `3b3ea5c108ed` y sus pruebas xUnit.
+Se conciliaron README, contexto, criterios y bitácora para preservar la auditoría
+integrada y los tres hallazgos. El código de producción y la regresión H-01 no
+cambian durante esa conciliación. La comprobación de los commits originales y
+su padre conserva las evidencias ya registradas.
+
+Franklin autorizó expresamente sincronizar H-01 e incorporar develop para
+abrir su PR. El agente creó el commit de sincronización `392fafe51f11b5998a6f0e04e33f50226c3f1398`.
+Antes de sincronizar, se ejecutó
+`dotnet test pirry-ledger.slnx --configuration Release -v q`.
+Pasaron 713 pruebas, cero fallidas. La sincronización conserva idénticos
+Src, Tests, global.json y solución respecto a `3b3ea5c108ed`. La diferencia
+de develop desde `62cfc86` también era documental. Windows emitió NU1900.
+La conciliación conserva los tres hallazgos y las referencias originales.
+La autorización corresponde a la rama H-01; su PR queda para revisión.
+
+## Preparación del PR H-02 después de H-01
+
+Franklin comunicó que aprobó H-01 y autorizó continuar con el siguiente PR.
+El agente comprobó que el PR 120 está integrado en develop en `1709d6f`.
+H-02 conserva el arreglo `2b815fc52f4e` y su bitácora `2cf4cb3f55df`.
+La conciliación propuesta preserva la auditoría integrada, H-01 y las tres
+entradas de hallazgo. La regresión H-02 mantiene sus 27 casos HTTP xUnit sin
+base de datos ni SMTP reales. Se mantiene el formato ISO publicado y los ADR
+033 y 034. La suite combinada pasó 740 pruebas, cero fallidas y omitidas.
+
+Franklin autorizó expresamente sincronizar H-02 con develop, comprobar la
+suite, publicar la rama y abrir su PR. El agente creó la sincronización
+`b7bd7d406c083e8276ee973c50ffc3c3417ea850`. Se ejecutó
+`dotnet test pirry-ledger.slnx --configuration Release -v q` con el árbol
+combinado antes de crear ese commit: 740 aprobadas, cero fallidas y omitidas.
+Windows emitió NU1900 al consultar el índice de vulnerabilidades NuGet.
+Se cotejaron los archivos de producción y pruebas con sus commits originales.
+H-01 y la auditoría integradas se conservan; la corrección H-03 sigue aparte.
+La sincronización se hizo en H-02. La fusión de su PR en develop y el
+siguiente PR quedan sujetos a la autorización de Franklin.
+
+## H-02 — Revisión solicitada por Franklin y enlace tipado
+
+- **Hallazgo.** Se conserva H-02, gravedad media, RF-REP-05 y RD-07. La revisión
+  adicional trata la organización del arreglo de ese mismo hallazgo.
+- **Qué se pidió.** Franklin cuestionó el parseo de datos en los parámetros del
+  manejador. Después indicó: «cerre el pr revierte ese commit y hazlo como debe ser».
+  La propuesta previa era un tipo IsoDate de Reports.Api con TryParse estricto.
+- **Qué entregó el agente.** La implementación anterior rechazaba formatos ajenos
+  al contrato, pero llamaba ParseDate desde los manejadores de las nueve rutas.
+  Franklin cerró el PR 121 sin integrarlo. Su implementación de endpoints se
+  revirtió en `f28388e97c891f4f993c61c7cd73bc9e54c7d968`, conservando los 27 casos.
+- **Por qué pasó.** El agente eligió el cambio mínimo y consideró suficiente que
+  la validación estuviera en API. La revisión de Franklin señaló la ubicación
+  de la conversión dentro del manejador. Esta observación de diseño fue hecha
+  por Franklin; las ejecuciones de pruebas descritas fueron hechas por el agente.
+- **Corrección.** El agente implementó IsoDate.TryParse en Reports.Api.Binding.
+  ASP.NET enlaza fechas antes del manejador y este solo entrega DateOnly al caso
+  de uso. Se reutiliza la frontera de errores común sin modificar AccessControl.
+  Los 27 casos fallaron sobre la reversión por recibir OK y ahora pasan. Se
+  agregaron siete pruebas unitarias y cuatro HTTP de error en español con
+  ThrowOnBadRequest true/false. Una mutación permisiva provocó tres fallos
+  unitarios y se restauró. Los 38 casos H-02 pasan y la suite completa pasó 751,
+  cero fallidas y omitidas. Windows emitió NU1900. El arreglo vigente es
+  `c0a0fd684686de6ee7cda7003723ab4a7168f1d1`. Las verificaciones descritas son del agente.
+  La compilación explícita con
+  `dotnet build pirry-ledger.slnx --configuration Release --no-restore` terminó
+  con cero errores y cinco advertencias NU1900.
+- **Qué cambias.** Los criterios H-02 exigen enlace tipado anterior al manejador,
+  casos unitarios del tipo, error JSON en español en ambos modos de binding y
+  ninguna consulta o cambio ante rechazo. README, contexto, ADR 033/034 y la
+  auditoría distinguen la implementación cerrada de su sustitución.
+
+### Commits de la sustitución
+
+La reversión `f28388e97c891f4f993c61c7cd73bc9e54c7d968` retira únicamente la implementación
+manual del commit original y conserva las regresiones y la auditoría.
+El arreglo `c0a0fd684686de6ee7cda7003723ab4a7168f1d1` implementa el enlace tipado.
+Su padre exacto es esa reversión, sobre cuyo código los 27 casos HTTP
+fallaron con Expected BadRequest y Actual OK. Los casos originales se
+conservan y pasan con el arreglo, junto a las once comprobaciones nuevas.
+Esta bitácora se registra en un commit separado. El PR 121 permanece cerrado.
+No se incorporó H-03 ni se fusionó la rama en develop.

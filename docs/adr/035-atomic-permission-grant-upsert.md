@@ -62,4 +62,6 @@ de sellos corresponde al reotorgamiento efectivamente ejecutado.
 La corrección incorpora una prueba que falla sobre el código anterior por la
 inserción duplicada simulada. Se prueba también una concesión previamente seguida
 por EF. El escenario real comprueba las dos respuestas 204 y sus avisos. La
-evidencia está en el borrador de bitácora y en la auditoría de Asignación 3.
+evidencia está en la bitácora y en la auditoría de Asignación 3. La suite conjunta
+actualizada sobre H-01 y el enlace tipado de H-02 pasó 753 pruebas antes del PR.
+El código de la concesión coincide con el verificado previamente en PostgreSQL.

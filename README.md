@@ -1,17 +1,74 @@
 # Pirry Ledger
 
-## Asignación 3 — H-03
+## Corrección H-03 — Concesiones concurrentes
 
-PostgreSQL usa INSERT ON CONFLICT DO UPDATE parametrizado dentro de la transacción. Conserva la identidad y actualiza sellos y la entidad seguida por EF. ADR 035 complementa ADR 008 con la alternativa aprobada.
+PostgreSQL resuelve la concesión por usuario y permiso mediante un upsert
+parametrizado dentro de la transacción. Reotorgar conserva el identificador y
+actualiza fecha, autor y la copia seguida por EF. ADR 035 complementa ADR 008.
+Las regresiones `PruebasDeConcesionConcurrente` cubren la creación concurrente
+y el reotorgamiento de una entidad ya seguida. H-01 y H-02 integradas se conservan.
+La suite conjunta pasó **753 pruebas**, cero fallidas y omitidas, con
+`dotnet test pirry-ledger.slnx --configuration Release`. Windows emitió NU1900.
 
-Regresión `PruebasDeConcesionConcurrente` (RF-GP-03/05, RF-NOT-02). La concurrencia falló con 23505 por concesión duplicada en el código anterior. Después pasaron los dos casos, incluida la compatibilidad del reotorgamiento seguido.
-La suite completa de esta rama pasó **711 pruebas** con
-`dotnet test pirry-ledger.slnx --configuration Release -v q`.
-La combinación de las tres correcciones pasó 742 en el Codespace; la auditoría
-general está en la rama `chore/assignment-3-audit`. Las ramas de corrección se
-revisan por separado y aún no forman un candidato integrado.
-Windows emitió NU1900 al consultar vulnerabilidades NuGet.
-Se conserva la política de canales aprobada en ADR 023/024.
+## Corrección H-02 — Enlace de fechas ISO
+
+Las nueve rutas históricas de reportes reciben parámetros `IsoDate` definidos
+en Reports.Api. ASP.NET llama a su `TryParse` antes de ejecutar el manejador.
+Acepta exactamente `yyyy-MM-dd` con cultura invariante. Los casos de uso siguen
+recibiendo `DateOnly`; conservan las reglas de rango, calendario y agregación.
+Un formato inválido produce `400` y el JSON con mensaje en español de la frontera
+de errores común. No se convierten cadenas ni se lanza una excepción de formato
+desde los manejadores.
+
+La suite de esta rama, con H-01 y la sustitución de H-02, pasó **751 pruebas**,
+cero fallidas y omitidas. Los 27 casos de regresión originales se conservan.
+Se agregan siete pruebas unitarias de `IsoDate` y cuatro casos HTTP de error en
+español con ambas configuraciones de `ThrowOnBadRequest`. Windows emitió NU1900.
+El PR 121 anterior fue cerrado sin integrar y su implementación de parseo manual
+se revirtió a petición de Franklin. La revisión está en la bitácora.
+
+## Corrección H-01 — Asignación 3
+
+Los correos notificables conservan el cuerpo original de texto plano. Al reclamar
+un Pending creado antes del arreglo, la cola recupera el texto del aviso asociado.
+Los correos sin aviso conservan su cuerpo literal y Sent sigue terminal.
+`PruebasDeTextoPlanoEnCola` cubre cuatro casos. La solución con H-01 pasó 713
+pruebas; la evidencia conjunta de 742 corresponde a los tres arreglos combinados.
+
+## Auditoría — Asignación 3
+
+La auditoría de `62cfc86` reprodujo tres hallazgos, contenido HTML visible en
+correos de texto plano, formatos ambiguos de fechas en reportes y conflicto de
+concesiones al aprobar solicitudes distintas concurrentemente.
+Evidencia, gravedad, requisitos y planes de corrección en
+[auditoria-asignacion-3.md](docs/auditoria-asignacion-3.md). La política de canales
+aprobada en ADR 023/024 sigue siendo la referencia funcional.
+
+En el Codespace de prueba, con Python 3 y la composición activa configurada desde
+`.env.example`, ejecutar desde la raíz del repositorio en su terminal Bash.
+
+```sh
+python3 scripts/audit/assignment-3.py --case all
+```
+
+El script crea sucursal, usuario, solicitudes, avisos y correos sintéticos y
+muestra JSON de lo observado. Conserva esos datos. Para sincronizar la carrera
+de concesiones toma un bloqueo temporal de ocho segundos sobre la tabla de
+concesiones del entorno de pruebas. La autenticación usa la configuración de
+ejemplo y la activación se recibe en Mailpit.
+
+Franklin aprobó las tres correcciones y el upsert atómico con ADR 035.
+La línea base pasó 709 pruebas; el árbol conjunto corregido pasó **742**, con
+cero fallidas y omitidas. Los sondeos reales comprobaron texto idéntico por SMTP,
+fechas ambiguas rechazadas con 400 y aprobaciones concurrentes 204/204.
+Pasaron los seis frentes acumulados en Docker y el documento conservó su SHA-256
+después de recrear contenedores sin eliminar volúmenes. Franklin aprobó crear
+los commits. Cada arreglo y su bitácora están registrados en su rama de fix,
+con los SHA en la auditoría. Su publicación e integración siguen pendientes.
+Una comprobación adicional desde un clon nuevo, aplicando los archivos exactos
+de esos commits, también pasó 742 pruebas y compiló sin advertencias ni errores.
+La bitácora está en
+[bitacora-asignacion-3.md](docs/bitacora-asignacion-3.md).
 
 ## Revisión acumulada — Práctica 5
 
