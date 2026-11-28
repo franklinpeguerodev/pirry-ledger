@@ -134,3 +134,8 @@ originales. La comprobación posterior sobre develop 7e53a79 está en
 [verificacion-docker-practica-5.md](verificacion-docker-practica-5.md): incluye
 arranque, seis recorridos desplegados y persistencia tras recrear contenedores.
 No elimina la desviación RF-NOT-06 ni sustituye la revisión final.
+
+## Asignación 3 — H-02
+
+RF-REP-05, RD-07. Rechazar fechas ambiguas o no ISO antes de consultar las fuentes en cada ruta histórica; conservar cobertura de ISO válido y extremos.
+El criterio anterior permanece consultable en `62cfc86`.

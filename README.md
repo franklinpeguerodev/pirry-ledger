@@ -1,5 +1,18 @@
 # Pirry Ledger
 
+## Asignación 3 — H-02
+
+Reports.Api exige yyyy-MM-dd en las nueve rutas históricas de Core y negocio. El formato ajeno responde 400 antes de abrir la lectura; se conservan las reglas de rango y calendario RD.
+
+Regresión `PruebasDeFormatoDeFechaEnReportes` (RF-REP-05, RD-07). Los 27 casos devolvieron OK sobre el código anterior. Con la corrección respondieron BadRequest, sin consultar orígenes ni cambiar datos.
+La suite completa de esta rama pasó **736 pruebas** con
+`dotnet test pirry-ledger.slnx --configuration Release -v q`.
+La combinación de las tres correcciones pasó 742 en el Codespace; la auditoría
+general está en la rama `chore/assignment-3-audit`. Las ramas de corrección se
+revisan por separado y aún no forman un candidato integrado.
+Windows emitió NU1900 al consultar vulnerabilidades NuGet.
+Se conserva la política de canales aprobada en ADR 023/024.
+
 ## Revisión acumulada — Práctica 5
 
 Las funcionalidades están integradas en develop. El 26 de noviembre de 2026

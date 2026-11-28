@@ -59,3 +59,10 @@ Las pruebas separan cálculo, acceso, SQL real y consistencia concurrente.
 El proveedor Billing es opcional para la composición del Core. Su ausencia
 produce un rechazo 404 controlado al consultar reportes del negocio. Se conserva
 la dependencia unidireccional y la ejecución independiente de los módulos Core.
+
+## Corrección aprobada de Asignación 3 — H-02
+
+Las ocho rutas históricas de negocio exigen exactamente `yyyy-MM-dd` para from
+y to, conforme al contrato publicado. El rechazo de otro formato ocurre en la
+frontera HTTP antes de abrir la lectura. La ruta de jornadas abiertas conserva
+su consulta sin rango. Se mantienen agregación SQL, calendario y paginación.

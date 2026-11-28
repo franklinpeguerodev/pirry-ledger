@@ -38,3 +38,11 @@ No se agregan tablas. El acceso exige Administrador y sesión válida.
 Los nombres actuales se obtienen del directorio de sucursales. Omitir branchIds
 o seleccionar el identificador global equivale a todas. Las solicitudes
 administrativas tienen un grupo global propio y se cuentan una vez.
+
+## Corrección aprobada de Asignación 3 — H-02
+
+Franklin autorizó la corrección el 2026-11-28. Reports.Api exige `yyyy-MM-dd` en
+las nueve rutas históricas de Core y negocio. El formato ajeno responde 400 antes
+de abrir la lectura. Se conservan las reglas de rango y calendario RD.
+Se agrega la regresión `PruebasDeFormatoDeFechaEnReportes`. La autorización conserva las decisiones
+existentes de audiencia, agrupación, persistencia y límites entre módulos.

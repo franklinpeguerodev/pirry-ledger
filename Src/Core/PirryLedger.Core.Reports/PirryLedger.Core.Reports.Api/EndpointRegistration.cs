@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -11,12 +12,12 @@ public static class EndpointRegistration
 {
     public static IEndpointRouteBuilder MapReports(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet("/api/reports/permission-requests", async (DateOnly from, DateOnly to,
+        endpoints.MapGet("/api/reports/permission-requests", async (string from, string to,
             Guid[]? branchIds, GetPermissionRequestReport report, CancellationToken cancellationToken) =>
         {
             try
             {
-                var result = await report.ExecuteAsync(from, to, branchIds ?? [], cancellationToken);
+                var result = await report.ExecuteAsync(ParseDate(from), ParseDate(to), branchIds ?? [], cancellationToken);
                 return Results.Ok(result);
             }
             catch (ArgumentException error)
@@ -30,5 +31,13 @@ public static class EndpointRegistration
         }).WithAccess(Operation.ViewPermissionRequestReport);
         endpoints.MapBusinessReports();
         return endpoints;
+    }
+
+    internal static DateOnly ParseDate(string value)
+    {
+        if (!DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out var date))
+            throw new ArgumentException("Las fechas de los reportes deben usar el formato yyyy-MM-dd.");
+        return date;
     }
 }
