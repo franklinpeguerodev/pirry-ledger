@@ -1,17 +1,56 @@
 # Pirry Ledger
 
-## Asignación 3 — H-02
+## Corrección H-02 — Asignación 3
 
-Reports.Api exige yyyy-MM-dd en las nueve rutas históricas de Core y negocio. El formato ajeno responde 400 antes de abrir la lectura; se conservan las reglas de rango y calendario RD.
+Las nueve rutas históricas de reportes exigen fechas exactamente `yyyy-MM-dd`.
+Otros formatos reciben 400 antes de abrir la lectura. Se conservan los rangos,
+el calendario RD y la agregación existente. La regresión xUnit incluye 27 casos
+de rechazo sin lectura ni cambios. H-01 se conserva desde el PR 120 integrado.
+La solución con H-01 y H-02 pasó **740 pruebas**, cero fallidas y omitidas,
+con `dotnet test pirry-ledger.slnx --configuration Release -v q`.
 
-Regresión `PruebasDeFormatoDeFechaEnReportes` (RF-REP-05, RD-07). Los 27 casos devolvieron OK sobre el código anterior. Con la corrección respondieron BadRequest, sin consultar orígenes ni cambiar datos.
-La suite completa de esta rama pasó **736 pruebas** con
-`dotnet test pirry-ledger.slnx --configuration Release -v q`.
-La combinación de las tres correcciones pasó 742 en el Codespace; la auditoría
-general está en la rama `chore/assignment-3-audit`. Las ramas de corrección se
-revisan por separado y aún no forman un candidato integrado.
-Windows emitió NU1900 al consultar vulnerabilidades NuGet.
-Se conserva la política de canales aprobada en ADR 023/024.
+## Corrección H-01 — Asignación 3
+
+Los correos notificables conservan el cuerpo original de texto plano. Al reclamar
+un Pending creado antes del arreglo, la cola recupera el texto del aviso asociado.
+Los correos sin aviso conservan su cuerpo literal y Sent sigue terminal.
+`PruebasDeTextoPlanoEnCola` cubre cuatro casos. La solución con H-01 pasó 713
+pruebas; la evidencia conjunta de 742 corresponde a los tres arreglos combinados.
+
+## Auditoría — Asignación 3
+
+La auditoría de `62cfc86` reprodujo tres hallazgos, contenido HTML visible en
+correos de texto plano, formatos ambiguos de fechas en reportes y conflicto de
+concesiones al aprobar solicitudes distintas concurrentemente.
+Evidencia, gravedad, requisitos y planes de corrección en
+[auditoria-asignacion-3.md](docs/auditoria-asignacion-3.md). La política de canales
+aprobada en ADR 023/024 sigue siendo la referencia funcional.
+
+En el Codespace de prueba, con Python 3 y la composición activa configurada desde
+`.env.example`, ejecutar desde la raíz del repositorio en su terminal Bash.
+
+```sh
+python3 scripts/audit/assignment-3.py --case all
+```
+
+El script crea sucursal, usuario, solicitudes, avisos y correos sintéticos y
+muestra JSON de lo observado. Conserva esos datos. Para sincronizar la carrera
+de concesiones toma un bloqueo temporal de ocho segundos sobre la tabla de
+concesiones del entorno de pruebas. La autenticación usa la configuración de
+ejemplo y la activación se recibe en Mailpit.
+
+Franklin aprobó las tres correcciones y el upsert atómico con ADR 035.
+La línea base pasó 709 pruebas; el árbol conjunto corregido pasó **742**, con
+cero fallidas y omitidas. Los sondeos reales comprobaron texto idéntico por SMTP,
+fechas ambiguas rechazadas con 400 y aprobaciones concurrentes 204/204.
+Pasaron los seis frentes acumulados en Docker y el documento conservó su SHA-256
+después de recrear contenedores sin eliminar volúmenes. Franklin aprobó crear
+los commits. Cada arreglo y su bitácora están registrados en su rama de fix,
+con los SHA en la auditoría. Su publicación e integración siguen pendientes.
+Una comprobación adicional desde un clon nuevo, aplicando los archivos exactos
+de esos commits, también pasó 742 pruebas y compiló sin advertencias ni errores.
+La bitácora está en
+[bitacora-asignacion-3.md](docs/bitacora-asignacion-3.md).
 
 ## Revisión acumulada — Práctica 5
 
