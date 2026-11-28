@@ -36,8 +36,8 @@ submission has been authorized.
 
 Assignment: docs/assignments/asignacion-3.md, transcribed from Franklin's PDF.
 Audit Practice 5 notifications, email queue and reports, then fix confirmed findings.
-Plan: docs/plan-ejecucion-asignacion-3.md.
-Audit evidence: docs/auditoria-asignacion-3.md.
+Plan: docs/hitos/asignacion-3/plan-ejecucion-asignacion-3.md.
+Audit evidence: docs/hitos/asignacion-3/auditoria-asignacion-3.md.
 Required logbook: docs/bitacoras/bitacora-asignacion-3.md.
 
 Read docs/requirements/README.md first. Requirement sources in that directory:
@@ -47,13 +47,13 @@ Audit RF-NOT-01 through 13 and RF-REP-01 through 05, especially RD-02, RD-03,
 RD-06, RD-07, RD-08, RD-10 and RD-11. Regression tests follow RD-12.
 Preserve previous requirements through the six accumulated regression fronts.
 
-Original criteria: docs/criterios-notificaciones-reportes.md.
-Business rules: docs/reglas-operativas-practica-5.md.
-Report definitions: docs/business-report-contract.md.
+Original criteria: docs/hitos/practica-5/criterios-notificaciones-reportes.md.
+Business rules: docs/hitos/practica-5/reglas-operativas-practica-5.md.
+Report definitions: docs/hitos/practica-5/business-report-contract.md.
 Previous assignment: docs/assignments/practica-5.md.
 Relevant decisions: ADR 023 through 035 and earlier ADRs used by a tested flow.
-Historical evidence: docs/aceptacion-practica-5.md and
-docs/verificacion-docker-practica-5.md. Recheck behavior during this assignment.
+Historical evidence: docs/hitos/practica-5/aceptacion-practica-5.md and
+docs/hitos/practica-5/verificacion-docker-practica-5.md. Recheck behavior during this assignment.
 
 ## Baseline and Git workflow
 

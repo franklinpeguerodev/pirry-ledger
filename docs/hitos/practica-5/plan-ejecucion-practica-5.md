@@ -1,7 +1,7 @@
 # Plan de ejecución — Práctica 5
 
 Autorizado comenzar el 2026-11-19. Reglas completas en
-`reglas-operativas-practica-5.md`; criterios en `criterios-notificaciones-reportes.md`.
+[reglas-operativas-practica-5.md](reglas-operativas-practica-5.md); criterios en `criterios-notificaciones-reportes.md`.
 Estado: preparación, limpieza, propiedad, jornadas y abonos integrados.
 Ajustes de ventas y recuperación explícita integrados mediante PR 106.
 El bloque 6 se entrega por responsabilidades: base transaccional integrada
@@ -56,9 +56,9 @@ inventan identificadores. Revisión de ignorados antes de agregar cada archivo.
 - docs/assignments/practica-5.md: enunciado original completo.
 - docs/requirements/notifications.md y reports.md: RF originales y procedencia.
 - docs/requirements/README.md: índice y estado planificado.
-- docs/criterios-notificaciones-reportes.md: dado/cuando/entonces y evidencia esperada.
-- docs/reglas-operativas-practica-5.md: todas las reglas de negocio aprobadas.
-- docs/plan-ejecucion-practica-5.md: ramas, contenido, pruebas y entrega.
+- docs/hitos/practica-5/criterios-notificaciones-reportes.md: dado/cuando/entonces y evidencia esperada.
+- docs/hitos/practica-5/reglas-operativas-practica-5.md: todas las reglas de negocio aprobadas.
+- docs/hitos/practica-5/plan-ejecucion-practica-5.md: ramas, contenido, pruebas y entrega.
 - docs/bitacoras/bitacora-anulacion-automatica.md: cierre y limitación histórica de verificación.
 - docs/bitacoras/bitacora-practica-5.md: peticiones, correcciones, verificaciones y resultados.
 - docs/adr/023-standard-in-app-notifications.md y 024-selective-administrator-email-notifications.md:
@@ -209,7 +209,7 @@ Documentación acompaña el PR y bitácora tiene commit separado.
 ## Bloque 10 concretado — reportes del negocio
 
 feature/business-sales-reports nace de develop 37f0a76. Decisiones 1–8 aprobadas,
-ADR 034 y manifiesto completo en business-report-contract.md. Contratos/sesión
+ADR 034 y manifiesto completo en [business-report-contract.md](business-report-contract.md). Contratos/sesión
 de lectura, proveedor Billing con proyección SQL y pruebas, composición/API y
 pruebas de Reports, documentación y bitácora se separan por responsabilidad.
 El proveedor de consultas y la integración API pueden superar 200 líneas como
@@ -218,7 +218,7 @@ unidades coherentes con sus pruebas, conforme a autorización previa.
 ## Bloque 11 — Aceptación acumulada
 
 Rama chore/practice-5-acceptance desde develop 2aa76d6 (PR 114 integrado).
-Sin nuevas funcionalidades. docs/aceptacion-practica-5.md registra matriz por
+Sin nuevas funcionalidades. docs/hitos/practica-5/aceptacion-practica-5.md registra matriz por
 requisito, 709 pruebas de regresión, compilación, SQL real y SMTP local.
 README, current-iteration, índices y estado del ADR 034 reflejan integración y
 límites actuales. Bitácora en commit separado.
@@ -227,6 +227,6 @@ En la revisión local Docker no estaba disponible. Continuación desde develop
 7e53a79 (PR 115), rama chore/docker-acceptance: composición real en Codespace,
 seis recorridos desplegados, enlaces/códigos recibidos en Mailpit, documento
 persistente tras recrear contenedores y suite Linux de 709 aprobadas.
-Evidencia: docs/verificacion-docker-practica-5.md. Solo documentación;
+Evidencia: docs/hitos/practica-5/verificacion-docker-practica-5.md. Solo documentación;
 bitácora en commit separado. Sin correo externo ni Kerberos verificados.
 RF-NOT-06 continúa desviado; faltan revisión final y autorización del tag.

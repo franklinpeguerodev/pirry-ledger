@@ -8,7 +8,7 @@ compilación sin advertencias ni errores y **753 pruebas aprobadas**, cero falli
 y omitidas. Docker se reconstruyó desde ese mismo commit y pasaron los seis
 frentes acumulados, SMTP hacia Mailpit, fechas inválidas y concurrencia real.
 La sesión, documento, ventas y cierre persistieron al recrear contenedores
-conservando volúmenes. Evidencia en la [auditoría](docs/auditoria-asignacion-3.md).
+conservando volúmenes. Evidencia en la [auditoría](docs/hitos/asignacion-3/auditoria-asignacion-3.md).
 
 Franklin revisó los PR y los resultados del agente; confirmó que no ejecutó
 comandos. Sus decisiones y la explicación de los casos omitidos están en la
@@ -58,7 +58,7 @@ La auditoría de `62cfc86` reprodujo tres hallazgos, contenido HTML visible en
 correos de texto plano, formatos ambiguos de fechas en reportes y conflicto de
 concesiones al aprobar solicitudes distintas concurrentemente.
 Evidencia, gravedad, requisitos y planes de corrección en
-[auditoria-asignacion-3.md](docs/auditoria-asignacion-3.md). La política de canales
+[auditoria-asignacion-3.md](docs/hitos/asignacion-3/auditoria-asignacion-3.md). La política de canales
 aprobada en ADR 023/024 sigue siendo la referencia funcional.
 
 En el Codespace de prueba, con Python 3 y la composición activa configurada desde
@@ -92,8 +92,8 @@ se verificó develop 7e53a79 (PR 115) en el Codespace autorizado:
 - SMTP hacia Mailpit y cinco intentos con fallo controlado; sexta pasada sin reenvío.
 - Reportes Core/negocio, filtros, autorización, bandeja y preferencia comprobados.
 
-Evidencia y comandos en [verificacion-docker-practica-5.md](docs/verificacion-docker-practica-5.md).
-La [revisión anterior](docs/aceptacion-practica-5.md) conserva la matriz de requisitos
+Evidencia y comandos en [verificacion-docker-practica-5.md](docs/hitos/practica-5/verificacion-docker-practica-5.md).
+La [revisión anterior](docs/hitos/practica-5/aceptacion-practica-5.md) conserva la matriz de requisitos
 y sus comprobaciones PostgreSQL. No se leyó .env ni se ejecutó Python.
 Para esta composición de prueba se usó la configuración de ejemplo versionada:
 
@@ -109,7 +109,7 @@ registrada. No se creó el tag practica-5.
 ## Reportes del negocio — ADR 034
 
 RF-REP-02/03/04/05. El contrato completo de parámetros, campos, cálculos y archivos
-está en [business-report-contract.md](docs/business-report-contract.md).
+está en [business-report-contract.md](docs/hitos/practica-5/business-report-contract.md).
 Todas las rutas GET /api/reports/business exigen Administrador.
 
 | Ruta | Contenido |
@@ -212,7 +212,7 @@ rechazos sin consultar datos y autorización HTTP. Una mutación que omitía el
 GroupBy, rangos distintos, sucursales y estado actual con datos revertidos.
 La enumeración de rutas incluye Reports y comprueba su declaración de acceso.
 Los reportes del negocio están integrados; el estado de aceptación acumulada
-se detalla al inicio y en docs/aceptacion-practica-5.md.
+se detalla al inicio y en docs/hitos/practica-5/aceptacion-practica-5.md.
 
 ## Sucursal obligatoria en solicitudes de permiso
 
@@ -708,15 +708,15 @@ abonos y reportes. El código descrito en las secciones actuales sigue siendo
 la referencia de lo implementado; estas ampliaciones todavía no están disponibles.
 
 - [Alcance](docs/current-iteration.md).
-- [Reglas aprobadas](docs/reglas-operativas-practica-5.md).
-- [Criterios previos al desarrollo](docs/criterios-notificaciones-reportes.md).
-- [Ramas, archivos y verificaciones](docs/plan-ejecucion-practica-5.md).
+- [Reglas aprobadas](docs/hitos/practica-5/reglas-operativas-practica-5.md).
+- [Criterios previos al desarrollo](docs/hitos/practica-5/criterios-notificaciones-reportes.md).
+- [Ramas, archivos y verificaciones](docs/hitos/practica-5/plan-ejecucion-practica-5.md).
 
 El correo selectivo tiene desviaciones expresas de RF-NOT-06 (ADR 023 y 024).
 Se ejecutó la limpieza de datos operativos preservando usuarios, sucursales,
 sesiones y códigos. Se retiraron las imágenes referidas; quedan objetos externos
 sin registro pendientes de revisión. La evidencia y límites están en
-[limpieza de datos](docs/limpieza-datos-practica-5.md). No se aplicaron nuevas migraciones.
+[limpieza de datos](docs/hitos/practica-5/limpieza-datos-practica-5.md). No se aplicaron nuevas migraciones.
 
 ERP para un negocio de comida rápida. Práctica 4 — El proyecto en un contenedor, el Manejador de documentos y una API externa.
 
@@ -1702,6 +1702,9 @@ pirry-ledger/
 │   ├── assignments/                Briefs de las asignaciones (qué se entrega, rúbrica, cómo se entrega)
 │   ├── adr/                        Decisiones técnicas 001 a 020: nombre y título en inglés, contenido en español
 │   ├── bitacoras/                  Bitácoras de trabajo
+│   ├── hitos/                      Documentación por práctica o asignación
+│   │   ├── practica-5/
+│   │   └── asignacion-3/
 │   └── requirements/               Requisitos originales
 ├── Src/
 │   ├── Core/

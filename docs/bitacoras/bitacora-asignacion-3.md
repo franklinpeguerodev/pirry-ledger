@@ -7,7 +7,7 @@ Después confirmó que la política de canales de ADR 023/024 está aprobada y p
 preparar el plan con las decisiones resueltas.
 
 El agente leyó las cuatro páginas de la consigna, los criterios y requisitos de
-Práctica 5 y los documentos de estado. Preparó `plan-ejecucion-asignacion-3.md`,
+Práctica 5 y los documentos de estado. Preparó [plan-ejecucion-asignacion-3.md](../hitos/asignacion-3/plan-ejecucion-asignacion-3.md),
 la fuente académica transcrita y el contexto de esta iteración. Comprobó con Git
 que `main` en `1fa48d2` y `develop` en `860d0fd` tienen el mismo contenido.
 La rama de preparación parte de `develop` en
@@ -26,7 +26,7 @@ registrarán al ejecutarse en la auditoría. Esta entrada documenta la preparaci
 ## Hallazgos
 
 El agente ejecutó la auditoría el 2026-11-28, sobre `62cfc86` en el Codespace
-autorizado. Compilación, suite y sondeos se detallan en `auditoria-asignacion-3.md`.
+autorizado. Compilación, suite y sondeos se detallan en [auditoria-asignacion-3.md](../hitos/asignacion-3/auditoria-asignacion-3.md).
 La suite local y la del Codespace pasaron 709 pruebas. Las verificaciones descritas
 en estas entradas fueron realizadas por el agente. Franklin confirmó al cerrar
 la revisión: «Revisé los PR y los resultados del agente; no ejecuté comandos».
@@ -34,7 +34,7 @@ la revisión: «Revisé los PR y los resultados del agente; no ejecuté comandos
 ### H-01 — Entidades HTML visibles en correo de texto plano
 
 - **Hallazgo.** Gravedad media, contenido alterado en avisos de RF-NOT-01/03.
-- **Qué se pidió.** La matriz de `criterios-notificaciones-reportes.md` en
+- **Qué se pidió.** La matriz de [criterios-notificaciones-reportes.md](../hitos/practica-5/criterios-notificaciones-reportes.md) en
   `62cfc86` pide verificar destinatarios y canales conforme a la política de negocio.
 - **Qué entregó el agente.** `NotificationDeliveryStore` codifica el cuerpo como
   HTML y el transporte lo envía como texto plano. El script versionado mostró
@@ -57,7 +57,7 @@ la revisión: «Revisé los PR y los resultados del agente; no ejecuté comandos
 ### H-02 — Formatos ambiguos de fechas aceptados por reportes
 
 - **Hallazgo.** Gravedad media, RF-REP-05 y RD-07, formato ajeno al contrato aceptado.
-- **Qué se pidió.** `business-report-contract.md` exige `yyyy-MM-dd`. Los criterios
+- **Qué se pidió.** [business-report-contract.md](../hitos/practica-5/business-report-contract.md) exige `yyyy-MM-dd`. Los criterios
   RF-REP-05 de `62cfc86` piden rechazar rangos inválidos y respetar sus extremos.
 - **Qué entregó el agente.** Enlace automático a `DateOnly`. Las dos peticiones
   del script con `02/11/2026` y `02/12/2026` respondieron `200` y consultaron
@@ -122,7 +122,7 @@ diseño y decisiones se atribuye a Franklin. No se le atribuyen ejecuciones.
 | Qué cambias | Cambio aplicado al contexto o criterios, ruta y commit donde se comprueba. |
 
 Los seis campos de cada hallazgo y las ampliaciones H-01/02/03 de
-`criterios-notificaciones-reportes.md` conservan las fuentes originales.
+[criterios-notificaciones-reportes.md](../hitos/practica-5/criterios-notificaciones-reportes.md) conservan las fuentes originales.
 Cada corrección y su bitácora acompañaron el mismo PR en commits separados.
 
 ## Verificación conjunta de las correcciones
@@ -136,7 +136,7 @@ en el Codespace, 742 aprobadas, cero fallidas y omitidas. Reconstruyó con
 `docker compose --env-file .env.example up --build -d` y repitió los tres casos
 mediante `python3 scripts/audit/assignment-3.py --case all`.
 Se comprobaron los seis frentes y la persistencia después de recrear contenedores,
-con evidencia detallada en `auditoria-asignacion-3.md`. Windows emitió NU1900.
+con evidencia detallada en [auditoria-asignacion-3.md](../hitos/asignacion-3/auditoria-asignacion-3.md). Windows emitió NU1900.
 Franklin autorizó y dirigió estas correcciones, pero aún no comunicó sus pruebas
 personales ni su reflexión sobre la revisión inicial. Esos campos conservan
 esa atribución pendiente. Franklin aprobó crear los commits y el agente
@@ -300,7 +300,7 @@ El agente preparó el cierre de README, contexto, plan, auditoría y estado de
 ADR 035 en la rama H-03 existente, cuyo árbol previo coincide con el integrado.
 Esta bitácora se registra como commit separado en el mismo PR de cierre. No se
 modificó producción ni pruebas. Los cambios preventivos H-01/02/03 ya están
-visibles en `criterios-notificaciones-reportes.md`. Se conserva la política
+visibles en [criterios-notificaciones-reportes.md](../hitos/practica-5/criterios-notificaciones-reportes.md). Se conserva la política
 aprobada ADR 023/024. Franklin autorizó los dos commits de cierre, su publicación
 y la apertura del PR con «haz el pr». Su revisión final del PR queda pendiente;
 no se creó etiqueta ni se entregó en Moodle.

@@ -5,6 +5,10 @@ Los saltos y las tablas siguen el orden de extracción del original.
 
 > **Nota de organización del repositorio.** El profesor pidió incluir `docs/bitacora-asignacion-3.md` en el tag `asignacion-3`. Allí se conserva con esa ruta. Para facilitar la lectura de las entregas en conjunto, la [bitácora de la Asignación 3](../bitacoras/bitacora-asignacion-3.md) se guarda ahora en `docs/bitacoras/` junto con las demás.
 
+> El profesor también citó `docs/criterios-notificaciones-reportes.md`.
+> Por organización y legibilidad, su ubicación actual es
+> [docs/hitos/practica-5/criterios-notificaciones-reportes.md](../hitos/practica-5/criterios-notificaciones-reportes.md).
+
 ## Página 1
 
 PROGRAMACIÓN III · TDS-007 · ITLA · 2026-C-3

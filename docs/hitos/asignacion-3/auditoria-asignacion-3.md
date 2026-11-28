@@ -108,7 +108,7 @@ contra el padre del arreglo quedan para la rama de corrección.
 
 Gravedad media. Una fecha de entrada puede interpretarse con otro orden de mes
 y día y consultar otro período. Requisitos RF-REP-05 y RD-07. El contrato aprobado
-en `business-report-contract.md` exige `yyyy-MM-dd`. README publica ese formato
+en [business-report-contract.md](../practica-5/business-report-contract.md) exige `yyyy-MM-dd`. README publica ese formato
 también para el reporte Core. Los criterios originales comprueban rangos
 invertidos, fechas inválidas y extremos, y omiten el rechazo
 de formatos de fecha distintos del publicado.
