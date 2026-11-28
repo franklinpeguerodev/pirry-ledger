@@ -395,3 +395,17 @@ esta entrada fueron realizadas por el agente.
 `64470f2`, estado de funcionalidades y avisos; `3238191`, el ejemplo de edición.
 Esta entrada se registra en un commit propio. Las correcciones documentales
 quedan resueltas y las reglas reflejadas corresponden al código y a los ADR vigentes.
+
+### Revisión final de los guiones HTTP
+
+Franklin pidió una última revisión y la apertura del PR hacia `develop`.
+El agente corrigió el puerto local de las tres colecciones (`b861802`) y
+las cinco peticiones de alta administrativa de Host y Permisos (`80086a4`,
+RF-CA-01). Ambas colecciones permiten listar las sucursales para elegir una
+física activa. El guion de Práctica 2 identifica su contrato histórico,
+comprobado en la etiqueta `practica-2`.
+
+El agente revisó los cuerpos HTTP contra el código sin enviar las peticiones.
+Ejecutó `dotnet test pirry-ledger.slnx --configuration Release --no-restore`.
+Pasaron 753 pruebas, con cero fallos y cero omitidas. NuGet emitió avisos
+NU1900 al consultar los datos de vulnerabilidades. `git diff --check` pasó.
