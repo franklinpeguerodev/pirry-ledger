@@ -1,5 +1,18 @@
 # Pirry Ledger
 
+## Asignación 3 — H-01
+
+Se conserva el cuerpo original al encolar. Al reclamar un pendiente notificable anterior, se toma el texto del aviso asociado. Los mensajes sin aviso conservan su cuerpo literal y Sent sigue terminal.
+
+Regresión `PruebasDeTextoPlanoEnCola` (RF-NOT-01/03). Dos casos de encolado fallaron por entidades HTML y el reclamo legado falló por cuerpo codificado. Después pasaron los cuatro casos; el caso sin aviso ya pasaba antes.
+La suite completa de esta rama pasó **713 pruebas** con
+`dotnet test pirry-ledger.slnx --configuration Release -v q`.
+La combinación de las tres correcciones pasó 742 en el Codespace; la auditoría
+general está en la rama `chore/assignment-3-audit`. Las ramas de corrección se
+revisan por separado y aún no forman un candidato integrado.
+Windows emitió NU1900 al consultar vulnerabilidades NuGet.
+Se conserva la política de canales aprobada en ADR 023/024.
+
 ## Revisión acumulada — Práctica 5
 
 Las funcionalidades están integradas en develop. El 26 de noviembre de 2026

@@ -134,3 +134,10 @@ originales. La comprobación posterior sobre develop 7e53a79 está en
 [verificacion-docker-practica-5.md](verificacion-docker-practica-5.md): incluye
 arranque, seis recorridos desplegados y persistencia tras recrear contenedores.
 No elimina la desviación RF-NOT-06 ni sustituye la revisión final.
+
+## Asignación 3 — H-01
+
+RF-NOT-01/03. Comparar bandeja y `text/plain` con Unicode, ampersand y texto
+literal `&amp;`. Cubrir pendientes anteriores y correos sin aviso asociado,
+conservando sus caracteres y sin reenviar Sent.
+El criterio anterior permanece consultable en `62cfc86`.
