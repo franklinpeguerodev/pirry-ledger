@@ -672,7 +672,8 @@ Incluyen límite exacto, madrugada, reapertura, pendientes de compañero,
 rechazo de otra sucursal, exclusión de abonos y anulación pendiente, y cierre
 inmutable tras anular una venta. La prueba HTTP emite, intenta cierre ajeno,
 recibe pendientes, cobra, cierra y reabre usando las rutas/filtro reales.
-Notificaciones, recordatorios CLI y reportes se implementan en sus próximas features.
+Notificaciones, recordatorios CLI y reportes están integrados. Sus contratos
+actuales se describen en las secciones de ADR 030 a 034 al inicio del README.
 
 ## Propiedad de facturas por emisor — RF-NEG-06
 
@@ -700,12 +701,12 @@ La consulta administrativa de todos los emisores también tiene prueba.
 Las consultas específicas de deudas y abonos compartidos por sucursal ya están
 descritas al inicio; no conceden acceso a reportes ni historial al Estándar.
 
-## Iteración en preparación — Práctica 5
+## Estado implementado — Práctica 5
 
-La anulación automática se da por concluida por decisión de Franklin. La nueva
-iteración prepara notificaciones, cola con reintentos, jornadas por sucursal,
-abonos y reportes. El código descrito en las secciones actuales sigue siendo
-la referencia de lo implementado; estas ampliaciones todavía no están disponibles.
+La anulación automática, las notificaciones, la cola con cinco intentos,
+las jornadas por sucursal, los abonos y los reportes están implementados.
+Sus contratos y reglas actuales se describen al inicio del README. La evidencia
+de aceptación histórica corresponde a los SHA identificados en cada revisión.
 
 - [Alcance](docs/current-iteration.md).
 - [Reglas aprobadas](docs/hitos/practica-5/reglas-operativas-practica-5.md).
@@ -2899,7 +2900,7 @@ Código: `Src/Business/PirryLedger.Business/PirryLedger.Business.Domain/Entities
 | Confirmar una transferencia exige verificación pendiente y que cubra el total | `ConfirmTransfer` valida estado y saldo | `ConfirmarUnaTransferenciaFueraDeVerificacionPendienteSeRechaza`, `ConfirmarUnaTransferenciaQueNoCubreElTotalSeRechaza` |
 | Rechazar una transferencia deja el pago rechazado, no cuenta y pasa a deuda | `RejectTransfer` solo corre desde verificación pendiente | `RechazarLaTransferenciaDejaElPagoRechazadoYPasaADeuda`, `RechazarUnaTransferenciaFueraDeVerificacionPendienteSeRechaza` |
 | Solo una factura de delivery puede quedar no entregada | `MarkAsNotDelivered` delega en la máquina | `MarcarNoEntregadaUnaFacturaQueNoEsDeliverySeRechaza`, `UnaFacturaEnVerificacionPendienteNoSeMarcaComoNoEntregada` |
-| Editar solo en `Issued`, con al menos un ítem, con historial y aviso al Administrador | `EditItems` valida, reemplaza los ítems, registra quién y cuándo y notifica | `EditarLosItemsDeUnaFacturaEmitidaGuardaElHistorial`, `EditarSinItemsSeRechazaYNoCambiaLaFactura`, `EditarLosItemsFueraDeIssuedSeRechaza`, `EditarAvisaAlAdministradorUnaVez` |
+| Editar solo en `Issued`, con al menos un ítem, con historial e invocación al puerto de aviso | `EditItems` valida, reemplaza los ítems, registra quién y cuándo e invoca `IInvoiceEditedNotifier`; producción registra `NoOpInvoiceEditedNotifier` | `EditarLosItemsDeUnaFacturaEmitidaGuardaElHistorial`, `EditarSinItemsSeRechazaYNoCambiaLaFactura`, `EditarLosItemsFueraDeIssuedSeRechaza`, `EditarAvisaAlAdministradorUnaVez` comprueba la llamada al doble del puerto |
 | La factura se guarda y se recupera con sus ítems, pagos e historial | El repositorio y `BusinessDbContext` escriben las cuatro tablas `bil_` | `UnaFacturaGuardadaSeRecuperaConSusItemsYPagosYSuHistorial` |
 | El esquema usa snake_case y `numeric(12,2)` | Las configuraciones de EF fijan tabla, columna y tipo | `ElEsquemaUsaNombresEnSnakeCase` |
 
@@ -2949,10 +2950,11 @@ configuraciones declaran ahora `ValueGeneratedNever()`, y
 y `LasClavesLasGeneraElDominioYNoLaBase`. No hay migración: el esquema no
 cambia, solo cómo interpreta EF la clave.
 
-**Qué NO incluye todavía.** No hay interfaz: la factura se opera por HTTP. El
-aviso al Administrador cuando se edita una factura es un puerto con
-implementación vacía (RF-NEG-07, semana 10), y los reportes de ventas del día y
-de ganancia son de una entrega posterior.
+La factura se opera por HTTP. La edición invoca `IInvoiceEditedNotifier` y su
+implementación de producción, `NoOpInvoiceEditedNotifier`, termina sin generar
+un aviso. La prueba de edición comprueba la invocación del puerto mediante un
+doble. Los reportes de ventas están implementados conforme a ADR 034; el reporte
+de ganancia corresponde a una ampliación posterior.
 
 ---
 

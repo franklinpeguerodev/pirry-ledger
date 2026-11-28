@@ -10,9 +10,11 @@ integradas; eventos y preferencias integrados mediante PR 109 (ADR 030).
 Cola ampliada integrada mediante PR 110 (`feature/email-queue-retries`):
 cinco intentos, consulta y tratamiento incierto (ADR 031). Tras fallo de exclusión
 por sesión, Franklin autorizó bloqueo transaccional exclusivo, verificado.
-Recordatorios implementados en `feature/overdue-notification-reminders`, pendientes
-de revisión del PR: ADR 032 aprobado, tabla propia de Notifications y CLI combinado.
-Los bloques posteriores conservan el orden y alcance de este plan.
+Recordatorios integrados conforme a ADR 032, con tabla propia de Notifications y
+CLI combinado. Los reportes Core y de negocio también están integrados conforme
+a ADR 033/034. La secuencia de bloques conserva el plan de ejecución original;
+la aceptación posterior se registra en los documentos de evidencia de este hito
+y de Asignación 3.
 
 ## Git y dependencias
 
