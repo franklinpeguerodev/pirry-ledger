@@ -25,8 +25,8 @@ registrarán al ejecutarse en la auditoría. Esta entrada documenta la preparaci
 
 ## Hallazgos
 
-Todavía por investigar. Al ejecutar, agregar una sección por hallazgo confirmado
-con los seis campos de la consigna.
+Se registra debajo el hallazgo de esta rama y sus seis campos. La auditoría
+general y los demás hallazgos se preparan en sus ramas correspondientes.
 
 | Campo | Información por registrar |
 |---|---|
@@ -39,3 +39,48 @@ con los seis campos de la consigna.
 
 Las instrucciones y verificaciones personales de Franklin se incorporan cuando
 él las proporciona. Cada entrada acompaña el PR de su hallazgo en un commit propio.
+
+## H-03 — Conflicto al crear concesiones concurrentes
+
+- **Hallazgo.** Gravedad media, RF-GP-03/05 y flujo RF-NOT-02. Dos solicitudes
+  distintas del mismo permiso y usuario producen respuestas `204` y `500`.
+- **Qué se pidió.** ADR 008 conserva una concesión y reotorga sus sellos al aprobar
+  otra solicitud del mismo permiso. La consigna exige provocar concurrencia.
+  Los criterios de Práctica 5 en `62cfc86` exigen resolución atómica y conservación
+  de datos ante rechazo.
+- **Qué entregó el agente.** Un upsert mediante consulta y posterior inserción.
+  La reproducción sincronizada confirmó `23505` sobre el índice único. La
+  solicitud perdedora quedó Pending y su reintento posterior devolvió `204`.
+- **Por qué pasó.** El arreglo previo de Asignación 2 cubrió la segunda aprobación
+  secuencial. Faltaba el caso de dos solicitudes distintas que observan al mismo
+  tiempo una concesión ausente. Esta es la explicación técnica propuesta por
+  el agente, pendiente de la reflexión personal de Franklin.
+- **Corrección.** Franklin eligió y autorizó el upsert atómico y su ADR 035 al
+  aprobar las tres correcciones. El agente implementó la sentencia parametrizada,
+  conservando identidad, sellos y transacción de ADR 008.
+  `PruebasDeConcesionConcurrente` falló por 23505 en el código anterior y pasó
+  después; el caso de reotorgamiento seguido conserva compatibilidad. Suite
+  aislada 711. PostgreSQL real respondió 204/204 y dejó una concesión, dos Applied
+  y dos avisos. Verificó el agente. Rama `fix/h-03-concurrent-permission-grants`;
+  arreglo `45c5478628a6`.
+- **Qué cambias.** El criterio H-03 añade dos solicitudes distintas con ausencia
+  inicial de concesión, dos aprobaciones concurrentes, una concesión y dos avisos.
+
+### Aceptación conjunta complementaria
+
+El agente verificó los seis frentes en la composición reconstruida del Codespace.
+El documento conservó identificador y SHA-256 después de down/up sin borrar
+volúmenes. La venta ISO conservó una factura y 100 de efectivo. H-01 conservó
+también un Pending legado sin duplicación y H-03 dejó una concesión, dos Applied
+y dos avisos en PostgreSQL real. Evidencia conjunta en la rama de auditoría.
+La prueba de esta rama por sí sola se distingue del árbol conjunto de 742 tests.
+
+### Autorización y registro
+
+Franklin autorizó crear los commits después de recibir la evidencia de
+pruebas y aceptación. El agente creó el arreglo `45c5478628a684928b288bdf079a6d11fe4b705c`,
+con padre exacto `62cfc86148368396354dbee657adf370e782a274`. La regresión
+final ya se ejecutó sobre ese código padre, falló por comportamiento y
+pasó con el arreglo. Esta entrada se registra en un commit separado.
+La autorización y la revisión de evidencia no se atribuyen como pruebas
+personales ejecutadas por Franklin. La publicación sigue pendiente.
