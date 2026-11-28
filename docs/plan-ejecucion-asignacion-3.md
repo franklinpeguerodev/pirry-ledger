@@ -42,7 +42,7 @@ parte de `develop` con sus dependencias integradas y registra su SHA inicial.
 | 0 | `docs/assignment-3-planning` | Enunciado, plan, `current-iteration.md` y `bitacora-asignacion-3.md`. | Alcance y decisiones revisados por Franklin. |
 | 1 | `chore/assignment-3-audit` | Línea base y matriz ejecutada en `auditoria-asignacion-3.md`. Auditar los tres frentes. | Al menos tres hallazgos reproducibles y cobertura de notificaciones y reportes. |
 | 2…N | `fix/h-<numero>-<causa>` | Una rama por hallazgo confirmado, con causa, pruebas y documentación afectada. | Regresión nueva falla antes y pasa después, causa revisada en otros caminos y suite aprobada. |
-| N+1 | `chore/assignment-3-acceptance` | Clon limpio, README, auditoría, contexto y bitácora. | Suite y seis frentes aprobados, reproducción anterior y verificación del candidato por hallazgo. |
+| Cierre | Reutilizar `fix/h-03-concurrent-permission-grants` | Clon limpio, README, auditoría, contexto y bitácora. | Candidato integrado verificado; documentación preparada para revisión. No se creó la rama de aceptación inicialmente prevista. |
 
 Los nombres con `<...>` son plantillas. Se concretan archivos y nombres al conocer
 la causa. La planificación cubre notificaciones, cola y reportes, con una unidad
@@ -155,23 +155,27 @@ Se ejecutaron sondeos HTTP, SMTP local y concurrencia real contra la composició
 existente. El script versionado reproduce los tres hallazgos. La aceptación de
 las correcciones repitió arranque, persistencia y seis frentes acumulados.
 
-## Avance de correcciones — 2026-11-28
+## Resultado de ejecución — 2026-11-28
 
-Franklin autorizó los tres planes y el ADR del upsert atómico. H-01, H-02 y H-03
-tienen corrección y regresión que falló antes y pasó después. Se prepararon en
-tres worktrees con base `62cfc86`, en las ramas de fix indicadas en la auditoría.
-La suite conjunta del Codespace pasó 742 pruebas y los tres sondeos desplegados
-dieron el resultado esperado. Los commits se crearon con aprobación de
-Franklin. Queda validar el candidato integrado. Las verificaciones
-personales de Franklin conservan su atribución pendiente.
+Planificación, auditoría y las tres correcciones están integradas mediante
+PR 118, 119, 120, 122 y 123. PR 121 fue sustituido a petición de Franklin por
+enlace tipado anterior al manejador. No quedan decisiones técnicas abiertas.
+El candidato `ae6842db6e1fbc3cc6755a31ff21aa12cae1de26` se verificó desde clon
+limpio, sin parches: compilación sin advertencias/errores y 753 pruebas aprobadas.
+Las regresiones finales fallaron por comportamiento en los padres exactos de
+cada arreglo. Los resultados previos de 742 pertenecen a la composición anterior.
 
-Los seis frentes desplegados y la persistencia de documento tras recrear
-contenedores pasaron sobre el árbol corregido. El reporte ISO conservó una venta
-de 100. PostgreSQL confirmó una concesión y dos avisos del caso H-03. La auditoría
-contiene los resultados. Continúan pendientes las comprobaciones personales
-de Franklin, la publicación y el candidato integrado con su verificación final.
+Docker se reconstruyó desde ese SHA. Pasaron los seis frentes, SMTP local,
+fechas inválidas, acceso a diez reportes y dos aprobaciones concurrentes sin
+reintentos. Tras recrear contenedores sin eliminar volúmenes persistieron
+sesión, documento con igual SHA-256, ventas, cierre y datos H-03. La evidencia
+está en `auditoria-asignacion-3.md`.
 
-La comprobación adicional desde un clon nuevo del Codespace, aplicando únicamente
-los archivos de producción, pruebas y ADR de los commits registrados, pasó 742
-pruebas y compiló sin advertencias ni errores. Sus bytes se cotejaron con Git.
-La copia compuesta de ensayo conserva un diff y no representa una fusión de ramas.
+Franklin confirmó que revisó los PR y resultados del agente sin ejecutar comandos,
+y que los tres casos faltaban en sus criterios y revisión inicial. La bitácora
+incorpora esa atribución. Las ampliaciones preventivas H-01/02/03 ya están en
+`criterios-notificaciones-reportes.md`.
+
+Franklin autorizó los dos commits de cierre documental, su publicación y PR.
+Se reutiliza la rama H-03 existente, cuyo árbol previo coincide con el integrado.
+La etiqueta `asignacion-3` y la entrega en Moodle siguen pendientes de autorización.

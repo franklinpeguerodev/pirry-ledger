@@ -28,8 +28,8 @@ registrarán al ejecutarse en la auditoría. Esta entrada documenta la preparaci
 El agente ejecutó la auditoría el 2026-11-28, sobre `62cfc86` en el Codespace
 autorizado. Compilación, suite y sondeos se detallan en `auditoria-asignacion-3.md`.
 La suite local y la del Codespace pasaron 709 pruebas. Las verificaciones descritas
-en estas entradas fueron realizadas por el agente. La comprobación personal de
-Franklin queda pendiente de que él comunique su resultado.
+en estas entradas fueron realizadas por el agente. Franklin confirmó al cerrar
+la revisión: «Revisé los PR y los resultados del agente; no ejecuté comandos».
 
 ### H-01 — Entidades HTML visibles en correo de texto plano
 
@@ -41,8 +41,8 @@ Franklin queda pendiente de que él comunique su resultado.
   `Auditoría &` en bandeja y `Auditor&#237;a &amp;` en Mailpit para el mismo evento.
 - **Por qué pasó.** El agente identifica una omisión de cobertura, los criterios
   y las pruebas de publicación comprobaban canales y cantidades y omitían el
-  contraste del contenido Unicode realmente recibido. Franklin debe confirmar
-  su explicación de la revisión original.
+  contraste del contenido Unicode realmente recibido. Franklin confirmó que
+  ese caso faltaba en sus criterios y revisión inicial.
 - **Corrección.** El agente la implementó después de que Franklin respondió «sí»
   a aprobar los tres planes y el ADR. Conserva texto al encolar y recupera el
   aviso original al reclamar pendientes anteriores. `PruebasDeTextoPlanoEnCola`
@@ -65,14 +65,16 @@ Franklin queda pendiente de que él comunique su resultado.
 - **Por qué pasó.** El agente identifica un criterio incompleto, faltaba rechazar
   un formato que el analizador considera válido pero que el contrato excluye.
   Las pruebas anteriores validaban orden y obligatoriedad del rango. Franklin
-  debe confirmar su explicación de por qué la revisión original lo dejó pasar.
+  confirmó que los formatos ambiguos faltaban en sus criterios y revisión inicial.
 - **Corrección.** El agente aplicó el análisis exacto aprobado por Franklin en
   las nueve rutas históricas. `PruebasDeFormatoDeFechaEnReportes` falló sus 27
   casos sobre el código anterior por recibir OK, y pasó después con BadRequest,
   sin lectura ni cambios. Suite aislada 736. HTTP real devolvió 400 en Core y
   negocio; ISO válido conservó ventas. Verificó el agente.
   Rama `fix/h-02-report-date-format`; arreglo `2b815fc52f4e`,
-  bitácora `2cf4cb3f55df`.
+  bitácora `2cf4cb3f55df`. Esa fue la implementación inicial; Franklin rechazó
+  su parseo en manejadores. La sustitución vigente `c0a0fd684686`, descrita abajo,
+  enlaza IsoDate antes del manejador y quedó integrada mediante PR 122.
 - **Qué cambias.** El criterio H-02 exige rechazar fechas ambiguas con `400` antes
   de consultar el origen, conservando el calendario RD para ISO válido.
 
@@ -89,8 +91,8 @@ Franklin queda pendiente de que él comunique su resultado.
   solicitud perdedora quedó Pending y su reintento posterior devolvió `204`.
 - **Por qué pasó.** El arreglo previo de Asignación 2 cubrió la segunda aprobación
   secuencial. Faltaba el caso de dos solicitudes distintas que observan al mismo
-  tiempo una concesión ausente. Esta es la explicación técnica propuesta por
-  el agente, pendiente de la reflexión personal de Franklin.
+  tiempo una concesión ausente. Franklin confirmó que las dos aprobaciones
+  concurrentes de solicitudes distintas faltaban en sus criterios y revisión inicial.
 - **Corrección.** Franklin eligió y autorizó el upsert atómico y su ADR 035 al
   aprobar las tres correcciones. El agente implementó la sentencia parametrizada,
   conservando identidad, sellos y transacción de ADR 008.
@@ -102,12 +104,15 @@ Franklin queda pendiente de que él comunique su resultado.
 - **Qué cambias.** El criterio H-03 añade dos solicitudes distintas con ausencia
   inicial de concesión, dos aprobaciones concurrentes, una concesión y dos avisos.
 
-## Atribución y revisión personal pendientes
+## Atribución y revisión personal confirmadas
 
-Cada PR de corrección distingue lo verificado por el agente de las
-comprobaciones personales que Franklin comunique.
+Franklin confirmó el 2026-11-28: «Revisé los PR y los resultados del agente;
+no ejecuté comandos». También confirmó que los tres casos descritos faltaban
+en sus criterios y revisión inicial. La ejecución de comandos, pruebas,
+SQL y SMTP se atribuye al agente; la revisión de los PR, observaciones de
+diseño y decisiones se atribuye a Franklin. No se le atribuyen ejecuciones.
 
-| Campo | Información por registrar |
+| Campo | Información trazable por hallazgo |
 |---|---|
 | Hallazgo | H-XX, título, gravedad y motivo, requisito/criterio y evidencia reproducible. |
 | Qué se pidió | Instrucción o criterio original, fuente y SHA de Práctica 5. |
@@ -116,10 +121,15 @@ comprobaciones personales que Franklin comunique.
 | Corrección | Autor, instrucción real si fue delegada, archivos, commit, prueba nueva y fallo anterior/paso posterior. Verificaciones del agente y de Franklin con atribución y comandos. |
 | Qué cambias | Cambio aplicado al contexto o criterios, ruta y commit donde se comprueba. |
 
-Las instrucciones y verificaciones personales de Franklin se incorporan cuando
-él las proporciona. Cada entrada acompaña el PR de su hallazgo en un commit propio.
+Los seis campos de cada hallazgo y las ampliaciones H-01/02/03 de
+`criterios-notificaciones-reportes.md` conservan las fuentes originales.
+Cada corrección y su bitácora acompañaron el mismo PR en commits separados.
 
 ## Verificación conjunta de las correcciones
+
+Las entradas siguientes conservan la secuencia histórica y las autorizaciones
+de cada etapa. Los campos personales pendientes en ese momento se completan
+con la confirmación de Franklin arriba; el cierre vigente se registra al final.
 
 El agente ejecutó `dotnet test pirry-ledger.slnx --configuration Release -v q`
 en el Codespace, 742 aprobadas, cero fallidas y omitidas. Reconstruyó con
@@ -263,3 +273,39 @@ La concesión y sus regresiones conservan el código original ya verificado
 con dobles y PostgreSQL. H-01 y el nuevo H-02 tipado permanecen intactos.
 Se conserva la atribución de las pruebas al agente y de la revisión y
 autorización a Franklin. La fusión del PR y la etiqueta no están autorizadas.
+
+## Cierre de aceptación y revisión personal — 2026-11-28
+
+Franklin pidió continuar después de la integración de las correcciones. El agente
+confirmó PR 123 integrado en `ae6842db6e1fbc3cc6755a31ff21aa12cae1de26`, creó un
+clon limpio de ese SHA y ejecutó build y el comando Release del README:
+753 aprobadas, cero fallidas/omitidas, compilación sin advertencias ni errores.
+Repitió los fallos por comportamiento sobre los padres exactos de los arreglos
+vigentes H-01, H-02 tipado y H-03. La tabla final de la auditoría contiene sus SHA.
+
+El agente reconstruyó Docker desde el candidato y repitió los seis frentes,
+reportes, fechas inválidas, SMTP y concurrencia. Después de recrear contenedores
+sin borrar volúmenes persistieron sesión, documento con igual SHA-256, ventas,
+cierre, una concesión y dos solicitudes Applied con sus dos avisos. Los arneses
+operativos terminaron con código cero; no sustituyen las regresiones xUnit.
+
+Para cerrar los campos personales se preguntó cómo verificó Franklin las
+correcciones y si los tres casos faltaban en sus criterios/revisión inicial.
+Respondió: «Revisé los PR y los resultados del agente; no ejecuté comandos» y
+«Sí, esos casos faltaban en mis criterios y revisión». Estas respuestas completan
+«Por qué pasó» en H-01, H-02 y H-03. La revisión de diseño de H-02 y la decisión
+de H-03 fueron suyas; las ejecuciones descritas fueron del agente.
+
+El agente preparó el cierre de README, contexto, plan, auditoría y estado de
+ADR 035 en la rama H-03 existente, cuyo árbol previo coincide con el integrado.
+Esta bitácora se registra como commit separado en el mismo PR de cierre. No se
+modificó producción ni pruebas. Los cambios preventivos H-01/02/03 ya están
+visibles en `criterios-notificaciones-reportes.md`. Se conserva la política
+aprobada ADR 023/024. Franklin autorizó los dos commits de cierre, su publicación
+y la apertura del PR con «haz el pr». Su revisión final del PR queda pendiente;
+no se creó etiqueta ni se entregó en Moodle.
+
+El cierre documental quedó registrado en `0d17f6d`,
+`Record final acceptance for H-01, H-02 and H-03 (RD-12)`. Antes de registrar
+ambos commits se revisaron estado y diff preparado; `git diff --staged --check`
+terminó sin errores. Este segundo commit conserva la bitácora separada.
