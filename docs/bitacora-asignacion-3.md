@@ -25,8 +25,8 @@ registrarán al ejecutarse en la auditoría. Esta entrada documenta la preparaci
 
 ## Hallazgos
 
-Todavía por investigar. Al ejecutar, agregar una sección por hallazgo confirmado
-con los seis campos de la consigna.
+Se registra debajo el hallazgo de esta rama y sus seis campos. La auditoría
+general y los demás hallazgos se preparan en sus ramas correspondientes.
 
 | Campo | Información por registrar |
 |---|---|
@@ -39,3 +39,44 @@ con los seis campos de la consigna.
 
 Las instrucciones y verificaciones personales de Franklin se incorporan cuando
 él las proporciona. Cada entrada acompaña el PR de su hallazgo en un commit propio.
+
+## H-01 — Entidades HTML visibles en correo de texto plano
+
+- **Hallazgo.** Gravedad media, contenido alterado en avisos de RF-NOT-01/03.
+- **Qué se pidió.** La matriz de `criterios-notificaciones-reportes.md` en
+  `62cfc86` pide verificar destinatarios y canales conforme a la política de negocio.
+- **Qué entregó el agente.** `NotificationDeliveryStore` codifica el cuerpo como
+  HTML y el transporte lo envía como texto plano. El script versionado mostró
+  `Auditoría &` en bandeja y `Auditor&#237;a &amp;` en Mailpit para el mismo evento.
+- **Por qué pasó.** El agente identifica una omisión de cobertura, los criterios
+  y las pruebas de publicación comprobaban canales y cantidades y omitían el
+  contraste del contenido Unicode realmente recibido. Franklin debe confirmar
+  su explicación de la revisión original.
+- **Corrección.** El agente la implementó después de que Franklin respondió «sí»
+  a aprobar los tres planes y el ADR. Conserva texto al encolar y recupera el
+  aviso original al reclamar pendientes anteriores. `PruebasDeTextoPlanoEnCola`
+  compila sobre `62cfc86` y falla por contenido codificado; después pasa sus cuatro
+  casos. La suite aislada pasó 713 pruebas. SMTP real conservó Unicode y el
+  literal `&amp;`; el legado terminó Sent/1 y no se duplicó. Verificó el agente.
+  Rama `fix/h-01-plain-text-notifications`; arreglo `5760cbbbd3c0`.
+- **Qué cambias.** Se agregó el criterio H-01 a los criterios de notificaciones,
+  con comparación de bandeja y parte `text/plain`, tildes y `&`.
+
+### Aceptación conjunta complementaria
+
+El agente verificó los seis frentes en la composición reconstruida del Codespace.
+El documento conservó identificador y SHA-256 después de down/up sin borrar
+volúmenes. La venta ISO conservó una factura y 100 de efectivo. H-01 conservó
+también un Pending legado sin duplicación y H-03 dejó una concesión, dos Applied
+y dos avisos en PostgreSQL real. Evidencia conjunta en la rama de auditoría.
+La prueba de esta rama por sí sola se distingue del árbol conjunto de 742 tests.
+
+### Autorización y registro
+
+Franklin autorizó crear los commits después de recibir la evidencia de
+pruebas y aceptación. El agente creó el arreglo `5760cbbbd3c086e77b86b3c7039230746e5fe7b6`,
+con padre exacto `62cfc86148368396354dbee657adf370e782a274`. La regresión
+final ya se ejecutó sobre ese código padre, falló por comportamiento y
+pasó con el arreglo. Esta entrada se registra en un commit separado.
+La autorización y la revisión de evidencia no se atribuyen como pruebas
+personales ejecutadas por Franklin. La publicación sigue pendiente.
