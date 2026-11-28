@@ -199,3 +199,46 @@ Se cotejaron los archivos de producción y pruebas con sus commits originales.
 H-01 y la auditoría integradas se conservan; la corrección H-03 sigue aparte.
 La sincronización se hizo en H-02. La fusión de su PR en develop y el
 siguiente PR quedan sujetos a la autorización de Franklin.
+
+## H-02 — Revisión solicitada por Franklin y enlace tipado
+
+- **Hallazgo.** Se conserva H-02, gravedad media, RF-REP-05 y RD-07. La revisión
+  adicional trata la organización del arreglo de ese mismo hallazgo.
+- **Qué se pidió.** Franklin cuestionó el parseo de datos en los parámetros del
+  manejador. Después indicó: «cerre el pr revierte ese commit y hazlo como debe ser».
+  La propuesta previa era un tipo IsoDate de Reports.Api con TryParse estricto.
+- **Qué entregó el agente.** La implementación anterior rechazaba formatos ajenos
+  al contrato, pero llamaba ParseDate desde los manejadores de las nueve rutas.
+  Franklin cerró el PR 121 sin integrarlo. Su implementación de endpoints se
+  revirtió en `f28388e97c891f4f993c61c7cd73bc9e54c7d968`, conservando los 27 casos.
+- **Por qué pasó.** El agente eligió el cambio mínimo y consideró suficiente que
+  la validación estuviera en API. La revisión de Franklin señaló la ubicación
+  de la conversión dentro del manejador. Esta observación de diseño fue hecha
+  por Franklin; las ejecuciones de pruebas descritas fueron hechas por el agente.
+- **Corrección.** El agente implementó IsoDate.TryParse en Reports.Api.Binding.
+  ASP.NET enlaza fechas antes del manejador y este solo entrega DateOnly al caso
+  de uso. Se reutiliza la frontera de errores común sin modificar AccessControl.
+  Los 27 casos fallaron sobre la reversión por recibir OK y ahora pasan. Se
+  agregaron siete pruebas unitarias y cuatro HTTP de error en español con
+  ThrowOnBadRequest true/false. Una mutación permisiva provocó tres fallos
+  unitarios y se restauró. Los 38 casos H-02 pasan y la suite completa pasó 751,
+  cero fallidas y omitidas. Windows emitió NU1900. El arreglo vigente es
+  `c0a0fd684686de6ee7cda7003723ab4a7168f1d1`. Las verificaciones descritas son del agente.
+  La compilación explícita con
+  `dotnet build pirry-ledger.slnx --configuration Release --no-restore` terminó
+  con cero errores y cinco advertencias NU1900.
+- **Qué cambias.** Los criterios H-02 exigen enlace tipado anterior al manejador,
+  casos unitarios del tipo, error JSON en español en ambos modos de binding y
+  ninguna consulta o cambio ante rechazo. README, contexto, ADR 033/034 y la
+  auditoría distinguen la implementación cerrada de su sustitución.
+
+### Commits de la sustitución
+
+La reversión `f28388e97c891f4f993c61c7cd73bc9e54c7d968` retira únicamente la implementación
+manual del commit original y conserva las regresiones y la auditoría.
+El arreglo `c0a0fd684686de6ee7cda7003723ab4a7168f1d1` implementa el enlace tipado.
+Su padre exacto es esa reversión, sobre cuyo código los 27 casos HTTP
+fallaron con Expected BadRequest y Actual OK. Los casos originales se
+conservan y pasan con el arreglo, junto a las once comprobaciones nuevas.
+Esta bitácora se registra en un commit separado. El PR 121 permanece cerrado.
+No se incorporó H-03 ni se fusionó la rama en develop.
