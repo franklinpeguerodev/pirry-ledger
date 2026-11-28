@@ -38,7 +38,7 @@ Assignment: docs/assignments/asignacion-3.md, transcribed from Franklin's PDF.
 Audit Practice 5 notifications, email queue and reports, then fix confirmed findings.
 Plan: docs/plan-ejecucion-asignacion-3.md.
 Audit evidence: docs/auditoria-asignacion-3.md.
-Required logbook: docs/bitacora-asignacion-3.md.
+Required logbook: docs/bitacoras/bitacora-asignacion-3.md.
 
 Read docs/requirements/README.md first. Requirement sources in that directory:
 notifications.md, reports.md, design-rules.md, permissions.md, access-control.md,

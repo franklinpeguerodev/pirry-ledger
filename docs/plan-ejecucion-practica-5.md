@@ -59,8 +59,8 @@ inventan identificadores. Revisión de ignorados antes de agregar cada archivo.
 - docs/criterios-notificaciones-reportes.md: dado/cuando/entonces y evidencia esperada.
 - docs/reglas-operativas-practica-5.md: todas las reglas de negocio aprobadas.
 - docs/plan-ejecucion-practica-5.md: ramas, contenido, pruebas y entrega.
-- docs/bitacora-anulacion-automatica.md: cierre y limitación histórica de verificación.
-- docs/bitacora-practica-5.md: peticiones, correcciones, verificaciones y resultados.
+- docs/bitacoras/bitacora-anulacion-automatica.md: cierre y limitación histórica de verificación.
+- docs/bitacoras/bitacora-practica-5.md: peticiones, correcciones, verificaciones y resultados.
 - docs/adr/023-standard-in-app-notifications.md y 024-selective-administrator-email-notifications.md:
   contexto, alternativas, decisión, desviación y consecuencias.
 - docs/adr/README.md: índice; otros ADR solo ante decisión importante autorizada.

@@ -12,8 +12,10 @@ conservando volúmenes. Evidencia en la [auditoría](docs/auditoria-asignacion-3
 
 Franklin revisó los PR y los resultados del agente; confirmó que no ejecutó
 comandos. Sus decisiones y la explicación de los casos omitidos están en la
-[bitácora](docs/bitacora-asignacion-3.md). Este cierre documental está preparado
-para su revisión. La etiqueta `asignacion-3` y la entrega requieren su autorización.
+[bitácora](docs/bitacoras/bitacora-asignacion-3.md). Las [bitácoras de trabajo](docs/bitacoras/)
+están agrupadas por organización y para facilitar su consulta. En los tags
+`asignacion-2` y `asignacion-3`, cada bitácora se conserva directamente en
+`docs/`, tal como pidió el profesor para esas entregas.
 
 ## Corrección H-03 — Concesiones concurrentes
 
@@ -1672,7 +1674,7 @@ Reglas que se ven en ese diagrama:
   `Documents` referencian `AccessControl` (la capa Application, para
   autenticar al llamador, y la capa Api, para el filtro de acceso). Se mantiene
   hasta que exista un `IAuthenticator` en `Core.Contracts`; el razonamiento
-  está en `docs/bitacora-asignacion-2.md`.
+  está en `docs/bitacoras/bitacora-asignacion-2.md`.
 - **RD-12**: cada pieza tiene su proyecto de pruebas en `Tests/` y corre sin
   levantar la API.
 - Un solo reloj inyectable `IClock` para todo el sistema (RD-11); ninguna clase

@@ -39,7 +39,7 @@ parte de `develop` con sus dependencias integradas y registra su SHA inicial.
 
 | Orden | Rama prevista | Trabajo y archivos | Evidencia de cierre |
 |---|---|---|---|
-| 0 | `docs/assignment-3-planning` | Enunciado, plan, `current-iteration.md` y `bitacora-asignacion-3.md`. | Alcance y decisiones revisados por Franklin. |
+| 0 | `docs/assignment-3-planning` | Enunciado, plan, `current-iteration.md` y [bitacora-asignacion-3.md](bitacoras/bitacora-asignacion-3.md). | Alcance y decisiones revisados por Franklin. |
 | 1 | `chore/assignment-3-audit` | Línea base y matriz ejecutada en `auditoria-asignacion-3.md`. Auditar los tres frentes. | Al menos tres hallazgos reproducibles y cobertura de notificaciones y reportes. |
 | 2…N | `fix/h-<numero>-<causa>` | Una rama por hallazgo confirmado, con causa, pruebas y documentación afectada. | Regresión nueva falla antes y pasa después, causa revisada en otros caminos y suite aprobada. |
 | Cierre | Reutilizar `fix/h-03-concurrent-permission-grants` | Clon limpio, README, auditoría, contexto y bitácora. | Candidato integrado verificado; documentación preparada para revisión. No se creó la rama de aceptación inicialmente prevista. |

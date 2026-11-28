@@ -265,7 +265,7 @@ la letra, y en cuatro puntos ya no describía lo entregado:
 
 Un quinto punto era la nota de la dependencia cruzada entre piezas del Core:
 apuntaba a "decisión 5" de `docs/current-iteration.md`, y la reescritura de la
-Práctica 4 ya no tiene esa decisión. Ahora apunta a `docs/bitacora-asignacion-2.md`,
+Práctica 4 ya no tiene esa decisión. Ahora apunta a `docs/bitacoras/bitacora-asignacion-2.md`,
 que es donde vive el razonamiento, y menciona que **Documents** referencia
 `AccessControl` por la misma razón que `Permissions`.
 

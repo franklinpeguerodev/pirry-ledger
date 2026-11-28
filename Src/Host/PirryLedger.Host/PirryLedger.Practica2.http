@@ -904,7 +904,7 @@ Content-Type: application/json
 # Si las etiquetas todavía no están creadas (fase 6 de la entrega), el mismo
 # control se hace plantando el cambio a mano: el anexo
 # docs/assignments/practica-2-defectos.md trae el cambio exacto de cada uno, y
-# la Entrada 4 de docs/bitacora-practica-2.md, el mapeo y cómo se obtuvo.
+# la Entrada 4 de docs/bitacoras/bitacora-practica-2.md, el mapeo y cómo se obtuvo.
 #
 # La comprobación que vale es `dotnet test`. Además, con el defecto plantado y
 # la API reiniciada, el síntoma por HTTP sería este (no hace falta para

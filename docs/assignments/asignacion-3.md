@@ -3,6 +3,8 @@
 Transcripción textual del PDF facilitado por Franklin el 2026-11-28.
 Los saltos y las tablas siguen el orden de extracción del original.
 
+> **Nota de organización del repositorio.** El profesor pidió incluir `docs/bitacora-asignacion-3.md` en el tag `asignacion-3`. Allí se conserva con esa ruta. Para facilitar la lectura de las entregas en conjunto, la [bitácora de la Asignación 3](../bitacoras/bitacora-asignacion-3.md) se guarda ahora en `docs/bitacoras/` junto con las demás.
+
 ## Página 1
 
 PROGRAMACIÓN III · TDS-007 · ITLA · 2026-C-3
