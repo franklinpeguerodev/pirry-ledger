@@ -166,12 +166,12 @@ se declara más adelante, será una migración nueva.
 
 ### Por qué el INSERT es un upsert y no un INSERT a secas
 
-El caso normal es que una segunda aprobación del mismo permiso **no** falla
-por la clave foránea, porque no llega a intentarlo: `PermissionGrantRepository`
-busca primero el par `(user_id, permission_name)` y, si existe, re-sella la
-fila con `PermissionGrant.Regrant` en vez de insertar otra. Así, aprobar dos
-solicitudes distintas del mismo permiso deja **una** concesión, con la fecha y
-el autor de la última aprobación.
+La primera implementación de `PermissionGrantRepository` buscaba el par
+`(user_id, permission_name)` y, si existía, reotorgaba los sellos con
+`PermissionGrant.Regrant`. Así se corrigió la segunda aprobación secuencial.
+La auditoría de Asignación 3 reprodujo la carrera entre dos concesiones ausentes.
+ADR 035 sustituye ese mecanismo en PostgreSQL por un upsert atómico. Se conserva
+una concesión, su identificador y los sellos del último reotorgamiento.
 
 Esto se corrigió después de detectar un `23505` (violación del índice único)
 que se traducía en un `500` sin explicación al cliente; el detalle está en

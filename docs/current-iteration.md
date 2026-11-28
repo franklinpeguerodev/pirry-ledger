@@ -2,8 +2,13 @@
 
 ## Current work
 
-Planning requested by Franklin on 2026-11-28. Preparation is authorized;
-execution follows Franklin's review of docs/plan-ejecucion-asignacion-3.md.
+Planning PR 118 is integrated. Franklin approved the audit, all three correction
+plans and H-03 atomic upsert with ADR on 2026-11-28. No decision remains open.
+This isolated branch implements H-03 from develop 62cfc86. Its full suite
+passed 711 tests; the combined Codespace tree passed 742. Other findings
+live on their own branches. Franklin approved creating the correction and
+separate logbook commits after reviewing the reported verification.
+Commit references are recorded in the logbook. Publication remains pending.
 Franklin authorized publishing this planning branch and opening its PR on 2026-11-28.
 No implementation decisions are currently open for starting this audit.
 Any important choice exposed by a finding follows AGENTS.md approval before coding.
@@ -81,3 +86,10 @@ authorization. PRs retain the existing four-section template.
 New business features, mobile changes, a general audit module, infrastructure
 changes and operational data resets. Use existing infrastructure and isolated
 test data. Preserve module boundaries, approved channel policy and report contracts.
+
+## Correction verification status
+
+The combined Codespace stack passed all six inherited deployed fronts and
+document persistence after container recreation with matching SHA-256.
+Franklin authorized these commits. Branch integration remains pending. The final
+candidate will be checked from a clean clone after its commits exist.

@@ -1,5 +1,7 @@
 # Architecture Decision Records
 
+- `035-atomic-permission-grant-upsert.md` (2026-11-28) — PostgreSQL atomic grant upsert preserving identity and regrant metadata (H-03).
+
 - `034-business-report-read-contracts.md` (2026-11-26) — Business report filters, per-response snapshots and separate paged debt queries.
 
 - `033-query-time-report-aggregation.md` (2026-11-26) — Query-time aggregation owned by each module, with report composition through Core.Contracts.

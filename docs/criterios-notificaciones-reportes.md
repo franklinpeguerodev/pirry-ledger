@@ -134,3 +134,8 @@ originales. La comprobación posterior sobre develop 7e53a79 está en
 [verificacion-docker-practica-5.md](verificacion-docker-practica-5.md): incluye
 arranque, seis recorridos desplegados y persistencia tras recrear contenedores.
 No elimina la desviación RF-NOT-06 ni sustituye la revisión final.
+
+## Asignación 3 — H-03
+
+RF-GP-03/05, RF-NOT-02. Dos solicitudes distintas del mismo par usuario/permiso deben terminar 204/204, con una concesión, dos avisos y conservación de identidad al reotorgar.
+El criterio anterior permanece consultable en `62cfc86`.

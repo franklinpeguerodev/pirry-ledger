@@ -1,5 +1,18 @@
 # Pirry Ledger
 
+## Asignación 3 — H-03
+
+PostgreSQL usa INSERT ON CONFLICT DO UPDATE parametrizado dentro de la transacción. Conserva la identidad y actualiza sellos y la entidad seguida por EF. ADR 035 complementa ADR 008 con la alternativa aprobada.
+
+Regresión `PruebasDeConcesionConcurrente` (RF-GP-03/05, RF-NOT-02). La concurrencia falló con 23505 por concesión duplicada en el código anterior. Después pasaron los dos casos, incluida la compatibilidad del reotorgamiento seguido.
+La suite completa de esta rama pasó **711 pruebas** con
+`dotnet test pirry-ledger.slnx --configuration Release -v q`.
+La combinación de las tres correcciones pasó 742 en el Codespace; la auditoría
+general está en la rama `chore/assignment-3-audit`. Las ramas de corrección se
+revisan por separado y aún no forman un candidato integrado.
+Windows emitió NU1900 al consultar vulnerabilidades NuGet.
+Se conserva la política de canales aprobada en ADR 023/024.
+
 ## Revisión acumulada — Práctica 5
 
 Las funcionalidades están integradas en develop. El 26 de noviembre de 2026
