@@ -951,7 +951,7 @@ contiene valores reales.
 | `PIRRY_LEDGER_IMAGE_SIGNATURE_MINUTES` | **Obligatoria.** Minutos que dura la firma de descarga. |
 | `PIRRY_LEDGER_IMAGE_MAX_BYTES` | **Obligatoria.** Bytes máximos de una imagen. |
 
-Las **nueve** obligatorias (las dos primeras y las siete del almacenamiento de
+Las **diez** obligatorias (conexión, URL pública, `PORT` y las siete del almacenamiento de
 imágenes) se necesitan para arrancar la aplicación. Si falta una, la API **no
 arranca** y dice el nombre de la que falta: una configuración a medias es la
 fuente clásica de errores que aparecen en producción y no en desarrollo
@@ -1039,15 +1039,18 @@ dotnet ef database update --project Src/Business/PirryLedger.Business/PirryLedge
 dotnet ef database update --project Src/Core/PirryLedger.Core.Documents/PirryLedger.Core.Documents.Infrastructure
 ```
 
-Esto crea las tablas de AccessControl (`ac_users`, `ac_recovery_codes`,
-`ac_activation_tokens`, `ac_sessions` y `ac_branches`), la cola de Notifications
-(`not_email_queue`), las dos tablas de permisos (`per_permission_requests` y
-`per_permission_grants`, con su índice único
-`ux_per_permission_grants_user_permission`), las siete tablas del módulo
-Business (`bil_invoices`, `bil_invoice_items`, `bil_invoice_payments`,
-`bil_invoice_edits`, `bil_products`, `bil_product_images` y
-`bil_image_revision`) y la tabla de documentos (`doc_documents`), en la misma
-base y manteniendo la propiedad de cada módulo.
+El modelo actual configura 22 tablas de módulo en la misma base.
+
+| Módulo | Tablas |
+|---|---|
+| AccessControl (5) | `ac_users`, `ac_recovery_codes`, `ac_activation_tokens`, `ac_sessions`, `ac_branches` |
+| Notifications (4) | `not_email_queue`, `not_notifications`, `not_notification_preferences`, `not_overdue_notification_records` |
+| Permissions (2) | `per_permission_requests`, `per_permission_grants` |
+| Business (10) | `bil_invoices`, `bil_invoice_items`, `bil_invoice_payments`, `bil_invoice_edits`, `bil_products`, `bil_product_images`, `bil_image_revision`, `bil_categories`, `bil_subcategories`, `bil_business_days` |
+| Documents (1) | `doc_documents` |
+
+El índice `ux_per_permission_grants_user_permission` mantiene una concesión por
+usuario y permiso. Reports obtiene sus datos mediante contratos y carece de tablas propias.
 
 El orden de los comandos da igual: ninguna de esas tablas declara claves
 foráneas hacia otra pieza, así que ninguna depende de que la otra exista. Las
@@ -1063,11 +1066,11 @@ WHERE table_schema = 'public'
 ORDER BY table_name;
 ```
 
-Son dieciséis tablas de módulo: las cinco de `ac_`, `not_email_queue`, las dos de
-`per_`, las siete de `bil_` y `doc_documents`. La tabla `__EFMigrationsHistory`
-que crea EF Core es la decimoséptima fila, pero no es de ninguna pieza.
+El resultado incluye las 22 tablas anteriores y `__EFMigrationsHistory`,
+administrada por EF Core, para un total de 23 tablas en ese esquema.
 
-Resultado esperado:
+Registro histórico de las migraciones iniciales. En una instalación nueva se
+aplican también las migraciones posteriores de cada módulo.
 
 ```
 Applying migration '20261018191406_InitialSchema'.
@@ -1642,6 +1645,7 @@ flowchart TD
     NOT["PirryLedger.Core.Notifications<br/>(Domain, Application, Infrastructure, Api)"]
     PERM["PirryLedger.Core.Permissions<br/>(Domain, Application, Infrastructure, Api)"]
     DOC["PirryLedger.Core.Documents<br/>(Domain, Application, Infrastructure, Api)"]
+    REP["PirryLedger.Core.Reports<br/>(Domain, Application, Infrastructure, Api)"]
     BUS["PirryLedger.Business<br/>(Domain, Application, Infrastructure, Api)"]
     CON["PirryLedger.Core.Contracts<br/>(persistencia, tiempo, notificaciones)"]
 
@@ -1649,30 +1653,36 @@ flowchart TD
     Host --> NOT
     Host --> PERM
     Host --> DOC
+    Host --> REP
     Host --> BUS
     AC --> CON
     NOT --> CON
     PERM --> CON
     DOC --> CON
+    REP --> CON
     BUS --> CON
     PERM --> AC
     DOC --> AC
+    NOT --> AC
+    REP --> AC
+    BUS --> AC
 ```
 
 Reglas que se ven en ese diagrama:
 
 - **RD-01**: cada pieza expone sus propios endpoints; el Host no tiene
   controllers (`Program.cs` solo hace `app.MapAccessControl()`,
-  `app.MapNotifications()`, `app.MapPermissions()`, `app.MapBusiness()` y
-  `app.MapDocuments()`; `MapNotifications()` no mapea ninguna ruta porque el
-  envío de correo es un comando, no un endpoint).
+  `app.MapNotifications()`, `app.MapPermissions()`, `app.MapReports()`,
+  `app.MapBusiness()` y `app.MapDocuments()`). Notifications expone bandeja,
+  lectura, preferencias e inspección de cola. El envío SMTP se procesa por CLI.
 - **RD-02**: la lógica de negocio vive en Domain y Application, nunca en los
   endpoints. En la capa Api solo se traduce HTTP a una llamada de caso de uso.
-- **RD-03**: Business referencia únicamente `PirryLedger.Core.Contracts`; el
-  Core no referencia Business en ningún `.csproj`.
-- **Una dependencia cruzada entre piezas del Core**: `Permissions` y
-  `Documents` referencian `AccessControl` (la capa Application, para
-  autenticar al llamador, y la capa Api, para el filtro de acceso). Se mantiene
+- **RD-03**: Business.Application usa Core.Contracts para sus contratos externos.
+  Business.Api también referencia AccessControl.Api para proteger sus rutas.
+  Los proyectos del Core conservan la dependencia hacia sus contratos públicos.
+- **Dependencias de acceso entre módulos**: Permissions, Documents,
+  Notifications y Reports referencian AccessControl para autenticar al llamador
+  o integrar el filtro de acceso en sus capas correspondientes. Se mantiene
   hasta que exista un `IAuthenticator` en `Core.Contracts`; el razonamiento
   está en `docs/bitacoras/bitacora-asignacion-2.md`.
 - **RD-12**: cada pieza tiene su proyecto de pruebas en `Tests/` y corre sin
@@ -1698,9 +1708,9 @@ pirry-ledger/
 ├── .dockerignore                   Lo que no entra en la imagen (.git, bin/, obj/, Tests/, .env)
 ├── docs/
 │   ├── current-iteration.md        Alcance de la iteración actual
-│   ├── maquina-de-estados.md       Tabla de transiciones de Invoice (requerida por la práctica)
+│   ├── maquina-de-estados.md       Transiciones de facturas, permisos, jornadas y correo
 │   ├── assignments/                Briefs de las asignaciones (qué se entrega, rúbrica, cómo se entrega)
-│   ├── adr/                        Decisiones técnicas 001 a 020: nombre y título en inglés, contenido en español
+│   ├── adr/                        Decisiones técnicas y enmiendas aprobadas
 │   ├── bitacoras/                  Bitácoras de trabajo
 │   ├── hitos/                      Documentación por práctica o asignación
 │   │   ├── practica-5/
@@ -1712,6 +1722,7 @@ pirry-ledger/
 │   │   ├── PirryLedger.Core.AccessControl/      Domain, Application, Infrastructure, Api
 │   │   ├── PirryLedger.Core.Notifications/      Domain, Application, Infrastructure, Api
 │   │   ├── PirryLedger.Core.Permissions/       Domain, Application, Infrastructure, Api (Asignación 2)
+│   │   ├── PirryLedger.Core.Reports/           Domain, Application, Infrastructure, Api
 │   │   └── PirryLedger.Core.Documents/         Domain, Application, Infrastructure, Api (Práctica 4)
 │   ├── Business/
 │   │   └── PirryLedger.Business/                Domain (Invoice, máquina de estados), Application, Infrastructure, Api
@@ -1723,6 +1734,7 @@ pirry-ledger/
     ├── PirryLedger.Core.Documents.Tests/        Proyecto de pruebas xUnit (Práctica 4)
     ├── PirryLedger.Core.Notifications.Tests/    Proyecto de pruebas xUnit
     ├── PirryLedger.Core.Permissions.Tests/      Proyecto de pruebas xUnit
+    ├── PirryLedger.Core.Reports.Tests/          Proyecto de pruebas xUnit
     └── PirryLedger.Integration.Tests/           Integración real Business ↔ Permissions (sección 3.13)
 ```
 
@@ -1787,9 +1799,9 @@ Convención de los ADR: nombre de archivo y título en inglés, contenido en esp
 
 | Decisión | ADR |
 |---|---|
-| Credencial de sesión: token opaco, tabla `ac_sessions` y `CredencialVersion` | `docs/adr/001-session-credential.md` |
+| Credencial de sesión: token opaco, tabla `ac_sessions` y `CredentialVersion` | `docs/adr/001-session-credential.md` |
 | Primer Administrador: semilla desde variables de entorno en el arranque | `docs/adr/002-first-administrator.md` |
-| Trazabilidad del cambio de contraseña (`passwordCambiadaUtc`) sin auditoría completa | `docs/adr/003-password-change-traceability.md` |
+| Trazabilidad del cambio de contraseña (`PasswordChangedAtUtc`) | `docs/adr/003-password-change-traceability.md` |
 | Columnas de AccessControl en snake_case, declaradas con `HasColumnName` | `docs/adr/004-snake-case-column-naming.md` |
 | Puerto HTTP desde `PORT` y URL pública para los enlaces de activación | `docs/adr/020-listen-address-inside-a-container.md` |
 | Variables de entorno de desarrolelo local desde un archivo `.env` cargado con `DotNetEnv` | `docs/adr/006-local-env-configuration.md` |
@@ -1806,7 +1818,6 @@ Convención de los ADR: nombre de archivo y título en inglés, contenido en esp
 | Documentos en SeaweedFS por el protocolo S3: pieza propia del Core, clave generada por el servidor y borrado lógico | `docs/adr/017-document-storage-in-seaweedfs.md` |
 | Las migraciones se aplican dentro de la composición, con el comando `--migrate` y el servicio `migrate` | `docs/adr/018-migrations-inside-the-composition.md` |
 | El correo de la composición: bandeja local sin puerto publicado y enviador en un proceso aparte | `docs/adr/019-email-inside-the-composition.md` |
-| La dirección pública sigue mandando en los enlaces y el puerto; el proceso escucha en `0.0.0.0` | `docs/adr/020-listen-address-inside-a-container.md` |
 
 ---
 
