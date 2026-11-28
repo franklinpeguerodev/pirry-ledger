@@ -25,8 +25,87 @@ registrarán al ejecutarse en la auditoría. Esta entrada documenta la preparaci
 
 ## Hallazgos
 
-Todavía por investigar. Al ejecutar, agregar una sección por hallazgo confirmado
-con los seis campos de la consigna.
+El agente ejecutó la auditoría el 2026-11-28, sobre `62cfc86` en el Codespace
+autorizado. Compilación, suite y sondeos se detallan en `auditoria-asignacion-3.md`.
+La suite local y la del Codespace pasaron 709 pruebas. Las verificaciones descritas
+en estas entradas fueron realizadas por el agente. La comprobación personal de
+Franklin queda pendiente de que él comunique su resultado.
+
+### H-01 — Entidades HTML visibles en correo de texto plano
+
+- **Hallazgo.** Gravedad media, contenido alterado en avisos de RF-NOT-01/03.
+- **Qué se pidió.** La matriz de `criterios-notificaciones-reportes.md` en
+  `62cfc86` pide verificar destinatarios y canales conforme a la política de negocio.
+- **Qué entregó el agente.** `NotificationDeliveryStore` codifica el cuerpo como
+  HTML y el transporte lo envía como texto plano. El script versionado mostró
+  `Auditoría &` en bandeja y `Auditor&#237;a &amp;` en Mailpit para el mismo evento.
+- **Por qué pasó.** El agente identifica una omisión de cobertura, los criterios
+  y las pruebas de publicación comprobaban canales y cantidades y omitían el
+  contraste del contenido Unicode realmente recibido. Franklin debe confirmar
+  su explicación de la revisión original.
+- **Corrección.** El agente la implementó después de que Franklin respondió «sí»
+  a aprobar los tres planes y el ADR. Conserva texto al encolar y recupera el
+  aviso original al reclamar pendientes anteriores. `PruebasDeTextoPlanoEnCola`
+  compila sobre `62cfc86` y falla por contenido codificado; después pasa sus cuatro
+  casos. La suite aislada pasó 713 pruebas. SMTP real conservó Unicode y el
+  literal `&amp;`; el legado terminó Sent/1 y no se duplicó. Verificó el agente.
+  Rama `fix/h-01-plain-text-notifications`; arreglo `5760cbbbd3c0`,
+  bitácora `3b3ea5c108ed`.
+- **Qué cambias.** Se agregó el criterio H-01 a los criterios de notificaciones,
+  con comparación de bandeja y parte `text/plain`, tildes y `&`.
+
+### H-02 — Formatos ambiguos de fechas aceptados por reportes
+
+- **Hallazgo.** Gravedad media, RF-REP-05 y RD-07, formato ajeno al contrato aceptado.
+- **Qué se pidió.** `business-report-contract.md` exige `yyyy-MM-dd`. Los criterios
+  RF-REP-05 de `62cfc86` piden rechazar rangos inválidos y respetar sus extremos.
+- **Qué entregó el agente.** Enlace automático a `DateOnly`. Las dos peticiones
+  del script con `02/11/2026` y `02/12/2026` respondieron `200` y consultaron
+  del 11 al 12 de febrero. La evidencia conserva ambas rutas y fechas devueltas.
+- **Por qué pasó.** El agente identifica un criterio incompleto, faltaba rechazar
+  un formato que el analizador considera válido pero que el contrato excluye.
+  Las pruebas anteriores validaban orden y obligatoriedad del rango. Franklin
+  debe confirmar su explicación de por qué la revisión original lo dejó pasar.
+- **Corrección.** El agente aplicó el análisis exacto aprobado por Franklin en
+  las nueve rutas históricas. `PruebasDeFormatoDeFechaEnReportes` falló sus 27
+  casos sobre el código anterior por recibir OK, y pasó después con BadRequest,
+  sin lectura ni cambios. Suite aislada 736. HTTP real devolvió 400 en Core y
+  negocio; ISO válido conservó ventas. Verificó el agente.
+  Rama `fix/h-02-report-date-format`; arreglo `2b815fc52f4e`,
+  bitácora `2cf4cb3f55df`.
+- **Qué cambias.** El criterio H-02 exige rechazar fechas ambiguas con `400` antes
+  de consultar el origen, conservando el calendario RD para ISO válido.
+
+### H-03 — Conflicto al crear concesiones concurrentes
+
+- **Hallazgo.** Gravedad media, RF-GP-03/05 y flujo RF-NOT-02. Dos solicitudes
+  distintas del mismo permiso y usuario producen respuestas `204` y `500`.
+- **Qué se pidió.** ADR 008 conserva una concesión y reotorga sus sellos al aprobar
+  otra solicitud del mismo permiso. La consigna exige provocar concurrencia.
+  Los criterios de Práctica 5 en `62cfc86` exigen resolución atómica y conservación
+  de datos ante rechazo.
+- **Qué entregó el agente.** Un upsert mediante consulta y posterior inserción.
+  La reproducción sincronizada confirmó `23505` sobre el índice único. La
+  solicitud perdedora quedó Pending y su reintento posterior devolvió `204`.
+- **Por qué pasó.** El arreglo previo de Asignación 2 cubrió la segunda aprobación
+  secuencial. Faltaba el caso de dos solicitudes distintas que observan al mismo
+  tiempo una concesión ausente. Esta es la explicación técnica propuesta por
+  el agente, pendiente de la reflexión personal de Franklin.
+- **Corrección.** Franklin eligió y autorizó el upsert atómico y su ADR 035 al
+  aprobar las tres correcciones. El agente implementó la sentencia parametrizada,
+  conservando identidad, sellos y transacción de ADR 008.
+  `PruebasDeConcesionConcurrente` falló por 23505 en el código anterior y pasó
+  después; el caso de reotorgamiento seguido conserva compatibilidad. Suite
+  aislada 711. PostgreSQL real respondió 204/204 y dejó una concesión, dos Applied
+  y dos avisos. Verificó el agente. Rama `fix/h-03-concurrent-permission-grants`;
+  arreglo `45c5478628a6`, bitácora `53faa3d007e6`.
+- **Qué cambias.** El criterio H-03 añade dos solicitudes distintas con ausencia
+  inicial de concesión, dos aprobaciones concurrentes, una concesión y dos avisos.
+
+## Atribución y revisión personal pendientes
+
+Cada PR de corrección distingue lo verificado por el agente de las
+comprobaciones personales que Franklin comunique.
 
 | Campo | Información por registrar |
 |---|---|
@@ -39,3 +118,43 @@ con los seis campos de la consigna.
 
 Las instrucciones y verificaciones personales de Franklin se incorporan cuando
 él las proporciona. Cada entrada acompaña el PR de su hallazgo en un commit propio.
+
+## Verificación conjunta de las correcciones
+
+El agente ejecutó `dotnet test pirry-ledger.slnx --configuration Release -v q`
+en el Codespace, 742 aprobadas, cero fallidas y omitidas. Reconstruyó con
+`docker compose --env-file .env.example up --build -d` y repitió los tres casos
+mediante `python3 scripts/audit/assignment-3.py --case all`.
+Se comprobaron los seis frentes y la persistencia después de recrear contenedores,
+con evidencia detallada en `auditoria-asignacion-3.md`. Windows emitió NU1900.
+Franklin autorizó y dirigió estas correcciones, pero aún no comunicó sus pruebas
+personales ni su reflexión sobre la revisión inicial. Esos campos conservan
+esa atribución pendiente. Franklin aprobó crear los commits y el agente
+registró un arreglo y una bitácora por hallazgo. No se publicaron PR ni etiqueta.
+
+## Autorización para registrar la evidencia
+
+Franklin respondió «si esta todo probado y garantizado si» a la propuesta de
+registrar auditoría, arreglos y bitácoras separados. El agente aclaró que las
+pruebas ejecutadas respaldan los cambios y no constituyen garantía absoluta
+de ausencia de errores. Se mantuvo el alcance de esa aprobación, creación
+de commits locales. Los seis SHA de arreglos/bitácoras están en la auditoría.
+
+## Comprobación adicional desde clon nuevo
+
+El agente creó una copia nueva del repositorio en el Codespace, comprobó que
+partía limpia de `62cfc86`, sin archivos de restauración previos ni .env, y aplicó
+solo Src, Tests y ADR de los commits autorizados. Verificó los bytes contra los
+blobs Git. Ejecutó `dotnet build pirry-ledger.slnx --configuration Release` y
+`dotnet test pirry-ledger.slnx --configuration Release`. Resultado, compilación
+sin advertencias ni errores y 742 aprobadas, cero fallidas y cero omitidas.
+La copia de ensayo conserva los cambios aplicados como diff. La integración del
+candidato de entrega sigue pendiente. No se atribuye esta prueba a Franklin.
+
+## Registro de la auditoría
+
+El agente registró la auditoría, criterios y evidencia en el commit
+`8bca0d6724474070121649bd56ec67719f19cdf6`, con aprobación de Franklin.
+Esta bitácora se incorpora en el commit siguiente, conservando la
+separación exigida por el flujo del repositorio. No se publica la rama
+ni se integra develop como parte de esta autorización.

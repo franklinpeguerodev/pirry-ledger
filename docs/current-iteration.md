@@ -2,11 +2,32 @@
 
 ## Current work
 
-Planning requested by Franklin on 2026-11-28. Preparation is authorized;
-execution follows Franklin's review of docs/plan-ejecucion-asignacion-3.md.
+Planning requested and approved by Franklin on 2026-11-28. PR 118 is integrated.
+Franklin explicitly requested continuing execution in the existing Codespace.
 Franklin authorized publishing this planning branch and opening its PR on 2026-11-28.
-No implementation decisions are currently open for starting this audit.
-Any important choice exposed by a finding follows AGENTS.md approval before coding.
+Audit branch: chore/assignment-3-audit, starting at develop 62cfc86.
+Local and Codespace suites passed 709 tests. Codespace log has no NU1900.
+H-01 plain-text mail encoding, H-02 non-ISO report dates and H-03 concurrent
+grant creation are reproduced in docs/auditoria-asignacion-3.md.
+scripts/audit/assignment-3.py reproduces the three findings against the test stack.
+Franklin approved all three correction plans and the atomic PostgreSQL upsert
+with its ADR on 2026-11-28. No implementation decision remains open.
+Franklin approved creating the correction and separate logbook commits after
+reviewing the reported tests and deployed acceptance. Each fix and its logbook
+are committed on their isolated branches, all based on 62cfc86. Exact SHAs are
+listed in the audit. H-03 adds ADR 035, complementing ADR 008.
+The combined Codespace tree passed 742 tests. Deployed probes confirm original
+plain-text content, HTTP 400 for non-ISO dates and two successful concurrent
+approvals. All six deployed acceptance fronts passed, including document
+persistence with matching SHA-256 after container recreation. Publication,
+integration and verification of the eventual integrated candidate remain pending.
+No merge or delivery tag is authorized.
+
+Additional verification used a fresh Codespace clone at 62cfc86 and applied only
+Src, Tests and ADR changes from the six recorded fix/logbook commits. File bytes
+were checked against their Git blobs. Build completed without warnings/errors
+and the canonical Release suite passed 742 tests, zero failed or skipped.
+This temporary composed copy has a diff; it is not a merged delivery commit.
 
 Franklin reconfirmed that ADR 023 and ADR 024 channel policies are approved.
 Audit operational channels against that policy. Preserve RF-NOT-06 original
@@ -17,7 +38,7 @@ academic wording and the documented difference as a historical antecedent.
 Assignment: docs/assignments/asignacion-3.md, transcribed from Franklin's PDF.
 Audit Practice 5 notifications, email queue and reports, then fix confirmed findings.
 Plan: docs/plan-ejecucion-asignacion-3.md.
-Audit evidence, created during execution: docs/auditoria-asignacion-3.md.
+Audit evidence: docs/auditoria-asignacion-3.md.
 Required logbook: docs/bitacora-asignacion-3.md.
 
 Read docs/requirements/README.md first. Requirement sources in that directory:
@@ -39,6 +60,11 @@ docs/verificacion-docker-practica-5.md. Recheck behavior during this assignment.
 
 Local baseline: develop 860d0fd10f887d4a49c0ef4691737883c8d792c2.
 Main 1fa48d2 has the same tree. Confirm remote state before audit execution.
+Execution baseline: 62cfc86148368396354dbee657adf370e782a274 after PR 118.
+The Codespace checkout was clean at 7e53a79 before starting this audit branch.
+Differences to the execution baseline were documentation only; existing containers
+run the same production code. Existing synthetic data was preserved and new A3
+fixtures were added. The mailer and email preference were restored after probes.
 Preparation branch: docs/assignment-3-planning, based on develop.
 Subsequent branches target develop after their dependencies are integrated.
 One correction branch and one fix commit per confirmed finding.
