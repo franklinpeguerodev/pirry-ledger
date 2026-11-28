@@ -1,5 +1,13 @@
 # Pirry Ledger
 
+## Corrección H-01 — Asignación 3
+
+Los correos notificables conservan el cuerpo original de texto plano. Al reclamar
+un Pending creado antes del arreglo, la cola recupera el texto del aviso asociado.
+Los correos sin aviso conservan su cuerpo literal y Sent sigue terminal.
+`PruebasDeTextoPlanoEnCola` cubre cuatro casos. La solución con H-01 pasó 713
+pruebas; la evidencia conjunta de 742 corresponde a los tres arreglos combinados.
+
 ## Auditoría — Asignación 3
 
 La auditoría de `62cfc86` reprodujo tres hallazgos, contenido HTML visible en

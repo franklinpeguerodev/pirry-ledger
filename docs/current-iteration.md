@@ -5,7 +5,12 @@
 Planning requested and approved by Franklin on 2026-11-28. PR 118 is integrated.
 Franklin explicitly requested continuing execution in the existing Codespace.
 Franklin authorized publishing this planning branch and opening its PR on 2026-11-28.
-Audit branch: chore/assignment-3-audit, starting at develop 62cfc86.
+Audit PR 119 is integrated in develop at 2291226.
+Franklin authorized opening H-01 next, and opening later PRs one at a time.
+Review branch: fix/h-01-plain-text-notifications. This branch includes H-01;
+H-02 and H-03 production corrections remain on their separate branches.
+The H-01 solution passed 713 tests. Preserve the integrated audit and its logbook.
+Historical audit branch: chore/assignment-3-audit, starting at develop 62cfc86.
 Local and Codespace suites passed 709 tests. Codespace log has no NU1900.
 H-01 plain-text mail encoding, H-02 non-ISO report dates and H-03 concurrent
 grant creation are reproduced in docs/auditoria-asignacion-3.md.
@@ -20,8 +25,8 @@ The combined Codespace tree passed 742 tests. Deployed probes confirm original
 plain-text content, HTTP 400 for non-ISO dates and two successful concurrent
 approvals. All six deployed acceptance fronts passed, including document
 persistence with matching SHA-256 after container recreation. Publication,
-integration and verification of the eventual integrated candidate remain pending.
-No merge or delivery tag is authorized.
+integration of the correction branches and verification of the final candidate remain pending.
+PR merge into develop and the delivery tag require separate authorization.
 
 Additional verification used a fresh Codespace clone at 62cfc86 and applied only
 Src, Tests and ADR changes from the six recorded fix/logbook commits. File bytes
