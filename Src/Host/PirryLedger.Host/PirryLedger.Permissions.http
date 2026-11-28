@@ -59,11 +59,9 @@
 # Si la base es nueva (sin concesiones todavia), estas dos consultas devuelven
 # cero filas y el guion corre igual.
 
-# Host de la API. Coincide con el valor por defecto de
-# PIRRY_LEDGER_PUBLIC_BASE_URL (README, paso 4): esa variable fija a la vez el
-# host:puerto donde escucha la API y la direccion de los enlaces de activacion,
-# asi que si la cambias, cambia tambien esta linea.
-@host = http://localhost:5243
+# API local con PORT=8090, como en el README. Si usas otro PORT, ajusta @host.
+# PIRRY_LEDGER_PUBLIC_BASE_URL define la URL de los enlaces de activación.
+@host = http://localhost:8090
 
 # --- Entradas (completar una sola vez) ----------------------------------------
 
