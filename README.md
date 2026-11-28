@@ -1,5 +1,20 @@
 # Pirry Ledger
 
+## Aceptación integrada — Asignación 3
+
+Los PR 119, 120, 122 y 123 están integrados en `develop`. El agente verificó el
+commit `ae6842db6e1fbc3cc6755a31ff21aa12cae1de26` desde un clon limpio del Codespace:
+compilación sin advertencias ni errores y **753 pruebas aprobadas**, cero fallidas
+y omitidas. Docker se reconstruyó desde ese mismo commit y pasaron los seis
+frentes acumulados, SMTP hacia Mailpit, fechas inválidas y concurrencia real.
+La sesión, documento, ventas y cierre persistieron al recrear contenedores
+conservando volúmenes. Evidencia en la [auditoría](docs/auditoria-asignacion-3.md).
+
+Franklin revisó los PR y los resultados del agente; confirmó que no ejecutó
+comandos. Sus decisiones y la explicación de los casos omitidos están en la
+[bitácora](docs/bitacora-asignacion-3.md). Este cierre documental está preparado
+para su revisión. La etiqueta `asignacion-3` y la entrega requieren su autorización.
+
 ## Corrección H-03 — Concesiones concurrentes
 
 PostgreSQL resuelve la concesión por usuario y permiso mediante un upsert
@@ -20,7 +35,7 @@ Un formato inválido produce `400` y el JSON con mensaje en español de la front
 de errores común. No se convierten cadenas ni se lanza una excepción de formato
 desde los manejadores.
 
-La suite de esta rama, con H-01 y la sustitución de H-02, pasó **751 pruebas**,
+La suite previa con H-01 y la sustitución de H-02 pasó **751 pruebas**,
 cero fallidas y omitidas. Los 27 casos de regresión originales se conservan.
 Se agregan siete pruebas unitarias de `IsoDate` y cuatro casos HTTP de error en
 español con ambas configuraciones de `ThrowOnBadRequest`. Windows emitió NU1900.
@@ -33,7 +48,7 @@ Los correos notificables conservan el cuerpo original de texto plano. Al reclama
 un Pending creado antes del arreglo, la cola recupera el texto del aviso asociado.
 Los correos sin aviso conservan su cuerpo literal y Sent sigue terminal.
 `PruebasDeTextoPlanoEnCola` cubre cuatro casos. La solución con H-01 pasó 713
-pruebas; la evidencia conjunta de 742 corresponde a los tres arreglos combinados.
+pruebas; las 742 corresponden a la composición anterior a la revisión de H-02.
 
 ## Auditoría — Asignación 3
 
@@ -58,17 +73,10 @@ concesiones del entorno de pruebas. La autenticación usa la configuración de
 ejemplo y la activación se recibe en Mailpit.
 
 Franklin aprobó las tres correcciones y el upsert atómico con ADR 035.
-La línea base pasó 709 pruebas; el árbol conjunto corregido pasó **742**, con
-cero fallidas y omitidas. Los sondeos reales comprobaron texto idéntico por SMTP,
-fechas ambiguas rechazadas con 400 y aprobaciones concurrentes 204/204.
-Pasaron los seis frentes acumulados en Docker y el documento conservó su SHA-256
-después de recrear contenedores sin eliminar volúmenes. Franklin aprobó crear
-los commits. Cada arreglo y su bitácora están registrados en su rama de fix,
-con los SHA en la auditoría. Su publicación e integración siguen pendientes.
-Una comprobación adicional desde un clon nuevo, aplicando los archivos exactos
-de esos commits, también pasó 742 pruebas y compiló sin advertencias ni errores.
-La bitácora está en
-[bitacora-asignacion-3.md](docs/bitacora-asignacion-3.md).
+Cada arreglo y su bitácora están registrados en commits separados. El PR 121
+fue cerrado y sustituido por el enlace tipado del PR 122. Los resultados de
+709, 742 y 751 pruebas describen etapas anteriores; la aceptación integrada
+vigente es la de 753 pruebas indicada al inicio.
 
 ## Revisión acumulada — Práctica 5
 
@@ -1874,24 +1882,22 @@ estado y con el checklist de la rúbrica.
 
 ### Pruebas
 
+Desde la raíz de un clon limpio, este único comando restaura y ejecuta toda la suite:
+
 ```powershell
-dotnet test pirry-ledger.slnx
+dotnet test pirry-ledger.slnx --configuration Release
 ```
 
-Un solo comando, desde un clon limpio, ejecuta **las seis** suites y ninguna
-necesita base de datos ni servidor SMTP: AccessControl (155), Notifications (12),
-Permissions (52), Business (220), Documentos (40) e Integración (4). Son **483
-pruebas** en total.
-Las cuatro primeras cubren la máquina de estados de la solicitud, los casos de
-uso, los repositorios y la máquina de estados de `Invoice` con una prueba por
-fila de sus tablas. La suite de integración (sección
-[3.13](#313-integración-real-entre-business-y-permissions-rf-neg-06))
-usa las piezas reales de Business y Permissions sobre EF Core en memoria y
-demuestra las dos caras de la anulación. Todas usan un reloj falso (RD-12).
+En `ae6842d` se aprobaron **753 pruebas** en siete proyectos: AccessControl (172),
+Notifications (78), Permissions (60), Reports (30), Business (366),
+Documentos (40) e Integración (7). Cero fallidas y omitidas. Son pruebas xUnit
+con dobles y reloj falso donde corresponde, sin base de datos ni SMTP reales
+y sin arrancar el Host (RD-12). La integración Business/Permissions usa EF Core
+en memoria. Las regresiones H-01/02/03 están incluidas en ese mismo comando.
 
-Termina con todas las pruebas superadas y ninguna con error. El envío SMTP real
-y la lectura de sus credenciales desde variables de entorno se verifican
-manualmente con `--send-mail`, más abajo.
+El clon nuevo del Codespace compiló sin advertencias ni errores con SDK 10.0.403.
+Las comprobaciones PostgreSQL, SMTP y persistencia se ejecutaron por separado
+sobre Docker; sus resultados están en la auditoría de Asignación 3.
 
 ### Defectos
 

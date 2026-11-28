@@ -3,6 +3,12 @@
 Fecha de ejecución, 2026-11-28. Autor de estas verificaciones, el agente.
 Franklin aprobó el plan y autorizó usar el Codespace existente.
 
+Estado vigente: las tres correcciones están integradas y la aceptación del SHA
+`ae6842d` terminó satisfactoriamente. Véase «Aceptación final del candidato
+integrado» al final. Las secciones anteriores conservan la secuencia histórica:
+sus estados pendientes, conteos y rutas temporales pertenecen a esas etapas.
+La revisión personal de Franklin consistió en PR y resultados, sin ejecutar comandos.
+
 ## Versión y entorno comprobados
 
 - Base auditada, `62cfc86148368396354dbee657adf370e782a274`, integración de PR 118.
@@ -479,3 +485,108 @@ con H-01, H-02 tipado y H-03: **753 aprobadas, cero fallidas y cero omitidas**.
 El registro local ignorado es `.tmp/h03-pr-ready-tests.log`. Windows emitió
 advertencias NU1900 al consultar el índice de vulnerabilidades NuGet.
 La fusión del PR y la verificación final del SHA de entrega quedan para su etapa.
+
+## Aceptación final del candidato integrado — 2026-11-28
+
+Franklin integró PR 119, 120, 122 y 123. SHA comprobado:
+`ae6842db6e1fbc3cc6755a31ff21aa12cae1de26`. El agente creó un clon nuevo en
+`/workspaces/pirry-ledger/.tmp/final-a3-ae6842d/source`, seleccionó ese commit
+y comprobó Git limpio, ausencia de .env y de project.assets.json antes de restaurar.
+No aplicó parches ni compuso archivos de ramas. SDK .NET 10.0.403.
+
+```sh
+dotnet build pirry-ledger.slnx --configuration Release
+dotnet test pirry-ledger.slnx --configuration Release
+```
+
+Ambos retornaron cero. Compilación: cero advertencias y errores. Suite:
+**753 aprobadas, cero fallidas y cero omitidas**, sin NU1900. Distribución:
+AccessControl 172, Notifications 78, Permissions 60, Reports 30, Business 366,
+Documentos 40 e Integración 7.
+
+### Regresiones finales sobre los padres exactos
+
+En clones separados se seleccionó el padre exacto de cada arreglo vigente y se
+copió únicamente su archivo de regresión desde el SHA integrado. Ningún archivo
+de producción se reemplazó. Todos los casos compilaron; salida 1 por comportamiento.
+
+| Hallazgo | Arreglo vigente | Padre exacto | Resultado anterior |
+|---|---|---|---|
+| H-01 | `5760cbbbd3c086e77b86b3c7039230746e5fe7b6` | `62cfc86148368396354dbee657adf370e782a274` | Tres fallos por texto HTML; uno compatible aprobado. |
+| H-02 | `c0a0fd684686de6ee7cda7003723ab4a7168f1d1` | `f28388e97c891f4f993c61c7cd73bc9e54c7d968` | 27 fallos: Expected BadRequest, Actual OK. |
+| H-03 | `45c5478628a684928b288bdf079a6d11fe4b705c` | `62cfc86148368396354dbee657adf370e782a274` | Un fallo por 23505; reotorgamiento compatible aprobado. |
+
+Comandos ejecutados desde la raíz del clon de cada padre, con el archivo de prueba final:
+
+```sh
+dotnet test Tests/PirryLedger.Core.Notifications.Tests/PirryLedger.Core.Notifications.Tests.csproj --configuration Release --filter H01
+dotnet test Tests/PirryLedger.Business.Tests/PirryLedger.Business.Tests.csproj --configuration Release --filter FullyQualifiedName~H02FechaFueraDeIsoRechazaSinConsultarNiModificarDatos
+dotnet test Tests/PirryLedger.Core.Permissions.Tests/PirryLedger.Core.Permissions.Tests.csproj --configuration Release --filter H03
+```
+
+El comando completo de la suite en el candidato aprobó esas regresiones. Los
+casos unitarios de IsoDate se contrastaron antes con la mutación permisiva
+descrita en la revisión H-02; no se presenta un tipo ausente como un fallo válido.
+
+### Docker y seis frentes sobre el mismo SHA
+
+Se cargaron en el entorno del proceso los valores sintéticos de `.env.example`,
+sin crear ni leer .env. Desde el clon integrado se ejecutó:
+
+```sh
+docker compose up --build -d
+python3 scripts/audit/assignment-3.py --case all
+docker compose down
+docker compose up -d
+docker compose ps -a
+```
+
+Imagen del Host: `sha256:589f50aa2afffc4e98ddb4bd6a742e76b78a93b3fb072b7ebe69b578e3650e53`.
+Los arneses operativos temporales `final-a3-runtime-check.py` y
+`final-a3-acceptance.py`, en `/workspaces/pirry-ledger/.tmp/`, terminaron con cero.
+Complementan las regresiones xUnit versionadas; no forman parte de la suite.
+
+| Frente | Resultado observado en el candidato |
+|---|---|
+| Alta/activación | Sin activar 401; activar 200; reutilizar enlace 400; login posterior correcto. |
+| Sesiones/roles | Anónimo 401, Estándar en administración 403, logout 204/sesión 401. Promover y degradar invalidan las sesiones anteriores; nuevo login refleja rol y sucursal. |
+| Recuperación | Solicitud 202, aprobación 204, código recibido en Mailpit y usado 204; sesión anterior 401, reutilización 400 y nuevo login correcto. |
+| Permisos | Aprobar 204; repetir 400 conserva Applied; rechazar otra 204/Rejected. Aprobar CancelInvoice anula automáticamente la factura, sin repetición manual. |
+| Billing/jornadas | Emitir 201 abre jornada; cierre inconcluso 409; cobrar Paid/100; segundo cobro 400 conserva importe. Factura anulada conserva estado ante cobro rechazado. Cerrar/reabrir/cerrar correcto. |
+| Documentos | Subir 201/descargar 200; después de recrear contenedores descarga idéntica con el mismo identificador. |
+
+Diez reportes respondieron 401/403/200 para anónimo/Estándar/Administrador.
+Rango sin datos: vendido cero y períodos vacíos. H-02 respondió 400 en ambas
+rutas con fechas ambiguas y, adicionalmente, con `hola` y `2026-02-30`, con el
+mensaje JSON común en español. ISO válido conservó el reporte de ventas.
+
+H-01: cuerpo recibido por SMTP idéntico a bandeja, con tildes y `&`. Un Pending
+sintético preparado con la codificación anterior recuperó el cuerpo original,
+conservó el literal `&amp;`, terminó Sent/1 y la segunda pasada no duplicó correo.
+El mailer se restauró al finalizar.
+
+H-03: respuestas 204/204, ambas Applied, sin reintentos. Solicitudes
+`f1684eca-0f41-4a31-9fc9-184d22c3f67f` y
+`89c68df9-6f5a-4628-8278-52dcee018088`. SQL posterior a la recreación
+confirmó una concesión, dos solicitudes Applied y dos avisos de aprobación.
+
+Documento `0eb010a1-c19d-4b06-810e-b60485bfa571`; SHA-256 antes y después:
+`e8ef9693ed31112cdbe1283529fed7c450cf8b657570c9a1a3d5b66f2a125d04`.
+Persistieron sesión, venta de 100 en efectivo y cierre con vendido/efectivo 100
+y anulado 100 en la sucursal sintética `b45e11da-3f40-41d9-82cc-7e29c19a50ce`,
+fecha de jornada 2026-11-28. Se conservaron los volúmenes
+`pirry-ledger-db-data` y `pirry-ledger-documents`.
+
+Estado final: Host, mailer y SeaweedFS activos, PostgreSQL/Mailpit saludables y
+migrador Exited (0). Git del clon fuente continuó limpio. Los resultados públicos
+y logs quedaron en `/workspaces/pirry-ledger/.tmp/final-a3-ae6842d`; se copiaron
+localmente solo los siete JSON públicos bajo `.tmp/final-a3-`. El archivo privado
+de sesión no se imprimió, copió ni versionó. Las rutas antiguas de /tmp son
+antecedentes y no se requieren para esta evidencia final.
+
+Todas estas ejecuciones fueron realizadas por el agente. Franklin revisó los PR
+y resultados, sin ejecutar comandos, y confirmó los casos omitidos en sus criterios
+y revisión inicial. La política ADR 023/024 aprobada se conserva. No se verificaron
+SMTP externo ni R2. Franklin autorizó registrar los dos commits del cierre y
+abrir su PR para revisión. La etiqueta `asignacion-3` y la entrega todavía
+requieren autorización.

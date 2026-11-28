@@ -1,6 +1,6 @@
 # ADR 035 - Atomic permission grant upsert
 
-- **Estado:** aceptada por Franklin e implementada; verificada con dobles y PostgreSQL, pendiente de revisión del cambio.
+- **Estado:** aceptada por Franklin, implementada e integrada en PR 123; verificada con dobles y PostgreSQL.
 - **Fecha:** 2026-11-28
 - **Requisitos:** RF-GP-03, RF-GP-05, RF-NOT-02, RD-09, RD-12. Hallazgo H-03.
 - **Decide:** Franklin. **Redacta:** el agente, con autorización expresa.
@@ -65,3 +65,8 @@ por EF. El escenario real comprueba las dos respuestas 204 y sus avisos. La
 evidencia está en la bitácora y en la auditoría de Asignación 3. La suite conjunta
 actualizada sobre H-01 y el enlace tipado de H-02 pasó 753 pruebas antes del PR.
 El código de la concesión coincide con el verificado previamente en PostgreSQL.
+
+La aceptación final de develop `ae6842d` pasó 753 pruebas desde clon limpio,
+sin advertencias ni errores de compilación. El despliegue construido desde ese
+SHA respondió 204/204 sin reintentos y conservó una concesión, dos solicitudes
+Applied y dos avisos también después de recrear contenedores sin borrar volúmenes.
