@@ -242,3 +242,24 @@ fallaron con Expected BadRequest y Actual OK. Los casos originales se
 conservan y pasan con el arreglo, junto a las once comprobaciones nuevas.
 Esta bitácora se registra en un commit separado. El PR 121 permanece cerrado.
 No se incorporó H-03 ni se fusionó la rama en develop.
+
+## Preparación del PR H-03 después del enlace tipado de H-02
+
+Franklin comunicó que aprobó H-02 y autorizó continuar con el siguiente PR.
+El agente comprobó que el PR 122 está integrado en develop en `d02d15a`.
+H-03 conserva el arreglo `45c5478628a6` y su bitácora `53faa3d007e6`.
+La conciliación propuesta preserva la auditoría integrada, H-01 y el enlace ISO
+tipado de H-02. Las dos regresiones de H-03 usan dobles relacionales y no requieren
+base de datos ni SMTP reales. ADR 035 y la actualización de ADR 008 corresponden
+a la alternativa atómica aprobada por Franklin. La suite conjunta pasó 753
+pruebas; las comprobaciones PostgreSQL previas conservan sus SHA y atribución.
+
+Franklin autorizó expresamente sincronizar H-03 con develop, comprobar la
+suite, publicar la rama y abrir únicamente su PR. El agente registró la
+sincronización `baa665ff056a98a9a400a076be68f93096b6f1f8`. Se ejecutó
+`dotnet test pirry-ledger.slnx --configuration Release` antes del commit:
+753 aprobadas, cero fallidas y omitidas. Windows emitió NU1900.
+La concesión y sus regresiones conservan el código original ya verificado
+con dobles y PostgreSQL. H-01 y el nuevo H-02 tipado permanecen intactos.
+Se conserva la atribución de las pruebas al agente y de la revisión y
+autorización a Franklin. La fusión del PR y la etiqueta no están autorizadas.
