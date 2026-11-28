@@ -25,8 +25,8 @@ registrarán al ejecutarse en la auditoría. Esta entrada documenta la preparaci
 
 ## Hallazgos
 
-Todavía por investigar. Al ejecutar, agregar una sección por hallazgo confirmado
-con los seis campos de la consigna.
+Se registra debajo el hallazgo de esta rama y sus seis campos. La auditoría
+general y los demás hallazgos se preparan en sus ramas correspondientes.
 
 | Campo | Información por registrar |
 |---|---|
@@ -39,3 +39,43 @@ con los seis campos de la consigna.
 
 Las instrucciones y verificaciones personales de Franklin se incorporan cuando
 él las proporciona. Cada entrada acompaña el PR de su hallazgo en un commit propio.
+
+## H-02 — Formatos ambiguos de fechas aceptados por reportes
+
+- **Hallazgo.** Gravedad media, RF-REP-05 y RD-07, formato ajeno al contrato aceptado.
+- **Qué se pidió.** `business-report-contract.md` exige `yyyy-MM-dd`. Los criterios
+  RF-REP-05 de `62cfc86` piden rechazar rangos inválidos y respetar sus extremos.
+- **Qué entregó el agente.** Enlace automático a `DateOnly`. Las dos peticiones
+  del script con `02/11/2026` y `02/12/2026` respondieron `200` y consultaron
+  del 11 al 12 de febrero. La evidencia conserva ambas rutas y fechas devueltas.
+- **Por qué pasó.** El agente identifica un criterio incompleto, faltaba rechazar
+  un formato que el analizador considera válido pero que el contrato excluye.
+  Las pruebas anteriores validaban orden y obligatoriedad del rango. Franklin
+  debe confirmar su explicación de por qué la revisión original lo dejó pasar.
+- **Corrección.** El agente aplicó el análisis exacto aprobado por Franklin en
+  las nueve rutas históricas. `PruebasDeFormatoDeFechaEnReportes` falló sus 27
+  casos sobre el código anterior por recibir OK, y pasó después con BadRequest,
+  sin lectura ni cambios. Suite aislada 736. HTTP real devolvió 400 en Core y
+  negocio; ISO válido conservó ventas. Verificó el agente.
+  Rama `fix/h-02-report-date-format`; arreglo `2b815fc52f4e`.
+- **Qué cambias.** El criterio H-02 exige rechazar fechas ambiguas con `400` antes
+  de consultar el origen, conservando el calendario RD para ISO válido.
+
+### Aceptación conjunta complementaria
+
+El agente verificó los seis frentes en la composición reconstruida del Codespace.
+El documento conservó identificador y SHA-256 después de down/up sin borrar
+volúmenes. La venta ISO conservó una factura y 100 de efectivo. H-01 conservó
+también un Pending legado sin duplicación y H-03 dejó una concesión, dos Applied
+y dos avisos en PostgreSQL real. Evidencia conjunta en la rama de auditoría.
+La prueba de esta rama por sí sola se distingue del árbol conjunto de 742 tests.
+
+### Autorización y registro
+
+Franklin autorizó crear los commits después de recibir la evidencia de
+pruebas y aceptación. El agente creó el arreglo `2b815fc52f4e89bd38975ba96f87b520738be954`,
+con padre exacto `62cfc86148368396354dbee657adf370e782a274`. La regresión
+final ya se ejecutó sobre ese código padre, falló por comportamiento y
+pasó con el arreglo. Esta entrada se registra en un commit separado.
+La autorización y la revisión de evidencia no se atribuyen como pruebas
+personales ejecutadas por Franklin. La publicación sigue pendiente.
