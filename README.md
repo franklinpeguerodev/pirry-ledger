@@ -1,5 +1,15 @@
 # Pirry Ledger
 
+## Corrección H-03 — Concesiones concurrentes
+
+PostgreSQL resuelve la concesión por usuario y permiso mediante un upsert
+parametrizado dentro de la transacción. Reotorgar conserva el identificador y
+actualiza fecha, autor y la copia seguida por EF. ADR 035 complementa ADR 008.
+Las regresiones `PruebasDeConcesionConcurrente` cubren la creación concurrente
+y el reotorgamiento de una entidad ya seguida. H-01 y H-02 integradas se conservan.
+La suite conjunta pasó **753 pruebas**, cero fallidas y omitidas, con
+`dotnet test pirry-ledger.slnx --configuration Release`. Windows emitió NU1900.
+
 ## Corrección H-02 — Enlace de fechas ISO
 
 Las nueve rutas históricas de reportes reciben parámetros `IsoDate` definidos

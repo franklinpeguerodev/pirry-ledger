@@ -460,3 +460,22 @@ como antecedentes de sus SHA. Esta sustitución se verificó con la suite y el
 servidor HTTP en memoria; no se atribuye un despliegue nuevo a esa evidencia.
 El commit de la sustitución vigente se registra en la siguiente entrada de la
 bitácora. H-03 sigue fuera de esta rama y requiere su revisión separada.
+
+## Preparación de H-03 sobre los PR integrados 119, 120 y 122
+
+Franklin autorizó incorporar develop en H-03, comprobar la suite, publicar la
+rama y abrir su PR. La base incorporada es `d02d15a`, con H-01 y el enlace tipado
+de H-02 aprobados. Se conciliaron los cuatro documentos compartidos conservando
+los tres hallazgos y sus evidencias. La producción y las pruebas de cada arreglo
+se cotejaron con sus blobs originales, normalizando únicamente finales de línea.
+
+`PermissionGrantRepository` y `PruebasDeConcesionConcurrente` conservan el código
+del arreglo `45c5478628a6` y su bitácora `53faa3d007e6`. La evidencia PostgreSQL
+anterior de 204/204, una concesión y dos avisos corresponde a ese mismo código.
+No se atribuye un despliegue nuevo a la sincronización.
+
+Se ejecutó `dotnet test pirry-ledger.slnx --configuration Release` sobre el árbol
+con H-01, H-02 tipado y H-03: **753 aprobadas, cero fallidas y cero omitidas**.
+El registro local ignorado es `.tmp/h03-pr-ready-tests.log`. Windows emitió
+advertencias NU1900 al consultar el índice de vulnerabilidades NuGet.
+La fusión del PR y la verificación final del SHA de entrega quedan para su etapa.

@@ -7,9 +7,14 @@ Franklin explicitly requested continuing execution in the existing Codespace.
 Franklin authorized publishing this planning branch and opening its PR on 2026-11-28.
 Audit PR 119 is integrated in develop at 2291226.
 H-01 PR 120 is integrated in develop at 1709d6f.
-Franklin approved continuing with H-02, opening PRs one at a time.
-Review branch: fix/h-02-report-date-format. This branch includes H-01 and H-02;
-H-03 remains on its separate branch. Preserve the integrated audit and logbook.
+H-02 replacement PR 122 is integrated in develop at d02d15a.
+Franklin approved continuing with H-03, opening PRs one at a time.
+Review branch: fix/h-03-concurrent-permission-grants. This branch combines
+all three corrections and preserves H-02 typed ISO query binding. ADR 035 was
+already approved. Preserve the integrated audit and logbook.
+The combined tree passed 753 tests, zero failed or skipped. Franklin explicitly
+authorized syncing H-03, publishing its branch and opening its PR.
+Merge into develop and delivery tagging remain subject to his authorization.
 The isolated H-02 branch passed 736 tests before incorporating H-01.
 The previous handler-based H-01/H-02 tree passed 740 tests before review.
 Franklin explicitly authorized syncing H-02, publishing it and opening its PR.

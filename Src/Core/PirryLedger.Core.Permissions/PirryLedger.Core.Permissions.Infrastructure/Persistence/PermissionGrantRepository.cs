@@ -15,12 +15,13 @@ internal sealed class PermissionGrantRepository : IPermissionGrantRepository
 
     public async Task SaveAsync(PermissionGrant grant, CancellationToken cancellationToken = default)
     {
-        // Upsert por (user_id, permission_name). El indice unico
-        // ux_per_permission_grants_user_permission (ADR 008) impide que el camino
-        // de insercion funcione dos veces para el mismo par. Si la fila existe,
-        // re-asignamos los sellos de tiempo y autor sobre la entidad existente
-        // en vez de intentar un INSERT que la BD rechaza con 23505. Si no,
-        // anadimos la nueva fila.
+        if (_context.Database.IsRelational())
+        {
+            await SaveAtomicAsync(grant, cancellationToken);
+            return;
+        }
+
+        // El proveedor en memoria conserva el camino usado por las pruebas existentes.
         var existing = await _context.PermissionGrants
             .FirstOrDefaultAsync(g =>
                 g.UserId == grant.UserId &&
@@ -40,6 +41,35 @@ internal sealed class PermissionGrantRepository : IPermissionGrantRepository
         }
 
         await _context.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task SaveAtomicAsync(PermissionGrant grant, CancellationToken cancellationToken)
+    {
+        await using var transaction = _context.Database.CurrentTransaction is null
+            ? await _context.Database.BeginTransactionAsync(cancellationToken) : null;
+        var rows = await _context.PermissionGrants.FromSqlInterpolated($"""
+            INSERT INTO per_permission_grants (id, user_id, permission_name, granted_at_utc, granted_by_user_id)
+            VALUES ({grant.Id}, {grant.UserId}, {grant.PermissionName}, {grant.GrantedAtUtc}, {grant.GrantedByUserId})
+            ON CONFLICT (user_id, permission_name) DO UPDATE SET
+                granted_at_utc = EXCLUDED.granted_at_utc,
+                granted_by_user_id = EXCLUDED.granted_by_user_id
+            RETURNING *;
+            """).AsNoTracking().ToListAsync(cancellationToken);
+        var saved = rows.Single();
+
+        // El SQL conserva la identidad existente. Actualizar también su copia seguida.
+        var tracked = _context.PermissionGrants.Local.FirstOrDefault(item => item.Id == saved.Id);
+        if (tracked is not null)
+        {
+            var entry = _context.Entry(tracked);
+            entry.CurrentValues.SetValues(saved);
+            entry.OriginalValues.SetValues(saved);
+            entry.State = EntityState.Unchanged;
+        }
+
+        // La aprobación puede tener cambios pendientes en el mismo contexto.
+        await _context.SaveChangesAsync(cancellationToken);
+        if (transaction is not null) await transaction.CommitAsync(cancellationToken);
     }
 
     public Task<bool> ExistsAsync(
