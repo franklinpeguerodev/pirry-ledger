@@ -1,5 +1,40 @@
 # Pirry Ledger
 
+## Auditoría — Asignación 3
+
+La auditoría de `62cfc86` reprodujo tres hallazgos, contenido HTML visible en
+correos de texto plano, formatos ambiguos de fechas en reportes y conflicto de
+concesiones al aprobar solicitudes distintas concurrentemente.
+Evidencia, gravedad, requisitos y planes de corrección en
+[auditoria-asignacion-3.md](docs/auditoria-asignacion-3.md). La política de canales
+aprobada en ADR 023/024 sigue siendo la referencia funcional.
+
+En el Codespace de prueba, con Python 3 y la composición activa configurada desde
+`.env.example`, ejecutar desde la raíz del repositorio en su terminal Bash.
+
+```sh
+python3 scripts/audit/assignment-3.py --case all
+```
+
+El script crea sucursal, usuario, solicitudes, avisos y correos sintéticos y
+muestra JSON de lo observado. Conserva esos datos. Para sincronizar la carrera
+de concesiones toma un bloqueo temporal de ocho segundos sobre la tabla de
+concesiones del entorno de pruebas. La autenticación usa la configuración de
+ejemplo y la activación se recibe en Mailpit.
+
+Franklin aprobó las tres correcciones y el upsert atómico con ADR 035.
+La línea base pasó 709 pruebas; el árbol conjunto corregido pasó **742**, con
+cero fallidas y omitidas. Los sondeos reales comprobaron texto idéntico por SMTP,
+fechas ambiguas rechazadas con 400 y aprobaciones concurrentes 204/204.
+Pasaron los seis frentes acumulados en Docker y el documento conservó su SHA-256
+después de recrear contenedores sin eliminar volúmenes. Franklin aprobó crear
+los commits. Cada arreglo y su bitácora están registrados en su rama de fix,
+con los SHA en la auditoría. Su publicación e integración siguen pendientes.
+Una comprobación adicional desde un clon nuevo, aplicando los archivos exactos
+de esos commits, también pasó 742 pruebas y compiló sin advertencias ni errores.
+La bitácora está en
+[bitacora-asignacion-3.md](docs/bitacora-asignacion-3.md).
+
 ## Revisión acumulada — Práctica 5
 
 Las funcionalidades están integradas en develop. El 26 de noviembre de 2026

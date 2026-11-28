@@ -1,9 +1,14 @@
 # Plan de ejecución — Asignación 3
 
-Preparado el 2026-11-28 a petición de Franklin. La autorización actual cubre la
-preparación del plan. La ejecución sigue su revisión. Fuente académica completa
+Preparado y aprobado el 2026-11-28 a petición de Franklin. Franklin autorizó
+continuar la ejecución en el Codespace existente. Fuente académica completa
 en `assignments/asignacion-3.md`.
 Franklin autorizó publicar esta rama de planificación y abrir su PR el 2026-11-28.
+PR 118 está integrado. El bloque de auditoría reprodujo H-01, H-02 y H-03 en
+`auditoria-asignacion-3.md`. Franklin aprobó las tres correcciones y eligió el
+upsert atómico de H-03, documentado en ADR 035. No quedan decisiones abiertas.
+Franklin autorizó crear los commits después de recibir la evidencia. Los
+tres arreglos y sus bitácoras ya tienen commits separados en sus ramas.
 
 ## Objetivo y decisiones resueltas
 
@@ -18,8 +23,9 @@ conservan el texto académico de RF-NOT-06 y su diferencia documentada como
 antecedente. Se conservan el monolito modular, contratos, PostgreSQL, reloj UTC,
 procesador CLI y contratos administrativos de reportes aprobados.
 
-Decisiones abiertas para comenzar esta auditoría una vez revisado el plan,
-ninguna. Los hallazgos son resultados pendientes de investigación. Si una causa
+Al preparar el plan quedaron resueltas las decisiones necesarias para comenzar
+la auditoría. H-03 expuso después una decisión de persistencia, resuelta por
+Franklin a favor del upsert atómico. Si una nueva causa
 exige elegir estructura, persistencia, protocolo o seguridad, se presentarán
 alternativas a Franklin antes de implementar conforme a AGENTS.md.
 
@@ -143,5 +149,29 @@ criterio afectado pendiente de verificar hasta resolverla.
 
 Se leyeron las cuatro páginas de la consigna, criterios, requisitos y estado de
 Práctica 5. Se comprobaron ramas locales, igualdad de árboles main/develop e
-ignorados de los nuevos documentos. Suite, arranque y auditoría funcional se
-ejecutarán en el bloque 1.
+ignorados de los nuevos documentos. La ejecución posterior sobre `62cfc86`
+pasó 709 pruebas y compiló en el Codespace con cero errores y advertencias.
+Se ejecutaron sondeos HTTP, SMTP local y concurrencia real contra la composición
+existente. El script versionado reproduce los tres hallazgos. La aceptación de
+las correcciones repitió arranque, persistencia y seis frentes acumulados.
+
+## Avance de correcciones — 2026-11-28
+
+Franklin autorizó los tres planes y el ADR del upsert atómico. H-01, H-02 y H-03
+tienen corrección y regresión que falló antes y pasó después. Se prepararon en
+tres worktrees con base `62cfc86`, en las ramas de fix indicadas en la auditoría.
+La suite conjunta del Codespace pasó 742 pruebas y los tres sondeos desplegados
+dieron el resultado esperado. Los commits se crearon con aprobación de
+Franklin. Queda validar el candidato integrado. Las verificaciones
+personales de Franklin conservan su atribución pendiente.
+
+Los seis frentes desplegados y la persistencia de documento tras recrear
+contenedores pasaron sobre el árbol corregido. El reporte ISO conservó una venta
+de 100. PostgreSQL confirmó una concesión y dos avisos del caso H-03. La auditoría
+contiene los resultados. Continúan pendientes las comprobaciones personales
+de Franklin, la publicación y el candidato integrado con su verificación final.
+
+La comprobación adicional desde un clon nuevo del Codespace, aplicando únicamente
+los archivos de producción, pruebas y ADR de los commits registrados, pasó 742
+pruebas y compiló sin advertencias ni errores. Sus bytes se cotejaron con Git.
+La copia compuesta de ensayo conserva un diff y no representa una fusión de ramas.
