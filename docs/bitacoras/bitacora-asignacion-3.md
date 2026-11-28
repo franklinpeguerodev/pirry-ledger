@@ -356,3 +356,42 @@ de los documentos trasladados y el cuerpo original de ambos enunciados.
 `git diff --check` terminó sin errores. Las verificaciones fueron ejecutadas por
 el agente. El traslado y sus referencias se registran juntos, y esta entrada
 de bitácora lleva su propio commit, conforme a las instrucciones del repositorio.
+
+## Corrección documental contrastada con el código
+
+**Qué pidió Franklin.** Contrastar documentos e implementación, considerar las
+enmiendas de los ADR y corregir la documentación con el código como referencia.
+Después de recibir la lista de inconsistencias autorizó las correcciones y sus
+commits atómicos. El agente aplicó esa autorización en `docs/organize-logbooks`.
+
+**Qué devolvió el agente.** Corrigió los ejemplos de alta, emisión y edición
+para usar sucursal y productos del catálogo; actualizó el inventario de 22 tablas,
+las diez variables obligatorias, Reports y las dependencias de acceso. Ajustó las
+tablas de estados, el estado de las funcionalidades integradas y el metadato de
+implementación del ADR 024 con referencia al ADR 032. La edición de facturas
+queda descrita como invocación de un puerto cuyo adaptador de producción es vacío.
+
+**Qué se corrigió de la revisión.** El agente había interpretado la rama del
+manejador de emisión para Administrador como una operación accesible por ese rol.
+Al contrastarla con `RoleRequirements`, comprobó que `IssueInvoice` exige
+`Standard`. La documentación refleja ese acceso efectivo. También encontró otro
+ejemplo antiguo en la edición de ítems y lo convirtió a `productId` y `quantity`.
+
+**Verificación del agente.** Contrastó 22 nombres de tabla con `ToTable`, los
+contratos de petición con los modelos y la autorización con la tabla central.
+El analizador de PowerShell aceptó los tres bloques de ejemplos corregidos.
+Un verificador temporal comprobó 46 enlaces locales, el texto académico y la
+decisión de canales del ADR 024 frente a `c8cc3fa`. Los controles de Git
+`git diff --check` y `git diff --staged --check` terminaron sin errores antes
+de registrar los cambios. La evidencia de esta corrección es estática; los
+ejemplos HTTP ajustados requieren una nueva ejecución para renovar sus resultados.
+
+**Participación de Franklin.** Solicitó la revisión, recibió las inconsistencias
+y autorizó su corrección y registro. Las comprobaciones técnicas descritas en
+esta entrada fueron realizadas por el agente.
+
+**Commits de corrección.** `d70491d` corrige los contratos de petición;
+`6093099`, arquitectura, configuración y tablas; `a3fe0a9`, transiciones;
+`64470f2`, estado de funcionalidades y avisos; `3238191`, el ejemplo de edición.
+Esta entrada se registra en un commit propio. Las correcciones documentales
+quedan resueltas y las reglas reflejadas corresponden al código y a los ADR vigentes.
