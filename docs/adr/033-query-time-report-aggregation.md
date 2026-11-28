@@ -54,3 +54,16 @@ fechas en los manejadores. Se conservan el contrato `yyyy-MM-dd` y las regresion
 La sustitución autorizada mueve esa conversión al enlace tipado de parámetros
 de Reports.Api. Este punto de reversión restaura temporalmente el comportamiento
 anterior para demostrar el fallo; no modifica la decisión de agregación o calendario.
+
+## Sustitución de H-02 mediante enlace tipado — 2026-11-28
+
+Por instrucción de Franklin, `IsoDate` pertenece exclusivamente a Reports.Api.
+Su `TryParse` exige `yyyy-MM-dd` con cultura invariante y devuelve false ante
+una entrada inválida. ASP.NET realiza el enlace de from y to antes del manejador.
+Este entrega sus valores DateOnly al caso de uso, sin analizar cadenas.
+
+Los fallos de enlace usan la frontera común de errores del API y conservan 400
+y JSON con mensaje seguro en español, tanto si el framework lanza una excepción
+de petición inválida como si responde directamente con 400. No se añaden filtros,
+middleware, paquetes ni reglas de negocio en presentación. El rango y el calendario
+siguen bajo los casos de uso. Se conserva el contrato HTTP y la agregación SQL.

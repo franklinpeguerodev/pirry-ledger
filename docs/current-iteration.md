@@ -11,12 +11,17 @@ Franklin approved continuing with H-02, opening PRs one at a time.
 Review branch: fix/h-02-report-date-format. This branch includes H-01 and H-02;
 H-03 remains on its separate branch. Preserve the integrated audit and logbook.
 The isolated H-02 branch passed 736 tests before incorporating H-01.
-The combined H-01/H-02 tree passed 740 tests, zero failed or skipped.
+The previous handler-based H-01/H-02 tree passed 740 tests before review.
 Franklin explicitly authorized syncing H-02, publishing it and opening its PR.
 PR 121 was closed without merging. Franklin rejected manual date parsing inside
 handlers and explicitly requested reverting it and using typed ISO parameter
-binding. The endpoint implementation from 2b815fc is reverted; its 27 regression
-cases are retained. This temporary reversion is not a delivery candidate.
+binding. Reversion f28388e restores the previous endpoint implementation while
+retaining the original 27 regression cases, which failed as expected there.
+The replacement uses Reports.Api.Binding.IsoDate.TryParse before handlers.
+There are no ParseDate calls in handlers. Use cases still receive DateOnly.
+Seven pure unit cases and four HTTP binding-error cases were added; none of the
+27 original cases was weakened. A permissive-parser mutation failed three unit
+cases and was restored byte for byte. The full suite passed 751 tests.
 No implementation decision remains open for this replacement.
 Historical audit branch: chore/assignment-3-audit, starting at develop 62cfc86.
 Local and Codespace suites passed 709 tests. Codespace log has no NU1900.

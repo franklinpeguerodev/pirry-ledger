@@ -411,3 +411,52 @@ worktrees anteriores y conserva los archivos exactos de los arreglos registrados
 El candidato que finalmente se integre y etiquete se verificará en su SHA de
 entrega cuando Franklin autorice ese paso. Continúan pendientes publicación,
 integración, etiqueta y los campos personales de revisión de Franklin.
+
+## Sustitución de H-02 después de la revisión de Franklin
+
+Franklin cuestionó la conversión manual de fechas dentro de los manejadores,
+cerró el PR 121 sin integrarlo y pidió revertir esa implementación y usar enlace
+tipado. Se revirtió la parte de endpoints de `2b815fc52f4e`, preservando los 27
+casos de regresión y la auditoría aprobada. La reversión es
+`f28388e97c891f4f993c61c7cd73bc9e54c7d968`.
+
+Sobre esa reversión los 27 casos compilaron y fallaron por comportamiento:
+Expected BadRequest, Actual OK. No hubo errores de compilación. La sustitución
+usa `Reports.Api.Binding.IsoDate` con TryParse exacto antes del manejador. Los
+casos de uso reciben DateOnly y la frontera común mantiene 400 y JSON en español.
+
+Se añadieron siete casos unitarios en `PruebasDeFechaIso` y cuatro HTTP en
+`PruebasDeFormatoDeFechaEnReportes`, sin modificar ni debilitar los 27 originales.
+Los cuatro nuevos comprueban Core y negocio con ThrowOnBadRequest false y true,
+sin lecturas ni cambios y con el mensaje común en español. Los unitarios corren
+sin servidor, base de datos ni SMTP. Reports.Tests referencia la API de su propio
+módulo para ejercitar el tipo; no se agregó paquete ni proyecto.
+
+Se sustituyó temporalmente TryParseExact por TryParse permisivo en el tipo para
+probar la sensibilidad de sus pruebas. Tres de los siete casos unitarios fallaron
+por admitir fechas fuera del contrato; se restauró el archivo byte por byte.
+Los 38 casos de H-02 pasan con el enlace exacto.
+
+Comandos ejecutados desde la raíz de la rama H-02:
+
+```powershell
+dotnet test Tests/PirryLedger.Business.Tests/PirryLedger.Business.Tests.csproj --configuration Release --no-restore --filter H02 -v normal
+dotnet test Tests/PirryLedger.Core.Reports.Tests/PirryLedger.Core.Reports.Tests.csproj --configuration Release --no-restore --filter H02 -v normal
+dotnet test pirry-ledger.slnx --configuration Release --filter H02 -v q
+dotnet test pirry-ledger.slnx --configuration Release
+dotnet build pirry-ledger.slnx --configuration Release --no-restore
+```
+
+El primer comando documenta el rojo de la reversión y el segundo el rojo de la
+mutación deliberada. La suite completa del árbol con H-01 y esta revisión de
+H-02 pasó **751 pruebas, cero fallidas y cero omitidas**. Windows emitió NU1900.
+La compilación explícita terminó con cero errores y cinco advertencias NU1900.
+Registros locales ignorados: `.tmp/h02-reverted-red.log`,
+`.tmp/h02-binding-mutation-red.log`, `.tmp/h02-binding-targeted.log` y
+`.tmp/h02-binding-full.log`.
+
+La evidencia desplegada y las 742 pruebas de la composición anterior se conservan
+como antecedentes de sus SHA. Esta sustitución se verificó con la suite y el
+servidor HTTP en memoria; no se atribuye un despliegue nuevo a esa evidencia.
+El commit de la sustitución vigente se registra en la siguiente entrada de la
+bitácora. H-03 sigue fuera de esta rama y requiere su revisión separada.

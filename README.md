@@ -1,11 +1,21 @@
 # Pirry Ledger
 
-## Revisión de H-02 — Asignación 3
+## Corrección H-02 — Enlace de fechas ISO
 
-Franklin cerró el PR 121 sin integrarlo y pidió revertir el parseo manual de
-fechas en los manejadores. Esta reversión conserva las regresiones del hallazgo.
-La sustitución autorizada usará enlace de parámetros ISO tipados en Reports.Api.
-La corrección H-01 integrada se conserva. Este punto de reversión no es una entrega.
+Las nueve rutas históricas de reportes reciben parámetros `IsoDate` definidos
+en Reports.Api. ASP.NET llama a su `TryParse` antes de ejecutar el manejador.
+Acepta exactamente `yyyy-MM-dd` con cultura invariante. Los casos de uso siguen
+recibiendo `DateOnly`; conservan las reglas de rango, calendario y agregación.
+Un formato inválido produce `400` y el JSON con mensaje en español de la frontera
+de errores común. No se convierten cadenas ni se lanza una excepción de formato
+desde los manejadores.
+
+La suite de esta rama, con H-01 y la sustitución de H-02, pasó **751 pruebas**,
+cero fallidas y omitidas. Los 27 casos de regresión originales se conservan.
+Se agregan siete pruebas unitarias de `IsoDate` y cuatro casos HTTP de error en
+español con ambas configuraciones de `ThrowOnBadRequest`. Windows emitió NU1900.
+El PR 121 anterior fue cerrado sin integrar y su implementación de parseo manual
+se revirtió a petición de Franklin. La revisión está en la bitácora.
 
 ## Corrección H-01 — Asignación 3
 

@@ -150,6 +150,11 @@ definen la comprobación de las correcciones aprobadas por Franklin.
 - H-02, RF-REP-05 y RD-07. Las rutas históricas de Core y negocio aceptan fechas
   exactamente `yyyy-MM-dd`. Una entrada como `02/11/2026` debe recibir `400`
   antes de consultar el origen. ISO válido conserva calendario RD y extremos.
+  El enlace de parámetros tipados realiza la conversión en Reports.Api antes
+  del manejador. Los casos de uso reciben DateOnly y no conocen el formato HTTP.
+  Probar el tipo ISO con xUnit sin servidor y los rechazos HTTP con ambas
+  configuraciones de ThrowOnBadRequest, conservando 400, error JSON en español
+  y cero consultas o cambios. No repetir parseo manual en los manejadores.
 - H-03, RF-GP-03/05 y RF-NOT-02. Dados dos permisos solicitados en filas distintas
   para el mismo usuario y nombre de permiso, aprobar ambos concurrentemente
   termina con dos respuestas `204`, una concesión y un aviso por solicitud.

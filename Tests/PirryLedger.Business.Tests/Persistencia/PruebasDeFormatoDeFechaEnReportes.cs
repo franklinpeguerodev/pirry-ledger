@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Text.Json;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using PirryLedger.Business.Tests.Imagenes;
 using PirryLedger.Core.Contracts.Auth;
@@ -47,6 +49,42 @@ public sealed class PruebasDeFormatoDeFechaEnReportes
 
         // Verificar.
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(0, read.Calls);
+        Assert.Equal(0, permissions.Calls);
+        Assert.False(fixture.Context.ChangeTracker.HasChanges());
+    }
+
+    [Theory]
+    [InlineData("permission-requests", false)]
+    [InlineData("permission-requests", true)]
+    [InlineData("business/sales", false)]
+    [InlineData("business/sales", true)]
+    public async Task H02ElEnlaceInvalidoDevuelveErrorEnEspanolSinConsultar(string ruta, bool lanzarError)
+    {
+        // Preparar.
+        await using var fixture = await SoporteDeReportes.CrearAsync();
+        var read = new Lectura();
+        var permissions = new OrigenDePermisos();
+        await using var server = new ServidorDePruebasHttp(services =>
+        {
+            services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = lanzarError);
+            services.AddSingleton<IBusinessReportSource>(fixture.Source);
+            services.AddSingleton<IBranchDirectory>(new Directorio(fixture.A, fixture.B));
+            services.AddSingleton<IPermissionRequestReportSource>(permissions);
+            services.AddSingleton<IReportReadSession>(read);
+            services.AddScoped<GetBusinessReports>();
+        });
+        server.Cliente.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", server.TokenDeAdministrator());
+
+        // Actuar.
+        var response = await server.Cliente.GetAsync("/api/reports/" + ruta
+            + "?from=02%2F11%2F2026&to=2026-11-28&grouping=Day");
+
+        // Verificar.
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        using var error = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal("El cuerpo de la peticion no es valido.", error.RootElement.GetProperty("message").GetString());
         Assert.Equal(0, read.Calls);
         Assert.Equal(0, permissions.Calls);
         Assert.False(fixture.Context.ChangeTracker.HasChanges());
