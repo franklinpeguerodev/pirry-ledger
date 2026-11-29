@@ -87,3 +87,35 @@ reconoce como comando y tampoco existe en la ubicación habitual de Docker
 Desktop. El arranque y las peticiones contra contenedores quedan pendientes.
 Los casos HTTP descritos se ejecutaron con TestServer y dobles en memoria.
 La publicación requiere revisión de esta bitácora y autorización de Franklin.
+
+## 2026-11-28 — Revisión documental posterior al cambio
+
+Franklin pidió revisar todos los documentos para detectar descripciones
+desactualizadas por el desacoplamiento. El agente examinó los 79 documentos
+versionados obtenidos mediante git ls-files, buscando el registro de rutas,
+las referencias entre APIs, los contratos y las descripciones de Notificaciones.
+Doce documentos contenían referencias pertinentes. Se contrastaron con los
+proyectos de las APIs, los seis registros del Host y MapNotifications.
+
+El README conservaba una descripción de arquitectura que invocaba
+MapNotifications sin argumentos y afirmaba que carecía de rutas. Se corrigieron
+el registro, las seis rutas, las dependencias por capa y el diagrama de módulos.
+La sección actual y current-iteration identifican el desacoplamiento y sus
+resultados locales. La aceptación de Asignación 3 conserva su SHA y sus 753
+pruebas como evidencia de ese cierre.
+
+ADR 007 contiene una aclaración de evolución que enlaza ADR 036 y sitúa su
+descripción original de rutas en 2026-10-04. Las menciones de MapNotifications
+sin argumentos en las bitácoras de Asignación 2 y Práctica 4 pertenecen a sus
+entradas históricas. Las descripciones de Business.Api y Permissions.Api se
+contrastaron con sus referencias actuales.
+
+Se verificaron los enlaces añadidos con Test-Path, las referencias de los
+proyectos, los seis métodos de registro del Host y git diff --check. La revisión
+cambia documentación. La evidencia de compilación y 768 pruebas de la entrada
+anterior corresponde a la implementación. La aceptación con Docker y la revisión
+de Franklin siguen pendientes.
+
+En la revisión final se cotejó el árbol del README con los directorios de
+Src/Core y Tests. Se incorporaron el módulo Reports y su proyecto de pruebas.
+La entrada de docs/adr remite al índice que incluye ADR 036.
