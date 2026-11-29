@@ -986,10 +986,20 @@ contiene valores reales.
 | `PIRRY_LEDGER_R2_ENDPOINT` | **Obligatoria.** Endpoint de R2, por ejemplo `https://<cuenta>.r2.cloudflarestorage.com`. |
 | `PIRRY_LEDGER_IMAGE_SIGNATURE_MINUTES` | **Obligatoria.** Minutos que dura la firma de descarga. |
 | `PIRRY_LEDGER_IMAGE_MAX_BYTES` | **Obligatoria.** Bytes máximos de una imagen. |
+| `PIRRY_LEDGER_SESSION_HOURS` | **Obligatoria.** Horas de vigencia absoluta de una sesión. La plantilla indica 8. |
+| `PIRRY_LEDGER_ACTIVATION_TOKEN_HOURS` | **Obligatoria.** Horas de vigencia del enlace de activación de un alta o reenvío. La plantilla indica 24. |
+| `PIRRY_LEDGER_RECOVERY_CODE_HOURS` | **Obligatoria.** Horas de vigencia del código de recuperación. Este plazo también se muestra en el correo. La plantilla indica 4. |
 
 La conexión, la URL pública, el puerto interno, las siete claves de imágenes
 y el tamaño máximo de documento son obligatorios para la API. Ante un dato
 ausente o inválido, el mensaje de arranque indica qué función debes revisar.
+Antes de actualizar una instalación existente, añade las tres vigencias a tu
+`.env`. Cada valor debe ser un número entero positivo que permita calcular
+una fecha de vencimiento válida. El Host aplica los cambios al arrancar con
+la nueva configuración. Las credenciales ya emitidas conservan su fecha de
+vencimiento. Con Compose, los cambios se cargan al recrear la API, por ejemplo
+con `docker compose up -d --no-deps --force-recreate app` en una composición en marcha.
+
 Para entregar correo, completa los seis ajustes SMTP. Si el grupo está incompleto
 o es inválido, la aplicación sigue encolando y el trabajador indica que el envío
 está deshabilitado. Para omitir la creación del primer
@@ -2239,8 +2249,8 @@ SELECT used_at_utc FROM ac_activation_tokens;   -- con fecha tras el primer uso
 Un token inexistente, uno ya usado y uno recortado devuelven el mismo `400`, para
 no revelar si ese enlace existió.
 
-El token de activación vence 24 horas después de su creación. Para comprobarlo
-sin esperar, modifica solo `expires_at_utc` del token de prueba a una hora anterior
+El token de activación vence según `PIRRY_LEDGER_ACTIVATION_TOKEN_HOURS`.
+Para comprobarlo sin esperar, modifica solo `expires_at_utc` del token de prueba a una hora anterior
 a `now()` y repite la petición: debe responder `400` y la cuenta debe seguir
 inactiva.
 
@@ -2398,8 +2408,8 @@ WHERE email = 'ana@ejemplo.com';
 Resultado esperado tras el desbloqueo: `failed_attempts = 0` y
 `locked_until_utc` sin valor, igual que después de un login correcto.
 
-La expiración de las ocho horas de la sesión no se prueba esperando: `IClock` es
-inyectable y las pruebas automatizadas avanzan el reloj.
+Las pruebas automatizadas usan `IClock` para comprobar el momento exacto en
+que vence una sesión con la vigencia configurada.
 
 ### 3.3 Contraseñas
 
@@ -2458,14 +2468,12 @@ El restablecimiento consume la concesión `ResetPassword`, que es de un solo uso
 #### RF-CA-10 — el código es de un solo uso y vence
 
 Ejecuta el enviador, usa el código recibido una vez y repite exactamente la
-misma petición. La primera llamada cambia la contraseña; la segunda responde
-`400` y no la cambia. El código se almacena como SHA-256 y **vence en cuatro
-horas**, no en quince minutos: con la aprobación del Administrador en medio, el
-reloj empieza a contar cuando se emite el código, y el usuario puede no estar
-mirando el correo en ese momento. El texto del correo dice "4 horas" y sale del
-mismo valor que usa la fecha de vencimiento, así que no pueden discrepar.
+misma petición. La primera llamada cambia la contraseña. La segunda responde
+`400` y conserva la contraseña. El código se almacena como SHA-256 y el plazo
+empieza al emitirlo. El correo comunica la misma vigencia que se usa para
+calcular la fecha de vencimiento, a partir de `PIRRY_LEDGER_RECOVERY_CODE_HOURS`.
 
-Para comprobar el vencimiento sin esperar cuatro horas, acorta la fecha solo en
+Para comprobar el vencimiento sin esperar la vigencia completa, acorta la fecha solo en
 la fila de prueba y repite la petición: debe responder `400` y la contraseña no
 cambia.
 
@@ -3730,7 +3738,7 @@ ni bucket, ni red.
 | `POST` | `/api/auth/login` | Devuelve el token de sesión en el body de la respuesta. |
 | `POST` | `/api/auth/logout` | Cierra la sesión del token que llega en la cabecera. Responde `204` siempre. |
 | `POST` | `/api/auth/recovery` | Pide la recuperación. Para un Estándar crea una solicitud `ResetPassword` pendiente; para un Administrador emite el código. Responde igual exista o no el email. Limitado a 5 por IP cada 10 minutos (`429` con `Retry-After`). |
-| `POST` | `/api/auth/reset-password` | Consume el código y establece una contraseña nueva. El código vale 4 horas. |
+| `POST` | `/api/auth/reset-password` | Consume el código y establece una contraseña nueva. El plazo depende de la configuración que había al emitirlo. |
 | `POST` | `/api/auth/change-password` | Cambia la contraseña propia y exige la contraseña actual. Un Estándar necesita la concesión `ChangePassword` (`403` al pedirla, `409` si ya hay una pendiente). |
 | `GET` | `/me` | Nombre, email y role del usuario autenticado. Exige `Authorization: Bearer <token>`. |
 
@@ -4059,7 +4067,7 @@ La tabla `ac_sessions` de esta fase queda así:
 | `user_id` | `uuid` | Dueño de la sesión. Clave foránea con borrado en cascada. |
 | `token_hash` | `varchar(128)` | SHA-256 del token en hexadecimal. **Único**, nunca el token en claro. |
 | `issued_at_utc` | `timestamptz` | Cuándo se creó la sesión. |
-| `expires_at_utc` | `timestamptz` | Vencimiento **absoluto**: 8 horas después de emitirla. |
+| `expires_at_utc` | `timestamptz` | Vencimiento absoluto calculado al emitir la sesión con la vigencia configurada. |
 | `closed_at_utc` | `timestamptz` | Cuándo se cerró. Nulo si sigue abierta. |
 | `credential_version` | `integer` | Copia de la del usuario al emitirla. Si no coinciden, la sesión ya no vale. |
 

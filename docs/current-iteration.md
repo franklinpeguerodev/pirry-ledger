@@ -4,11 +4,13 @@
 - Planning PR 134 integrated into develop as `80466ea`.
 - Deployment PR 135 integrated into develop as `6eda07c`.
 - First administrator PR 136 integrated into develop as `13eab64`.
-- Active scope: `feature/smtp-settings`. Require six valid fields at
-  delivery, preserve pending mail and attempts when delivery is disabled,
-  and authenticate test delivery through Mailpit (ADR 019, RF-NOT-08 through
-  RF-NOT-13, RD-08, RD-10). Start each implementation phase after Franklin
-  approves the preceding PR and its changes are integrated into develop.
+- SMTP PR 137 integrated into develop as `ef3eb37`.
+- Active scope: `feature/access-expiration-settings`. Require explicit hours
+  for sessions, activation links and recovery codes. Preserve stored expiry,
+  absolute session lifetime, and single use (ADRs 001, 013 and 014, RF-CA-03,
+  RF-CA-10, RF-CA-15 through RF-CA-17, RD-08, RD-10, RD-11). Start each
+  implementation phase after Franklin approves the preceding PR and its
+  changes are integrated into develop.
 - Requirement sources: design-rules.md, access-control.md, notifications.md,
   reports.md and business-module.md. Preserve RD-03, RD-07 through RD-12,
   RF-CA-14, RF-CA-19 and the existing notification and report contracts.
