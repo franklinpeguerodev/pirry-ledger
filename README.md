@@ -1409,6 +1409,9 @@ la composición (`seaweedfs`) y es donde viven los bytes de los documentos.
   entorno desde el `.env` que **no** se versiona. Ningún commit, ni el
   `Dockerfile`, ni `docker-compose.yml`, ni la imagen contienen la clave: el
   compose solo referencia `${VARIABLE}`.
+  Compose pasa el par a SeaweedFS como `AWS_ACCESS_KEY_ID` y
+  `AWS_SECRET_ACCESS_KEY`, los nombres que usa su API local compatible con S3.
+  El despliegue funciona sin una cuenta de AWS.
 
 | Variable | Para qué | Valor en la composición |
 |---|---|---|

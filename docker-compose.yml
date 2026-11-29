@@ -91,8 +91,8 @@ services:
     image: chrislusf/seaweedfs:4.53
     command: ["mini", "-dir=/data"]
     environment:
-      # Las mismas credenciales que usa la aplicacion: vienen de .env y no se
-      # escriben en este archivo.
+      # SeaweedFS usa los nombres AWS_* para las credenciales de su API local
+      # compatible con S3. Compose toma ambos valores del grupo de Documentos.
       AWS_ACCESS_KEY_ID: "${PIRRY_LEDGER_STORAGE_ACCESS_KEY:-}"
       AWS_SECRET_ACCESS_KEY: "${PIRRY_LEDGER_STORAGE_SECRET_KEY:-}"
       S3_BUCKET: "${PIRRY_LEDGER_STORAGE_BUCKET:-}"
