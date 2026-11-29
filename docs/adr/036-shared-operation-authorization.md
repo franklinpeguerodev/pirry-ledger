@@ -49,3 +49,10 @@ Las rutas fuera del grupo y sin declaración tienen verificaciones de rechazo.
 Cada migración posterior requiere un PR propio. Permisos y Documentos también
 dependen de tipos de AccessControl en Application. Su tratamiento requiere
 verificar los consumidores de esos casos de uso y el contrato de identidad.
+
+## Aplicación a Reportes
+
+Las diez rutas GET de Reports.Api declaran su operación con OperationMetadata.
+El proyecto consume Core.Contracts y Reports.Application. El grupo del Host
+aplica el mismo control de acceso, y Reportes conserva sus reglas de
+agregación, fechas y alcance de sucursal.
