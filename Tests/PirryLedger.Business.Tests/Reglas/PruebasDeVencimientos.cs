@@ -37,12 +37,11 @@ public sealed class PruebasDeVencimientos
     [InlineData(-1, false)]
     [InlineData(0, true)]
     [InlineData(1, true)]
-    public void JornadaAbiertaVenceEnElLimiteDeLasCuatroDeRd(int ticks, bool expected)
+    public void JornadaAbiertaVenceEnSuCorteGuardado(int ticks, bool expected)
     {
-        var date = new DateOnly(2026, 11, 24);
         var deadline = new DateTime(2026, 11, 25, 20, 0, 0, DateTimeKind.Utc);
 
-        var due = OverdueBillingRules.IsBusinessDayDue(true, date, deadline.AddTicks(ticks));
+        var due = OverdueBillingRules.IsBusinessDayDue(true, deadline, deadline.AddTicks(ticks));
 
         Assert.Equal(expected, due);
     }
@@ -50,7 +49,7 @@ public sealed class PruebasDeVencimientos
     [Fact]
     public void JornadaCerradaNoAvisaAunqueHayaSuperadoElLimite()
     {
-        Assert.False(OverdueBillingRules.IsBusinessDayDue(false, new DateOnly(2026, 11, 20), Registro.AddDays(5)));
+        Assert.False(OverdueBillingRules.IsBusinessDayDue(false, Registro, Registro.AddDays(5)));
     }
 
     [Fact]

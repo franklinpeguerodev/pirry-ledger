@@ -12,11 +12,11 @@ public sealed class BillingOverdueNotificationSource(IOverdueBillingRepository r
     {
         BusinessDayCalendar.EnsureUtc(nowUtc);
         var payments = await repository.FindPendingTransfersAsync(nowUtc.AddDays(-4), cancellationToken);
-        var days = await repository.FindOpenDaysAsync(BusinessDayCalendar.DateAt(nowUtc), cancellationToken);
+        var days = await repository.FindDueOpenDaysAsync(nowUtc, cancellationToken);
         return payments.Where(payment => IsDue(payment, nowUtc))
             .Select(payment => new OverdueNotificationCandidate(NotificationEventKind.TransferOverdue, payment.Id, payment.RegisteredAtUtc.AddDays(4)))
-            .Concat(days.Where(day => OverdueBillingRules.IsBusinessDayDue(day.Day.IsOpen, day.Day.BusinessDate, nowUtc))
-                .Select(day => new OverdueNotificationCandidate(NotificationEventKind.BusinessDayOverdue, day.Day.Id, day.Day.IssueDeadlineUtc)))
+            .Concat(days.Select(day => new OverdueNotificationCandidate(
+                NotificationEventKind.BusinessDayOverdue, day.Day.Id, day.Day.IssueDeadlineUtc)))
             .ToArray();
     }
 
@@ -38,7 +38,7 @@ public sealed class BillingOverdueNotificationSource(IOverdueBillingRepository r
         if (kind == NotificationEventKind.BusinessDayOverdue)
         {
             var day = await repository.FindDayAsync(id, locked, ct);
-            return day is not null && OverdueBillingRules.IsBusinessDayDue(day.Day.IsOpen, day.Day.BusinessDate, now)
+            return day is not null && OverdueBillingRules.IsBusinessDayDue(day.Day.IsOpen, day.Day.IssueDeadlineUtc, now)
                 ? new NotificationEvent(kind, id, $"La jornada {day.Day.BusinessDate:yyyy-MM-dd} de {day.BranchName} sigue abierta después de su límite de cierre.", BranchId: day.Day.BranchId)
                 : null;
         }

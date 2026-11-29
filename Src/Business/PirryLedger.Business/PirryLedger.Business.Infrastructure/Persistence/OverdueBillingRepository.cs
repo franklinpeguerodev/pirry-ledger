@@ -19,9 +19,11 @@ public sealed class OverdueBillingRepository(BusinessDbContext context) : IOverd
     public async Task<IReadOnlyList<OverdueTransfer>> FindPendingTransfersAsync(DateTime beforeUtc, CancellationToken cancellationToken) =>
         await Transfers(beforeUtc: beforeUtc).ToListAsync(cancellationToken);
 
-    public async Task<IReadOnlyList<OverdueBusinessDay>> FindOpenDaysAsync(DateOnly beforeDate, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<OverdueBusinessDay>> FindDueOpenDaysAsync(DateTime nowUtc, CancellationToken cancellationToken)
     {
-        var days = await context.BusinessDays.AsNoTracking().Where(day => day.IsOpen && day.BusinessDate < beforeDate).ToListAsync(cancellationToken);
+        var days = await context.BusinessDays.AsNoTracking()
+            .Where(day => day.IsOpen && day.IssueDeadlineUtc <= nowUtc)
+            .ToListAsync(cancellationToken);
         var result = new List<OverdueBusinessDay>();
         foreach (var day in days) result.Add(new(day, await BranchNameAsync(day, cancellationToken)));
         return result;

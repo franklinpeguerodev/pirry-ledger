@@ -13,9 +13,10 @@ public static class OverdueBillingRules
             && invoiceState != InvoiceState.Cancelled && nowUtc - registeredAtUtc > TimeSpan.FromDays(4);
     }
 
-    public static bool IsBusinessDayDue(bool isOpen, DateOnly businessDate, DateTime nowUtc)
+    public static bool IsBusinessDayDue(bool isOpen, DateTime issueDeadlineUtc, DateTime nowUtc)
     {
         BusinessDayCalendar.EnsureUtc(nowUtc);
-        return isOpen && nowUtc >= BusinessDayCalendar.IssueDeadline(businessDate);
+        BusinessDayCalendar.EnsureUtc(issueDeadlineUtc);
+        return isOpen && nowUtc >= issueDeadlineUtc;
     }
 }

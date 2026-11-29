@@ -13,6 +13,37 @@ public sealed class PruebasDeOrigenDeAtrasos
     private static readonly DateTime Ahora = new(2026, 11, 25, 20, 0, 0, DateTimeKind.Utc);
 
     [Fact]
+    public void ElVencimientoUtcDeLaJornadaEsObligatorioEnElModeloDePersistencia()
+    {
+        using var context = CrearContexto();
+        var day = context.Model.FindEntityType(typeof(BusinessDay))!;
+
+        var deadline = day.FindProperty(nameof(BusinessDay.IssueDeadlineUtc));
+
+        Assert.NotNull(deadline);
+        Assert.False(deadline.IsNullable);
+    }
+
+    [Fact]
+    public async Task ElOrigenSeleccionaLaJornadaJustoAlLlegarAlCortePersistido()
+    {
+        await using var context = CrearContexto();
+        var day = BusinessDay.Open(Guid.NewGuid(), Ahora.AddDays(-1));
+        context.Add(day);
+        await context.SaveChangesAsync();
+        context.ChangeTracker.Clear();
+        var source = new BillingOverdueNotificationSource(new OverdueBillingRepository(context));
+
+        var before = await source.FindCandidatesAsync(day.IssueDeadlineUtc.AddTicks(-1));
+        var atDeadline = await source.FindCandidatesAsync(day.IssueDeadlineUtc);
+
+        Assert.Empty(before);
+        var candidate = Assert.Single(atDeadline);
+        Assert.Equal(day.Id, candidate.SourceId);
+        Assert.Equal(day.IssueDeadlineUtc, candidate.DueAtUtc);
+    }
+
+    [Fact]
     public async Task SeleccionaVentaAbonoYJornadaVencidosSinConfundirFechaDeFacturaConRegistro()
     {
         await using var context = CrearContexto();

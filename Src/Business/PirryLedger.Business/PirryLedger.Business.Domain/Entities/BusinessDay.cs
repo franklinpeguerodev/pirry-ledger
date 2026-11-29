@@ -16,6 +16,7 @@ public sealed class BusinessDay
         BranchId = branchId;
         OpenedAtUtc = openedAtUtc;
         BusinessDate = BusinessDayCalendar.DateAt(openedAtUtc);
+        IssueDeadlineUtc = BusinessDayCalendar.IssueDeadline(BusinessDate);
         IsOpen = true;
     }
 
@@ -41,7 +42,7 @@ public sealed class BusinessDay
 
     public bool IsReopened => IsOpen && LastClosedAtUtc is not null;
 
-    public DateTime IssueDeadlineUtc => BusinessDayCalendar.IssueDeadline(BusinessDate);
+    public DateTime IssueDeadlineUtc { get; private set; }
 
     public static BusinessDay Open(Guid branchId, DateTime now)
     {
