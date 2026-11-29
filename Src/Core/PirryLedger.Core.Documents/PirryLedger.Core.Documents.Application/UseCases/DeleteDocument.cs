@@ -1,4 +1,4 @@
-using PirryLedger.Core.AccessControl.Application;
+using PirryLedger.Core.Contracts.Auth;
 using PirryLedger.Core.Contracts.Time;
 using PirryLedger.Core.Documents.Application.Exceptions;
 using PirryLedger.Core.Documents.Application.Ports;
@@ -11,25 +11,24 @@ namespace PirryLedger.Core.Documents.Application.UseCases;
 public sealed class DeleteDocument
 {
     private readonly IDocumentRepository _repository;
-    private readonly Authenticate _authenticate;
+    private readonly ICurrentOperationAuthorization _authorization;
     private readonly IClock _clock;
 
     public DeleteDocument(
         IDocumentRepository repository,
-        Authenticate authenticate,
+        ICurrentOperationAuthorization authorization,
         IClock clock)
     {
         _repository = repository;
-        _authenticate = authenticate;
+        _authorization = authorization;
         _clock = clock;
     }
 
     public async Task ExecuteAsync(
-        string plainToken,
         Guid documentId,
         CancellationToken cancellationToken = default)
     {
-        var caller = await _authenticate.ExecuteAsync(plainToken, cancellationToken);
+        var caller = await _authorization.RevalidateAsync(Operation.DeleteDocument, cancellationToken);
 
         var document = await _repository.FindAsync(documentId, cancellationToken)
             ?? throw new DocumentNotFoundException();

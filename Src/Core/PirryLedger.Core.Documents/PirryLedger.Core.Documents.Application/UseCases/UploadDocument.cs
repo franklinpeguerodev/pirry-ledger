@@ -1,4 +1,4 @@
-using PirryLedger.Core.AccessControl.Application;
+using PirryLedger.Core.Contracts.Auth;
 using PirryLedger.Core.Contracts.Time;
 using PirryLedger.Core.Documents.Application.Ports;
 using PirryLedger.Core.Documents.Domain.Entities;
@@ -17,32 +17,31 @@ public sealed class UploadDocument
 {
     private readonly IDocumentRepository _repository;
     private readonly IDocumentStore _store;
-    private readonly Authenticate _authenticate;
+    private readonly ICurrentOperationAuthorization _authorization;
     private readonly IClock _clock;
     private readonly DocumentUploadOptions _options;
 
     public UploadDocument(
         IDocumentRepository repository,
         IDocumentStore store,
-        Authenticate authenticate,
+        ICurrentOperationAuthorization authorization,
         IClock clock,
         DocumentUploadOptions options)
     {
         _repository = repository;
         _store = store;
-        _authenticate = authenticate;
+        _authorization = authorization;
         _clock = clock;
         _options = options;
     }
 
     public async Task<DocumentView> ExecuteAsync(
-        string plainToken,
         string fileName,
         string? contentType,
         byte[] content,
         CancellationToken cancellationToken = default)
     {
-        var caller = await _authenticate.ExecuteAsync(plainToken, cancellationToken);
+        var caller = await _authorization.RevalidateAsync(Operation.UploadDocument, cancellationToken);
 
         // La clave la genera el servidor: un Guid nuevo por subida. El nombre
         // del usuario nunca se usa como clave (ADR 017, decision 4).
@@ -54,7 +53,6 @@ public sealed class UploadDocument
             content.LongLength,
             caller.Id,
             // La sucursal sale de la sesion, nunca del cuerpo de la peticion.
-            // Para un Administrator es la sucursal global "Todas".
             caller.BranchId,
             storageKey,
             _clock.UtcNow,

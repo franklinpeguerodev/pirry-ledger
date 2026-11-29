@@ -2,6 +2,7 @@ using PirryLedger.Core.AccessControl.Application;
 using PirryLedger.Core.AccessControl.Domain.Entities;
 using PirryLedger.Core.AccessControl.Domain.Enums;
 using PirryLedger.Core.AccessControl.Infrastructure;
+using PirryLedger.Core.Contracts.Auth;
 using PirryLedger.Core.Documents.Application;
 using PirryLedger.Core.Documents.Application.UseCases;
 
@@ -72,15 +73,24 @@ internal sealed class EscenarioDeDocumentos
 
     public Task<string> OpenOtherSessionAsync() => Login.ExecuteAsync(OtherEmailValue, ValidPassword);
 
-    public UploadDocument NewUpload() =>
-        new(Documents, Store, Authenticate, Clock, Options);
+    public UploadDocument NewUpload(string token) =>
+        new(Documents, Store, new AutorizacionDeDocumento(Authenticate, token, Operation.UploadDocument), Clock, Options);
 
-    public ListDocuments NewList() =>
-        new(Documents, Authenticate);
+    public ListDocuments NewList(string token) =>
+        new(Documents, new AutorizacionDeDocumento(Authenticate, token, Operation.ListDocuments));
 
-    public DownloadDocument NewDownload() =>
-        new(Documents, Store, Authenticate);
+    public DownloadDocument NewDownload(string token) =>
+        new(Documents, Store, new AutorizacionDeDocumento(Authenticate, token, Operation.DownloadDocument));
 
-    public DeleteDocument NewDelete() =>
-        new(Documents, Authenticate, Clock);
+    public DeleteDocument NewDelete(string token) =>
+        new(Documents, new AutorizacionDeDocumento(Authenticate, token, Operation.DeleteDocument), Clock);
+
+    private sealed class AutorizacionDeDocumento(Authenticate authenticate, string token, Operation authorized)
+        : ICurrentOperationAuthorization
+    {
+        public Task<OperationCaller> RevalidateAsync(Operation operation, CancellationToken ct = default) =>
+            operation == authorized
+                ? authenticate.RevalidateOperationAsync(token, operation, ct)
+                : throw new InsufficientRoleException();
+    }
 }

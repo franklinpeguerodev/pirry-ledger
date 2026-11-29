@@ -1,4 +1,4 @@
-using PirryLedger.Core.AccessControl.Application;
+using PirryLedger.Core.Contracts.Auth;
 using PirryLedger.Core.Documents.Application.Exceptions;
 using PirryLedger.Core.Documents.Application.Ports;
 
@@ -13,24 +13,23 @@ public sealed class DownloadDocument
 {
     private readonly IDocumentRepository _repository;
     private readonly IDocumentStore _store;
-    private readonly Authenticate _authenticate;
+    private readonly ICurrentOperationAuthorization _authorization;
 
     public DownloadDocument(
         IDocumentRepository repository,
         IDocumentStore store,
-        Authenticate authenticate)
+        ICurrentOperationAuthorization authorization)
     {
         _repository = repository;
         _store = store;
-        _authenticate = authenticate;
+        _authorization = authorization;
     }
 
     public async Task<DocumentContent> ExecuteAsync(
-        string plainToken,
         Guid documentId,
         CancellationToken cancellationToken = default)
     {
-        var caller = await _authenticate.ExecuteAsync(plainToken, cancellationToken);
+        var caller = await _authorization.RevalidateAsync(Operation.DownloadDocument, cancellationToken);
 
         var document = await _repository.FindAsync(documentId, cancellationToken)
             ?? throw new DocumentNotFoundException();

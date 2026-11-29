@@ -25,6 +25,21 @@ namespace PirryLedger.Core.AccessControl.Tests.Credencial;
 public class PruebasDelPuntoUnicoDeAcceso
 {
     [Theory]
+    [InlineData("POST", "/api/documents", Operation.UploadDocument)]
+    [InlineData("GET", "/api/documents", Operation.ListDocuments)]
+    [InlineData("GET", "/api/documents/{id:guid}/download", Operation.DownloadDocument)]
+    [InlineData("DELETE", "/api/documents/{id:guid}", Operation.DeleteDocument)]
+    public void CadaRutaDeDocumentosConservaSuOperacion(string method, string path, Operation operation)
+    {
+        var routes = RutasReales();
+
+        var route = Assert.Single(routes, candidate => candidate.RoutePattern.RawText == path
+            && candidate.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods.Contains(method));
+
+        Assert.Equal(operation, route.Metadata.GetMetadata<OperationMetadata>()!.Operation);
+    }
+
+    [Theory]
     [InlineData("POST", "/api/permissions/requests", Operation.CreatePermissionRequest)]
     [InlineData("GET", "/api/permissions/requests/mine", Operation.ListOwnPermissionRequests)]
     [InlineData("GET", "/api/permissions/requests/pending", Operation.ListPendingPermissionRequests)]
