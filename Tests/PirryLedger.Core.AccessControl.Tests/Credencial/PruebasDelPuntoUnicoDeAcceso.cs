@@ -25,6 +25,27 @@ namespace PirryLedger.Core.AccessControl.Tests.Credencial;
 public class PruebasDelPuntoUnicoDeAcceso
 {
     [Theory]
+    [InlineData("/api/reports/permission-requests", Operation.ViewPermissionRequestReport)]
+    [InlineData("/api/reports/business/sales", Operation.ViewSalesReport)]
+    [InlineData("/api/reports/business/collections", Operation.ViewCollectionReport)]
+    [InlineData("/api/reports/business/products", Operation.ViewProductReport)]
+    [InlineData("/api/reports/business/exclusions", Operation.ViewExclusionReport)]
+    [InlineData("/api/reports/business/employees", Operation.ViewEmployeeReport)]
+    [InlineData("/api/reports/business/debts/pending", Operation.ViewPendingDebtReport)]
+    [InlineData("/api/reports/business/debts/settled", Operation.ViewSettledDebtReport)]
+    [InlineData("/api/reports/business/closings", Operation.ViewClosingReport)]
+    [InlineData("/api/reports/business/open-sales", Operation.ViewOpenSalesReport)]
+    public void CadaRutaDeReportesConservaSuOperacion(string path, Operation operation)
+    {
+        var routes = RutasReales();
+
+        var route = Assert.Single(routes, candidate => candidate.RoutePattern.RawText == path);
+
+        Assert.Equal(["GET"], route.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods);
+        Assert.Equal(operation, route.Metadata.GetMetadata<OperationMetadata>()!.Operation);
+    }
+
+    [Theory]
     [InlineData("GET", "/api/notifications/email-queue", Operation.InspectEmailQueue)]
     [InlineData("GET", "/api/notifications", Operation.ListOwnNotifications)]
     [InlineData("POST", "/api/notifications/{id:guid}/read", Operation.MarkNotificationRead)]

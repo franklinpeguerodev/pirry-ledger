@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
-using PirryLedger.Core.AccessControl.Api;
 using PirryLedger.Core.Contracts.Auth;
 using PirryLedger.Core.Reports.Api.Binding;
 using PirryLedger.Core.Reports.Application;
@@ -28,7 +27,7 @@ public static class EndpointRegistration
             {
                 return Results.Json(new { message = error.Message }, statusCode: 403);
             }
-        }).WithAccess(Operation.ViewPermissionRequestReport);
+        }).WithMetadata(new OperationMetadata(Operation.ViewPermissionRequestReport));
         endpoints.MapBusinessReports();
         return endpoints;
     }
