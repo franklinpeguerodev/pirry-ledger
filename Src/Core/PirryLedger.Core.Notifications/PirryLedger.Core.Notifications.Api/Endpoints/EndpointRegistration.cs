@@ -5,7 +5,6 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using PirryLedger.Core.AccessControl.Api;
 using PirryLedger.Core.Contracts.Auth;
 
 namespace PirryLedger.Core.Notifications.Api;
@@ -27,24 +26,24 @@ public static class EndpointRegistration
                 }
                 return Results.Ok(await inspection.ExecuteAsync(new EmailQueueFilter(selected, fromUtc, toUtc,
                     offset ?? 0, limit ?? 50), cancellationToken));
-            })).WithAccess(Operation.InspectEmailQueue);
+            })).WithMetadata(new OperationMetadata(Operation.InspectEmailQueue));
         endpoints.MapGet("/api/notifications", ([FromServices] ManageNotificationInbox inbox, CancellationToken cancellationToken) =>
             RunAsync(async () => Results.Ok(await inbox.ListAsync(cancellationToken))))
-            .WithAccess(Operation.ListOwnNotifications);
+            .WithMetadata(new OperationMetadata(Operation.ListOwnNotifications));
         endpoints.MapPost("/api/notifications/{id:guid}/read", (Guid id,
             [FromServices] ManageNotificationInbox inbox, CancellationToken cancellationToken) => RunAsync(async () =>
             {
                 await inbox.MarkReadAsync(id, cancellationToken);
                 return Results.NoContent();
-            })).WithAccess(Operation.MarkNotificationRead);
+            })).WithMetadata(new OperationMetadata(Operation.MarkNotificationRead));
         endpoints.MapPost("/api/notifications/read-all", ([FromServices] ManageNotificationInbox inbox,
             CancellationToken cancellationToken) => RunAsync(async () =>
                 Results.Ok(new { marked = await inbox.MarkAllReadAsync(cancellationToken) })))
-            .WithAccess(Operation.MarkAllNotificationsRead);
+            .WithMetadata(new OperationMetadata(Operation.MarkAllNotificationsRead));
         endpoints.MapGet("/api/notifications/email-preference", ([FromServices] ManageNotificationPreference preferences,
             CancellationToken cancellationToken) => RunAsync(async () =>
                 Results.Ok(new { emailEnabled = await preferences.GetAsync(cancellationToken) })))
-            .WithAccess(Operation.GetNotificationEmailPreference);
+            .WithMetadata(new OperationMetadata(Operation.GetNotificationEmailPreference));
         endpoints.MapPut("/api/notifications/email-preference", (NotificationEmailPreferenceBody body,
             [FromServices] ManageNotificationPreference preferences, CancellationToken cancellationToken) => RunAsync(async () =>
             {
@@ -52,7 +51,7 @@ public static class EndpointRegistration
                     return Results.BadRequest(new { message = "Debe indicar si desea habilitar el correo." });
                 await preferences.SetAsync(enabled, cancellationToken);
                 return Results.NoContent();
-            })).WithAccess(Operation.UpdateNotificationEmailPreference);
+            })).WithMetadata(new OperationMetadata(Operation.UpdateNotificationEmailPreference));
         return endpoints;
     }
 

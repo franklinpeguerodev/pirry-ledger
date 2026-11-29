@@ -116,9 +116,10 @@ internal sealed class ServidorDePruebasHttp : IAsyncDisposable
         _app.Use(AccessFilter.RequireDeclaredOperationAsync);
         _app.UseMiddleware<RequestRateLimitMiddleware>();
 
-        _app.MapBusiness();
-        PirryLedger.Core.Reports.Api.EndpointRegistration.MapReports(_app);
-        PirryLedger.Core.Notifications.Api.EndpointRegistration.MapNotifications(_app);
+        var routes = _app.MapAuthorizedRoutes();
+        routes.MapBusiness();
+        PirryLedger.Core.Reports.Api.EndpointRegistration.MapReports(routes);
+        PirryLedger.Core.Notifications.Api.EndpointRegistration.MapNotifications(routes);
 
         _app.StartAsync().GetAwaiter().GetResult();
 
@@ -270,6 +271,7 @@ internal sealed class RepositorioDeUsuariosEnMemoria : IUserRepository
 internal sealed class RepositorioDeSesionesEnMemoria : ISessionRepository
 {
     private readonly List<Session> _sesiones = [];
+    public int Lookups { get; private set; }
 
     public Task SaveAsync(Session session, CancellationToken cancellationToken = default)
     {
@@ -277,8 +279,11 @@ internal sealed class RepositorioDeSesionesEnMemoria : ISessionRepository
         return Task.CompletedTask;
     }
 
-    public Task<Session?> FindByHashAsync(string tokenHash, CancellationToken cancellationToken = default) =>
-        Task.FromResult(_sesiones.FirstOrDefault(sesion => sesion.TokenHash == tokenHash));
+    public Task<Session?> FindByHashAsync(string tokenHash, CancellationToken cancellationToken = default)
+    {
+        Lookups++;
+        return Task.FromResult(_sesiones.FirstOrDefault(sesion => sesion.TokenHash == tokenHash));
+    }
 
     public Task<bool> CloseByHashAsync(string tokenHash, DateTime utcNow, CancellationToken cancellationToken = default)
     {

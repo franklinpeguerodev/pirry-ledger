@@ -24,6 +24,23 @@ namespace PirryLedger.Core.AccessControl.Tests.Credencial;
 // lista.
 public class PruebasDelPuntoUnicoDeAcceso
 {
+    [Theory]
+    [InlineData("GET", "/api/notifications/email-queue", Operation.InspectEmailQueue)]
+    [InlineData("GET", "/api/notifications", Operation.ListOwnNotifications)]
+    [InlineData("POST", "/api/notifications/{id:guid}/read", Operation.MarkNotificationRead)]
+    [InlineData("POST", "/api/notifications/read-all", Operation.MarkAllNotificationsRead)]
+    [InlineData("GET", "/api/notifications/email-preference", Operation.GetNotificationEmailPreference)]
+    [InlineData("PUT", "/api/notifications/email-preference", Operation.UpdateNotificationEmailPreference)]
+    public void CadaRutaDeNotificacionesConservaSuOperacion(string method, string path, Operation operation)
+    {
+        var routes = RutasReales();
+
+        var route = Assert.Single(routes, route => route.RoutePattern.RawText == path
+            && route.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods.Contains(method));
+
+        Assert.Equal(operation, route.Metadata.GetMetadata<OperationMetadata>()!.Operation);
+    }
+
     // Los tipos que los handlers piden por inyeccion. Se sustituyen por
     // instancias sin construir porque esta prueba NUNCA ejecuta un endpoint: solo
     // lee metadatos. Aun asi hay que registrarlos, porque Minimal API valida los
@@ -104,13 +121,14 @@ public class PruebasDelPuntoUnicoDeAcceso
         }
 
         var app = builder.Build();
+        var routes = app.MapAuthorizedRoutes();
 
-        PirryLedger.Core.Reports.Api.EndpointRegistration.MapReports(app);
-        app.MapAccessControl();
-        app.MapPermissions();
-        app.MapBusiness();
-        app.MapDocuments();
-        PirryLedger.Core.Notifications.Api.EndpointRegistration.MapNotifications(app);
+        PirryLedger.Core.Reports.Api.EndpointRegistration.MapReports(routes);
+        routes.MapAccessControl();
+        routes.MapPermissions();
+        routes.MapBusiness();
+        routes.MapDocuments();
+        PirryLedger.Core.Notifications.Api.EndpointRegistration.MapNotifications(routes);
 
         return ((IEndpointRouteBuilder)app).DataSources
             .SelectMany(fuente => fuente.Endpoints)
@@ -126,7 +144,7 @@ public class PruebasDelPuntoUnicoDeAcceso
     public void TodaRutaDeclaraSuOperacion()
     {
         var sinDeclarar = RutasReales()
-            .Where(Route => Route.Metadata.GetMetadata<AccessFilter.OperationMetadata>() is null)
+            .Where(Route => Route.Metadata.GetMetadata<OperationMetadata>() is null)
             .Select(Route => Route.RoutePattern.RawText!)
             .ToList();
 
@@ -143,7 +161,7 @@ public class PruebasDelPuntoUnicoDeAcceso
     public void TodaOperacionDeLaTablaTieneUnaRuta()
     {
         var declaradas = RutasReales()
-            .Select(Route => Route.Metadata.GetMetadata<AccessFilter.OperationMetadata>()?.Operation)
+            .Select(Route => Route.Metadata.GetMetadata<OperationMetadata>()?.Operation)
             .Where(Operation => Operation is not null)
             .ToHashSet();
 
@@ -338,7 +356,7 @@ public class PruebasDelPuntoUnicoDeAcceso
             Assert.Equal(
                 AccessLevel.Administrator,
                 RoleRequirements.RequiredLevel(
-                    Route.Metadata.GetMetadata<AccessFilter.OperationMetadata>()!.Operation));
+                    Route.Metadata.GetMetadata<OperationMetadata>()!.Operation));
         }
     }
 }
