@@ -64,3 +64,10 @@ usa el identificador del usuario revalidado, como antes. La regla de propiedad
 reside en Documentos y el alcance administrativo permite listar, descargar o
 eliminar según los requisitos RF-DOC-02 a RF-DOC-04. El borrado lógico conserva
 el registro y el objeto almacenado.
+
+## Aplicación a Facturación
+
+Ocho rutas vuelven a validar su operación mediante ICurrentOperationAuthorization
+antes de usar la identidad del solicitante. OperationCaller aporta el
+identificador y el nombre del emisor, la sucursal y el alcance administrativo
+usado para consultar la factura y su historial de pagos de deuda.

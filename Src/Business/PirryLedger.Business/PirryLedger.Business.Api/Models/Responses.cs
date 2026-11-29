@@ -3,6 +3,8 @@ using PirryLedger.Business.Domain.Entities;
 
 namespace PirryLedger.Business.Api.Models;
 
+internal sealed record ErrorResponse(string Message);
+
 // Respuestas HTTP del negocio. Se arman con records explicitos y no se
 // serializa el agregado tal cual: asi el contrato HTTP no depende de las
 // propiedades internas de la entidad ni de su coleccion escribible.

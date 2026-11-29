@@ -1,4 +1,18 @@
-# Current iteration — Core decoupling closure
+# Current iteration — Billing API decoupling
+
+- Base: develop 30292d0. Branch: feature/decouple-business-api.
+- Scope: Billing API, shared request rate limit metadata, and HTTP verification.
+- Sources: design-rules.md, access-control.md and business-module.md.
+  Preserve RD-01, RD-03, RD-06 through RD-09, RD-12, RF-CA-05, RF-CA-06 and RF-NEG-06.
+- Acceptance: Billing production projects depend only on their own projects and
+  Core.Contracts. Keep all 33 HTTP method, route and operation mappings, eight
+  request-bound revalidations (ADRs 036 and 037), invoice identity and branch
+  scope, and the product-image synchronization limit. Verify the Release suite
+  and Docker HTTP acceptance.
+- Verification: 832 Release tests and 44 isolated Docker HTTP checks passed.
+- Logbook: docs/bitacoras/bitacora-desacoplamiento-facturacion.md.
+
+## Core decoupling closure
 
 ## Integrated verification
 
@@ -11,7 +25,7 @@ Docker passed 40 HTTP checks from a clean clone of the same commit, including
 authorization, permission grants and document persistence.
 
 The closure log is in docs/bitacoras/bitacora-desacoplamiento-documentos.md.
-Billing decoupling is outside this iteration.
+Billing decoupling was outside the Core closure.
 
 ## Documents decoupling baseline
 

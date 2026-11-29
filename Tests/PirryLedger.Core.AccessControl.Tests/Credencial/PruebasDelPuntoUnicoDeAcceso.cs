@@ -94,6 +94,48 @@ public class PruebasDelPuntoUnicoDeAcceso
         Assert.Equal(operation, route.Metadata.GetMetadata<OperationMetadata>()!.Operation);
     }
 
+    [Theory]
+    [InlineData("POST", "/api/billing/invoices/{id:guid}/recover", Operation.RecoverUndeliveredInvoice)]
+    [InlineData("GET", "/api/billing/categories", Operation.ListProductClassification)]
+    [InlineData("POST", "/api/admin/categories", Operation.ManageProductClassification)]
+    [InlineData("PUT", "/api/admin/categories/{id:guid}", Operation.ManageProductClassification)]
+    [InlineData("POST", "/api/admin/categories/{categoryId:guid}/subcategories", Operation.ManageProductClassification)]
+    [InlineData("PUT", "/api/admin/categories/{categoryId:guid}/subcategories/{id:guid}", Operation.ManageProductClassification)]
+    [InlineData("POST", "/api/admin/products", Operation.CreateProduct)]
+    [InlineData("PUT", "/api/admin/products/{id:guid}", Operation.UpdateProduct)]
+    [InlineData("POST", "/api/admin/products/{id:guid}/active", Operation.SetProductActive)]
+    [InlineData("GET", "/api/billing/products", Operation.ListProducts)]
+    [InlineData("PUT", "/api/admin/products/{id:guid}/image", Operation.SetProductImage)]
+    [InlineData("DELETE", "/api/admin/products/{id:guid}/image", Operation.RemoveProductImage)]
+    [InlineData("POST", "/api/billing/product-images/sync", Operation.SyncProductImages)]
+    [InlineData("POST", "/api/billing/invoices", Operation.IssueInvoice)]
+    [InlineData("POST", "/api/billing/invoices/{id:guid}/collect", Operation.CollectInvoicePayment)]
+    [InlineData("POST", "/api/billing/invoices/{id:guid}/debt", Operation.LeaveInvoiceAsDebt)]
+    [InlineData("PUT", "/api/billing/invoices/{id:guid}/items", Operation.EditInvoiceItems)]
+    [InlineData("POST", "/api/billing/invoices/{id:guid}/not-delivered", Operation.MarkInvoiceAsNotDelivered)]
+    [InlineData("POST", "/api/billing/invoices/{id:guid}/cancel", Operation.CancelInvoice)]
+    [InlineData("POST", "/api/billing/invoices/{id:guid}/transfers/confirm", Operation.ConfirmInvoiceTransfer)]
+    [InlineData("POST", "/api/billing/invoices/{id:guid}/transfers/reject", Operation.RejectInvoiceTransfer)]
+    [InlineData("POST", "/api/billing/invoices/{id:guid}/payments", Operation.RegisterDebtPayment)]
+    [InlineData("GET", "/api/billing/invoices", Operation.ListInvoices)]
+    [InlineData("GET", "/api/billing/invoices/{id:guid}", Operation.GetInvoice)]
+    [InlineData("GET", "/api/billing/invoices/{id:guid}/edits", Operation.ListInvoiceEdits)]
+    [InlineData("GET", "/api/billing/debts", Operation.ListDebts)]
+    [InlineData("GET", "/api/billing/debts/{id:guid}", Operation.GetDebt)]
+    [InlineData("GET", "/api/admin/debts/{id:guid}/payments", Operation.GetDebtPaymentHistory)]
+    [InlineData("POST", "/api/admin/debts/{id:guid}/payments/{paymentId:guid}/confirm", Operation.ConfirmDebtTransfer)]
+    [InlineData("POST", "/api/admin/debts/{id:guid}/payments/{paymentId:guid}/reject", Operation.RejectDebtTransfer)]
+    [InlineData("GET", "/api/billing/branches/{branchId:guid}/business-days/current", Operation.GetBusinessDay)]
+    [InlineData("POST", "/api/billing/branches/{branchId:guid}/business-days/{id:guid}/close", Operation.CloseBusinessDay)]
+    [InlineData("POST", "/api/billing/branches/{branchId:guid}/business-days/{id:guid}/reopen", Operation.ReopenBusinessDay)]
+    public void CadaRutaDeFacturacionConservaSuOperacion(string method, string path, Operation operation)
+    {
+        var route = Assert.Single(RutasReales(), candidate => candidate.RoutePattern.RawText == path
+            && candidate.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods.Contains(method));
+
+        Assert.Equal(operation, route.Metadata.GetMetadata<OperationMetadata>()!.Operation);
+    }
+
     // Los tipos que los handlers piden por inyeccion. Se sustituyen por
     // instancias sin construir porque esta prueba NUNCA ejecuta un endpoint: solo
     // lee metadatos. Aun asi hay que registrarlos, porque Minimal API valida los
@@ -173,6 +215,7 @@ public class PruebasDelPuntoUnicoDeAcceso
                 _ => System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(Type));
         }
 
+        builder.Services.AddOperationRevalidation();
         var app = builder.Build();
         var routes = app.MapAuthorizedRoutes();
 
