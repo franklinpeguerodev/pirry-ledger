@@ -1,6 +1,5 @@
 using PirryLedger.Core.Contracts.Notifications;
 using PirryLedger.Core.Contracts.Persistence;
-using PirryLedger.Core.AccessControl.Application;
 using PirryLedger.Core.Contracts.Auth;
 using PirryLedger.Core.Contracts.Time;
 using PirryLedger.Core.Permissions.Application.Exceptions;
@@ -20,34 +19,32 @@ public sealed class RejectPermissionRequest
     private readonly IApplicationTransaction? _transaction;
 
     private readonly IPermissionRequestRepository _requests;
-    private readonly Authenticate _authenticate;
+    private readonly ICurrentOperationAuthorization _authorization;
     private readonly IClock _clock;
 
     public RejectPermissionRequest(
         IPermissionRequestRepository requests,
-        Authenticate authenticate,
+        ICurrentOperationAuthorization authorization,
         IClock clock,
         INotificationPublisher? notifications = null, IApplicationTransaction? transaction = null)
     {
         _requests = requests;
-        _authenticate = authenticate;
+        _authorization = authorization;
         _clock = clock;
         _notifications = notifications;
         _transaction = transaction;
     }
 
     public async Task ExecuteAsync(
-        string plainToken,
         Guid requestId,
         string reason,
         CancellationToken cancellationToken = default)
     {
-        if (_transaction is null) await ExecuteCoreAsync(plainToken, requestId, reason, cancellationToken);
-        else await _transaction.ExecuteAsync(async () => { await ExecuteCoreAsync(plainToken, requestId, reason, cancellationToken); return 0; }, cancellationToken);
+        if (_transaction is null) await ExecuteCoreAsync(requestId, reason, cancellationToken);
+        else await _transaction.ExecuteAsync(async () => { await ExecuteCoreAsync(requestId, reason, cancellationToken); return 0; }, cancellationToken);
     }
 
     private async Task ExecuteCoreAsync(
-        string plainToken,
         Guid requestId,
         string reason,
         CancellationToken cancellationToken = default)
@@ -58,10 +55,7 @@ public sealed class RejectPermissionRequest
             throw new PermissionRequestRejectedException("El motivo del rechazo es obligatorio.");
         }
 
-        var caller = await _authenticate.ExecuteWithRoleAsync(
-            plainToken,
-            RoleRequirements.RequiredRole(Operation.RejectPermissionRequest),
-            cancellationToken);
+        var caller = await _authorization.RevalidateAsync(Operation.RejectPermissionRequest, cancellationToken);
 
         var request = await _requests.FindByIdAsync(requestId, cancellationToken);
 

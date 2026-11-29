@@ -1,8 +1,6 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
-using PirryLedger.Core.AccessControl.Api;
-using PirryLedger.Core.AccessControl.Application;
 using PirryLedger.Core.Contracts.Auth;
 using PirryLedger.Core.Permissions.Api.Models;
 using PirryLedger.Core.Permissions.Application.Exceptions;
@@ -22,13 +20,11 @@ public static class EndpointRegistration
         endpoints.MapPost("/api/permissions/requests", async (
             CreatePermissionRequestBody request,
             CreatePermissionRequest useCase,
-            HttpRequest httpRequest,
             CancellationToken cancellationToken) =>
         {
             try
             {
                 var id = await useCase.ExecuteAsync(
-                    TokenBearer.Read(httpRequest) ?? string.Empty,
                     request.RequestedPermission ?? string.Empty,
                     cancellationToken);
 
@@ -38,26 +34,24 @@ public static class EndpointRegistration
             }
             catch (PermissionRequestRejectedException error)
             {
-                return Results.Json(new ErrorResponse(error.Message), statusCode: StatusCodes.Status400BadRequest);
+                return Results.Json(new { message = error.Message }, statusCode: StatusCodes.Status400BadRequest);
             }
         })
-        .WithAccess(Operation.CreatePermissionRequest);
+        .WithMetadata(new OperationMetadata(Operation.CreatePermissionRequest));
 
         // RF-GP-02 (caso propio): un usuario autenticado ve sus propias
         // solicitudes. El filtro (AnySession) deja pasar a cualquier
         // usuario con sesion valida; el caso de uso filtra por RequesterId.
         endpoints.MapGet("/api/permissions/requests/mine", async (
             ListOwnPermissionRequests useCase,
-            HttpRequest httpRequest,
             CancellationToken cancellationToken) =>
         {
             var requests = await useCase.ExecuteAsync(
-                TokenBearer.Read(httpRequest) ?? string.Empty,
                 cancellationToken);
 
             return Results.Ok(requests);
         })
-        .WithAccess(Operation.ListOwnPermissionRequests);
+        .WithMetadata(new OperationMetadata(Operation.ListOwnPermissionRequests));
 
         // RF-GP-02 (caso del rol): solo Administrators ven las solicitudes
         // pendientes globales. El filtro declara la operation con
@@ -65,16 +59,14 @@ public static class EndpointRegistration
         // de llegar aqui (RD-06).
         endpoints.MapGet("/api/permissions/requests/pending", async (
             ListPendingPermissionRequests useCase,
-            HttpRequest httpRequest,
             CancellationToken cancellationToken) =>
         {
             var requests = await useCase.ExecuteAsync(
-                TokenBearer.Read(httpRequest) ?? string.Empty,
                 cancellationToken);
 
             return Results.Ok(requests);
         })
-        .WithAccess(Operation.ListPendingPermissionRequests);
+        .WithMetadata(new OperationMetadata(Operation.ListPendingPermissionRequests));
 
         // RF-GP-03 + RF-GP-05 + RF-GP-07: aprobar es una sola operacion que
         // pasa por tres transiciones (Pending->Approved->Applied y el INSERT
@@ -82,13 +74,11 @@ public static class EndpointRegistration
         endpoints.MapPost("/api/permissions/requests/{id:guid}/approve", async (
             Guid id,
             ApprovePermissionRequest useCase,
-            HttpRequest httpRequest,
             CancellationToken cancellationToken) =>
         {
             try
             {
                 await useCase.ExecuteAsync(
-                    TokenBearer.Read(httpRequest) ?? string.Empty,
                     id,
                     cancellationToken);
 
@@ -96,31 +86,29 @@ public static class EndpointRegistration
             }
             catch (PermissionRequestRejectedException error)
             {
-                return Results.Json(new ErrorResponse(error.Message), statusCode: StatusCodes.Status400BadRequest);
+                return Results.Json(new { message = error.Message }, statusCode: StatusCodes.Status400BadRequest);
             }
             catch (SelfResolutionRejectedException error)
             {
-                return Results.Json(new ErrorResponse(error.Message), statusCode: StatusCodes.Status400BadRequest);
+                return Results.Json(new { message = error.Message }, statusCode: StatusCodes.Status400BadRequest);
             }
             catch (InvalidPermissionRequestTransitionApplicationException error)
             {
-                return Results.Json(new ErrorResponse(error.Message), statusCode: StatusCodes.Status400BadRequest);
+                return Results.Json(new { message = error.Message }, statusCode: StatusCodes.Status400BadRequest);
             }
         })
-        .WithAccess(Operation.ApprovePermissionRequest);
+        .WithMetadata(new OperationMetadata(Operation.ApprovePermissionRequest));
 
         // RF-GP-04 + RF-GP-07: rechazar exige motivo escrito. Responde 204.
         endpoints.MapPost("/api/permissions/requests/{id:guid}/reject", async (
             Guid id,
             RejectPermissionRequestBody request,
             RejectPermissionRequest useCase,
-            HttpRequest httpRequest,
             CancellationToken cancellationToken) =>
         {
             try
             {
                 await useCase.ExecuteAsync(
-                    TokenBearer.Read(httpRequest) ?? string.Empty,
                     id,
                     request.Reason ?? string.Empty,
                     cancellationToken);
@@ -129,18 +117,18 @@ public static class EndpointRegistration
             }
             catch (PermissionRequestRejectedException error)
             {
-                return Results.Json(new ErrorResponse(error.Message), statusCode: StatusCodes.Status400BadRequest);
+                return Results.Json(new { message = error.Message }, statusCode: StatusCodes.Status400BadRequest);
             }
             catch (SelfResolutionRejectedException error)
             {
-                return Results.Json(new ErrorResponse(error.Message), statusCode: StatusCodes.Status400BadRequest);
+                return Results.Json(new { message = error.Message }, statusCode: StatusCodes.Status400BadRequest);
             }
             catch (InvalidPermissionRequestTransitionApplicationException error)
             {
-                return Results.Json(new ErrorResponse(error.Message), statusCode: StatusCodes.Status400BadRequest);
+                return Results.Json(new { message = error.Message }, statusCode: StatusCodes.Status400BadRequest);
             }
         })
-        .WithAccess(Operation.RejectPermissionRequest);
+        .WithMetadata(new OperationMetadata(Operation.RejectPermissionRequest));
 
         // RF-GP-05: ruta de demostracion del sistema de permisos. No
         // consulta base de datos: devuelve datos fijos. El filtro es el
@@ -154,7 +142,7 @@ public static class EndpointRegistration
                 totalAmount = 3500.00,
                 branch = "Sucursal Principal"
             }))
-        .WithAccess(Operation.ViewSalesSummary);
+        .WithMetadata(new OperationMetadata(Operation.ViewSalesSummary));
 
         return endpoints;
     }

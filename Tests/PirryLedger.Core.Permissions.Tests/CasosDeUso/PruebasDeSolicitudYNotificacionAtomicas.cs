@@ -19,9 +19,9 @@ public sealed class PruebasDeSolicitudYNotificacionAtomicas
         requests.IsActive = () => transaction.Active;
         var publisher = new Publicador(() => transaction.Active, false);
         var service = new CreatePermissionRequest(requests, scenario.Authority,
-            scenario.Authenticate, scenario.Clock, publisher, transaction);
+            scenario.Authorization, scenario.Branches, scenario.Clock, publisher, transaction);
 
-        var id = await service.ExecuteAsync(token, "ViewSalesSummary");
+        var id = await scenario.EjecutarAsync(service, token, "ViewSalesSummary");
 
         Assert.Equal(1, transaction.Calls);
         Assert.Equal(1, publisher.Delivered);
@@ -40,9 +40,9 @@ public sealed class PruebasDeSolicitudYNotificacionAtomicas
         requests.IsActive = () => transaction.Active;
         var publisher = new Publicador(() => transaction.Active, true);
         var service = new CreatePermissionRequest(requests, scenario.Authority,
-            scenario.Authenticate, scenario.Clock, publisher, transaction);
+            scenario.Authorization, scenario.Branches, scenario.Clock, publisher, transaction);
 
-        await Assert.ThrowsAsync<FalloDeAviso>(() => service.ExecuteAsync(token, "ViewSalesSummary"));
+        await Assert.ThrowsAsync<FalloDeAviso>(() => scenario.EjecutarAsync(service, token, "ViewSalesSummary"));
 
         Assert.Empty(requests.Rows);
         Assert.Equal(0, publisher.Delivered);

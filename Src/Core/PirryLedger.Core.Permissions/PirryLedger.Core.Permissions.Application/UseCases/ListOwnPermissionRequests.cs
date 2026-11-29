@@ -1,4 +1,4 @@
-using PirryLedger.Core.AccessControl.Application;
+using PirryLedger.Core.Contracts.Auth;
 using PirryLedger.Core.Permissions.Application.Ports;
 
 namespace PirryLedger.Core.Permissions.Application.UseCases;
@@ -10,19 +10,18 @@ namespace PirryLedger.Core.Permissions.Application.UseCases;
 public sealed class ListOwnPermissionRequests
 {
     private readonly IPermissionRequestRepository _requests;
-    private readonly Authenticate _authenticate;
+    private readonly ICurrentOperationAuthorization _authorization;
 
-    public ListOwnPermissionRequests(IPermissionRequestRepository requests, Authenticate authenticate)
+    public ListOwnPermissionRequests(IPermissionRequestRepository requests, ICurrentOperationAuthorization authorization)
     {
         _requests = requests;
-        _authenticate = authenticate;
+        _authorization = authorization;
     }
 
     public async Task<IReadOnlyList<ListedPermissionRequest>> ExecuteAsync(
-        string plainToken,
         CancellationToken cancellationToken = default)
     {
-        var caller = await _authenticate.ExecuteAsync(plainToken, cancellationToken);
+        var caller = await _authorization.RevalidateAsync(Operation.ListOwnPermissionRequests, cancellationToken);
 
         var requests = await _requests.ListByRequesterAsync(caller.Id, cancellationToken);
 

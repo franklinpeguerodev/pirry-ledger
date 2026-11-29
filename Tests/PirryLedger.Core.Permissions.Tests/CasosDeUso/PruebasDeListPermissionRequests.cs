@@ -18,15 +18,15 @@ public sealed class PruebasDeListPermissionRequests
         var standardToken = await escenario.OpenStandardSessionAsync();
         var adminToken = await escenario.OpenAdminSessionAsync();
         var requests = new FakePermissionRequestRepository();
-        var crear = new CreatePermissionRequest(requests, escenario.Authority, escenario.Authenticate, escenario.Clock);
+        var crear = new CreatePermissionRequest(requests, escenario.Authority, escenario.Authorization, escenario.Branches, escenario.Clock);
 
-        await crear.ExecuteAsync(standardToken, PermissionName, CancellationToken.None);
-        await crear.ExecuteAsync(standardToken, PermissionName, CancellationToken.None);
-        await crear.ExecuteAsync(adminToken, PermissionName, CancellationToken.None);
+        await escenario.EjecutarAsync(crear, standardToken, PermissionName, CancellationToken.None);
+        await escenario.EjecutarAsync(crear, standardToken, PermissionName, CancellationToken.None);
+        await escenario.EjecutarAsync(crear, adminToken, PermissionName, CancellationToken.None);
 
         // Act
-        var caso = new ListOwnPermissionRequests(requests, escenario.Authenticate);
-        var propias = await caso.ExecuteAsync(standardToken, CancellationToken.None);
+        var caso = new ListOwnPermissionRequests(requests, escenario.Authorization);
+        var propias = await escenario.EjecutarAsync(caso, standardToken, CancellationToken.None);
 
         // Assert: el Standard solo ve las suyas, no la del Admin.
         Assert.Equal(2, propias.Count);
@@ -42,17 +42,17 @@ public sealed class PruebasDeListPermissionRequests
         var adminToken = await escenario.OpenAdminSessionAsync();
         var requests = new FakePermissionRequestRepository();
         var grants = new FakePermissionGrantRepository();
-        var crear = new CreatePermissionRequest(requests, escenario.Authority, escenario.Authenticate, escenario.Clock);
+        var crear = new CreatePermissionRequest(requests, escenario.Authority, escenario.Authorization, escenario.Branches, escenario.Clock);
         var aprobar = new ApprovePermissionRequest(
-            requests, grants, escenario.Authenticate, new FakePasswordResetIssuer(), escenario.Clock);
+            requests, grants, escenario.Authorization, new FakePasswordResetIssuer(), escenario.Clock);
 
-        var primera = await crear.ExecuteAsync(standardToken, PermissionName, CancellationToken.None);
-        await crear.ExecuteAsync(standardToken, PermissionName, CancellationToken.None);
-        await aprobar.ExecuteAsync(adminToken, primera, CancellationToken.None);
+        var primera = await escenario.EjecutarAsync(crear, standardToken, PermissionName, CancellationToken.None);
+        await escenario.EjecutarAsync(crear, standardToken, PermissionName, CancellationToken.None);
+        await escenario.EjecutarAsync(aprobar, adminToken, primera, CancellationToken.None);
 
         // Act
-        var caso = new ListPendingPermissionRequests(requests, escenario.Authenticate);
-        var pendientes = await caso.ExecuteAsync(adminToken, CancellationToken.None);
+        var caso = new ListPendingPermissionRequests(requests, escenario.Authorization);
+        var pendientes = await escenario.EjecutarAsync(caso, adminToken, CancellationToken.None);
 
         // Assert: solo la segunda aparece en pendientes.
         Assert.Single(pendientes);
