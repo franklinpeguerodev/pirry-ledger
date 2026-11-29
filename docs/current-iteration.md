@@ -1,6 +1,20 @@
-# Current iteration — Operation metadata authorization
+# Current iteration — Reports API decoupling
 
 ## Current work
+
+Franklin approved continuing the plan after PR 128. The Reports branch
+feature/decouple-reports-api starts from develop b1be57e, which includes PR 128.
+
+- Scope: Reports.Api route declarations, its project references, and verification.
+- Sources: design-rules.md, access-control.md and reports.md. Preserve RD-01,
+  RD-06 through RD-08, RD-12, RF-CA-05, RF-CA-06, RF-REP-04 and RF-REP-05.
+- Decision: apply ADR 036. Logbook: docs/bitacoras/bitacora-desacoplamiento-reportes.md.
+- Acceptance: independent Reports.Api build and dependency graph, all ten GET
+  routes associated with their existing operations, administrator-only access,
+  preserved date binding and branch filters, full Release suite and Docker checks.
+- Next phase: Permissions requires Franklin's authorization after the Reports PR.
+
+## Notification authorization baseline
 
 Franklin approved the alternative 2 plan on 2026-11-29, with one PR per
 feature and approval before starting the next feature. This branch starts from
@@ -16,8 +30,8 @@ develop aab5fd1. PR 127 was closed without merging.
   unchanged route operation and HTTP behavior, one session lookup for a
   notification inbox read, rejection of ungrouped or undeclared application
   routes, full Release suite and Docker acceptance evidence.
-- Later phases: Reports, Permissions and Documents. Each starts after
-  Franklin's approval. Billing participates in the common route registration.
+- Initial rollout: Notifications. Billing participates in the common route
+  registration.
 
 ## Assignment 3 closure baseline
 

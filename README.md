@@ -1629,8 +1629,9 @@ de negocio, con su tabla y su suite de pruebas:
    volumen con nombre y el proyecto entero levantando con un solo comando de
    Docker.
 
-La Práctica 5 añadió Notificaciones y Reportes. La iteración actual introduce
-el filtro de autorización común y migra las seis rutas de Notificaciones.
+La Práctica 5 añadió Notificaciones y Reportes. Notificaciones fue la
+primera API en migrar al filtro común. La iteración actual aplica el mismo
+diseño a las diez rutas GET de Reportes.
 [Alcance de la iteración](docs/current-iteration.md)
 
 ### Arquitectura: monolito modular
@@ -1664,7 +1665,6 @@ flowchart TD
     BUS --> CON
     PERM --> AC
     DOC --> AC
-    REP --> AC
     BUS --> AC
 ```
 
@@ -1673,17 +1673,17 @@ Reglas que se ven en ese diagrama:
 - **RD-01**. Cada pieza expone sus propios endpoints. El Host obtiene un grupo
   con `app.MapAuthorizedRoutes()` y registra AccessControl, Notifications,
   Permissions, Reports, Business y Documents sobre ese grupo. AccessControl
-  instala el filtro común. Notificaciones declara sus seis operaciones con
-  `OperationMetadata` de `Core.Contracts` (ADR 036).
+  instala el filtro común. Notificaciones y Reportes declaran sus operaciones
+  con `OperationMetadata` de `Core.Contracts` (ADR 036).
 - **RD-02**: la lógica de negocio vive en Domain y Application, nunca en los
   endpoints. En la capa Api solo se traduce HTTP a una llamada de caso de uso.
 - **RD-03**: Business.Application usa Core.Contracts para sus contratos externos.
   Business.Api también referencia AccessControl.Api para proteger sus rutas.
   Los proyectos del Core conservan la dependencia hacia sus contratos públicos.
-- **Dependencias de acceso entre módulos**. Notifications.Api usa el contrato de
-  operación y puede compilar sin AccessControl.Api. Permissions, Documents,
-  Reports y Business conservan referencias a AccessControl en las capas que
-  todavía consumen sus tipos.
+- **Dependencias de acceso entre módulos**. Notifications.Api y Reports.Api
+  usan el contrato de operación y compilan sin AccessControl.Api. Permissions,
+  Documents y Business conservan referencias a AccessControl en las capas
+  que todavía consumen sus tipos.
 - **RD-12**: cada pieza tiene su proyecto de pruebas en `Tests/` y corre sin
   levantar la API.
 - Un solo reloj inyectable `IClock` para todo el sistema (RD-11); ninguna clase
@@ -1706,6 +1706,16 @@ El grafo de proyectos restaurado contiene Core.Contracts, Notifications.Applicat
 y Notifications.Domain. La suite Release cubre los rechazos de acceso, la
 bandeja propia y los códigos de enrutamiento de las rutas protegidas.
 [ADR 036](docs/adr/036-shared-operation-authorization.md)
+
+La compilación aislada de Reportes se comprueba desde la raíz del repositorio.
+
+```powershell
+dotnet build Src/Core/PirryLedger.Core.Reports/PirryLedger.Core.Reports.Api/PirryLedger.Core.Reports.Api.csproj --configuration Release --verbosity quiet
+```
+
+El grafo restaurado contiene Core.Contracts, Reports.Application y Reports.Domain.
+Las pruebas de Reportes comprueban las diez operaciones, el acceso administrativo,
+el enlace de fechas ISO y los resultados por sucursal.
 
 ### Estructura del repositorio
 
