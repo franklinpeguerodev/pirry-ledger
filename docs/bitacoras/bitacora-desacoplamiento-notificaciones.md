@@ -119,3 +119,15 @@ de Franklin siguen pendientes.
 En la revisión final se cotejó el árbol del README con los directorios de
 Src/Core y Tests. Se incorporaron el módulo Reports y su proyecto de pruebas.
 La entrada de docs/adr remite al índice que incluye ADR 036.
+
+## 2026-11-28 — Revisión antes de publicar
+
+Franklin pidió verificar el código y la documentación y publicar el PR.
+El agente actualizó la rama sobre origin/develop aab5fd1 y resolvió los
+conflictos del README y de current-iteration.md conservando la reorganización
+documental del PR 126. Los tres commits de la primera entrada pasaron a ser
+0cbbff7, 2d7ab5d y 67e144a, respectivamente.
+
+La repetición de la suite Release con --no-restore pasó 768 pruebas, con cero
+fallos y omisiones y con advertencias NU1900. Se comprobó que el rebase
+conservó los archivos C#, proyectos y solución del árbol probado.
