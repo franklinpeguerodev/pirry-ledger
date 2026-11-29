@@ -11,7 +11,7 @@ Cada fila corresponde a un PR contra `develop`, en el orden indicado, partiendo 
 | Rama propuesta | Commits propuestos, en orden |
 |---|---|
 | `docs/environment-configuration-plan` | `Define environment configuration scope (RD-10)` · `Document fixed access, queue and report policies (RF-CA-14, RF-CA-19)` · `Record configuration planning evidence (RD-10)` |
-| `feature/deployment-environment-settings` | `Expose document storage endpoint and published port (RD-10)` · `Explain configuration failures in user-facing messages (RD-08)` · `Require an explicit document upload limit (RD-07)` · `Document deployment settings and verification (RD-10)` · `Record deployment configuration evidence (RD-10)` |
+| `feature/deployment-environment-settings` | `Expose document storage endpoint and published port (RD-10)` · `Require the document upload limit and explain startup errors (RD-07, RD-08)` · `Document deployment settings and verification (RD-10)` · `Record deployment configuration evidence (RD-10)` |
 | `feature/first-admin-settings` | `Validate first administrator settings as a group (RD-07)` · `Document first administrator setup (RD-10)` · `Record administrator setup evidence (RD-12)` |
 | `feature/smtp-settings` | `Validate outgoing mail settings as a group (RF-NOT-13)` · `Authenticate test mail delivery through Mailpit (RD-10)` · `Document SMTP setup (RF-NOT-13)` · `Record SMTP configuration evidence (RD-12)` |
 | `feature/access-expiration-settings` | `Configure absolute session lifetime (RF-CA-03)` · `Configure activation and recovery lifetimes (RF-CA-15, RF-CA-10)` · `Document credential lifetime settings (RD-10)` · `Record access expiration evidence (RD-12)` |
@@ -51,7 +51,7 @@ Se añade el prefijo `PIRRY_LEDGER_` a cada nombre de la tabla. El Host lee las 
 
 | Nombre después del prefijo | Ejemplo en la plantilla | Efecto |
 |---|---|---|
-| `STORAGE_ENDPOINT` (ya reconocida) | En Compose, `http://seaweedfs:8333` | Compose exige el destino explícito al configurar SeaweedFS. En ejecución directa, el endpoint pertenece a la integración documental existente y debe ser accesible desde el Host cuando se usa. Se conserva el 503 controlado de Documentos cuando falta el almacenamiento. |
+| `STORAGE_ENDPOINT` (ya reconocida) | En Compose, `http://seaweedfs:8333` | Compose transmite el destino configurado para usar SeaweedFS. En ejecución directa, el endpoint pertenece a la integración documental existente y debe ser accesible desde el Host cuando se usa. Se conserva el 503 controlado de Documentos cuando falta el almacenamiento. |
 | `DOCUMENT_MAX_BYTES` (existente) | 5242880 | Tamaño máximo por documento en bytes. Obligatoria para la API. |
 | `HTTP_PUBLISHED_PORT` | 8090 | Puerto de entrada de Compose. `PORT` sigue controlando la escucha interna y `PUBLIC_BASE_URL` con su prefijo completo determina el enlace público. |
 | `SESSION_HOURS` | 8 | Vencimiento absoluto de sesiones nuevas. |

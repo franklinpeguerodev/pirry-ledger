@@ -19,6 +19,15 @@ propuesta usa `PORT=8090` en ambos entornos y el dominio HTTPS en Render.
 
 La decisión original se conserva a continuación como registro histórico.
 
+## Enmienda autorizada por Franklin (2026-11-29)
+
+Compose exige `PIRRY_LEDGER_HTTP_PUBLISHED_PORT` para publicar la API. La
+plantilla propone 8090. En cada despliegue, `PORT` determina la escucha
+interna y `PIRRY_LEDGER_PUBLIC_BASE_URL` indica la dirección que alcanzan
+los clientes y que aparece en los enlaces de activación. Al cambiar el
+puerto publicado, actualiza también la dirección pública si incluye ese
+puerto y recrea la API.
+
 ## Contexto
 
 El ADR 005 dejó `PIRRY_LEDGER_PUBLIC_BASE_URL` como **única fuente**: de ella
