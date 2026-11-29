@@ -37,15 +37,7 @@ public sealed class SeedFirstAdministrator
         _clock = clock;
     }
 
-    // Devuelve true si creo la cuenta, false si no habia nada que hacer porque ya
-    // existia un Administrator. Devolver el booleano y no lanzar en el caso
-    // normal es lo que permite al Host imprimir una sola linea y seguir
-    // arrancando.
-    public async Task<bool> ExecuteAsync(
-        string name,
-        string email,
-        string password,
-        CancellationToken cancellationToken = default)
+    public static void Validate(string name, string email, string password)
     {
         var emailResult = EmailValidator.Evaluate(email);
 
@@ -66,8 +58,24 @@ public sealed class SeedFirstAdministrator
 
         if (string.IsNullOrWhiteSpace(name))
         {
-            throw new FirstAdministratorNotSeededException("El Name es obligatorio.");
+            throw new FirstAdministratorNotSeededException("El nombre es obligatorio.");
         }
+
+        if (name.Trim().Length > CreateUserByAdministrator.MaximumNameLength)
+        {
+            throw new FirstAdministratorNotSeededException(
+                $"Indica un nombre de hasta {CreateUserByAdministrator.MaximumNameLength} caracteres.");
+        }
+    }
+
+    // Devuelve true si creó la cuenta o false si ya existía un administrador.
+    public async Task<bool> ExecuteAsync(
+        string name,
+        string email,
+        string password,
+        CancellationToken cancellationToken = default)
+    {
+        Validate(name, email, password);
 
         // Idempotencia: si ya hay un Administrator, esta operation ya se hizo. No
         // se compara el Email porque un seed distinto apuntando a otra cuenta
@@ -88,8 +96,7 @@ public sealed class SeedFirstAdministrator
         if (existing is not null)
         {
             throw new FirstAdministratorNotSeededException(
-                "Ya existe una cuenta con ese Email y no es Administrator. " +
-                "Usa otro Email para el primer Administrator.");
+                "Ya existe una cuenta Estándar con ese correo. Usa otro correo para el primer administrador.");
         }
 
         // RF-CA-02: el mismo hasher del registro, con su sal por User.

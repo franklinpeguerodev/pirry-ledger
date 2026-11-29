@@ -2,11 +2,12 @@
 
 - Base: develop `7c69696`. Plan: [environment configuration](hitos/configuracion/plan-configuracion-entorno.md).
 - Planning PR 134 integrated into develop as `80466ea`.
-- Active scope: `feature/deployment-environment-settings`. Configure the
-  published port, document storage endpoint and mandatory document size,
-  and cover configuration errors with Spanish messages (RD-07, RD-08, RD-10).
-  Start each implementation phase after Franklin approves the preceding PR
-  and its changes are integrated into develop.
+- Deployment PR 135 integrated into develop as `6eda07c`.
+- Active scope: `feature/first-admin-settings`. Validate the first
+  administrator's name, email and password as a group before writing startup
+  data. Keep first-account creation idempotent (ADR 002, RF-CA-14, RD-07,
+  RD-08, RD-10). Start each implementation phase after Franklin approves the
+  preceding PR and its changes are integrated into develop.
 - Requirement sources: design-rules.md, access-control.md, notifications.md,
   reports.md and business-module.md. Preserve RD-03, RD-07 through RD-12,
   RF-CA-14, RF-CA-19 and the existing notification and report contracts.

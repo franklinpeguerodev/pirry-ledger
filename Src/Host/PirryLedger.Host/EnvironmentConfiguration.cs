@@ -33,15 +33,34 @@ internal static class EnvironmentConfiguration
     public const string PortVariable = "PORT";
     public const string BaseUrlVariable = "PIRRY_LEDGER_PUBLIC_BASE_URL";
 
-    // Primer Administrator (docs/adr/002-first-administrator.md). El registro
-    // publico siempre crea Estándares, asi que sin estas dos variables no existe
-    // ningun Administrator y la administracion de usuarios no se puede probar.
-    //
-    // La contrasena es la de esa cuenta, no la de aplicacion de un servidor de
-    // Email. Al ser una variable de entorno cumple RD-10 como las de SMTP.
+    // Primer administrador (ADR 002). El grupo se configura completo o se omite.
     public const string FirstAdminEmailVariable = "PIRRY_LEDGER_FIRST_ADMIN_EMAIL";
     public const string FirstAdminPasswordVariable = "PIRRY_LEDGER_FIRST_ADMIN_PASSWORD";
     public const string FirstAdminNameVariable = "PIRRY_LEDGER_FIRST_ADMIN_NAME";
+
+    public static (string Name, string Email, string Password)? ReadFirstAdministrator(IConfiguration configuration)
+    {
+        var name = configuration[FirstAdminNameVariable];
+        var email = configuration[FirstAdminEmailVariable];
+        var password = configuration[FirstAdminPasswordVariable];
+
+        if (string.IsNullOrWhiteSpace(name) &&
+            string.IsNullOrWhiteSpace(email) &&
+            string.IsNullOrWhiteSpace(password))
+        {
+            return null;
+        }
+
+        if (string.IsNullOrWhiteSpace(name) ||
+            string.IsNullOrWhiteSpace(email) ||
+            string.IsNullOrWhiteSpace(password))
+        {
+            throw new FirstAdministratorNotSeededException("Completa el nombre, el correo y la contraseña del primer administrador.");
+        }
+
+        SeedFirstAdministrator.Validate(name, email, password);
+        return (name, email, password);
+    }
 
     // Almacenamiento de imagenes en Cloudflare R2 (ADR 015). Las siete
     // variables son obligatorias: si falta una, la aplicacion no arranca.

@@ -130,13 +130,24 @@ if (args.Any(argument => string.Equals(argument, MigrateCommand, StringCompariso
     return;
 }
 
-await EnsureGlobalBranchSeed(app);
+// Validar la configuración antes de escribir los datos iniciales (ADR 002).
+(string Name, string Email, string Password)? firstAdministrator;
+try
+{
+    firstAdministrator = EnvironmentConfiguration.ReadFirstAdministrator(app.Configuration);
+}
+catch (FirstAdministratorNotSeededException error)
+{
+    Console.Error.WriteLine($"Para iniciar el servicio, revisa los datos del primer administrador. {error.Message}");
+    Environment.ExitCode = 1;
+    return;
+}
 
-// Primer Administrator (docs/adr/002-first-administrator.md). Se ejecuta en el
-// arranque y es idempotente: si ya hay un Administrator, no hace nada y la
-// aplicacion sigue igual. Solo corre si estan las variables, para que una base
-// de desarrollo sin ellas no produzca ruido en cada arranque.
-await SeedFirstAdministrator(app);
+await EnsureGlobalBranchSeed(app);
+if (firstAdministrator is { } settings)
+{
+    await SeedFirstAdministratorAsync(app, settings);
+}
 
 if (args.Any(argument => string.Equals(argument, ProcessNotificationsCommand, StringComparison.OrdinalIgnoreCase)))
 {
@@ -394,32 +405,10 @@ static int ReadRequiredPort(IConfiguration configuration)
     return port;
 }
 
-// Si PIRRY_LEDGER_FIRST_ADMIN_EMAIL y ..._PASSWORD estan definidas, crea el
-// primer Administrator. Es opcional a proposito: sin ellas no hay
-// Administrator, que es justo lo que el seed viene a resolver, asi que exigir
-// las variables solo molestaria a quien solo quiere registrarse.
-//
-// Los tres valores van por una variable cada uno y el Name no se imprime con
-// su valor (RD-08, RD-10). El Name por defecto es "Administrator" para que
-// basten dos variables, aunque el Name se puede cambiar por una tercera.
-static async Task SeedFirstAdministrator(WebApplication app)
+static async Task SeedFirstAdministratorAsync(
+    WebApplication app,
+    (string Name, string Email, string Password) settings)
 {
-    var email = app.Configuration[EnvironmentConfiguration.FirstAdminEmailVariable];
-    var password = app.Configuration[EnvironmentConfiguration.FirstAdminPasswordVariable];
-
-    if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
-    {
-        return;
-    }
-
-    var defaultName = "Administrator";
-    var name = app.Configuration[EnvironmentConfiguration.FirstAdminNameVariable];
-
-    if (string.IsNullOrWhiteSpace(name))
-    {
-        name = defaultName;
-    }
-
     // Ambito propio porque IUserRepository es scoped y el caso de uso recibe un
     // IUserRepository ya resuelto.
     await using var scope = app.Services.CreateAsyncScope();
@@ -428,23 +417,20 @@ static async Task SeedFirstAdministrator(WebApplication app)
 
     try
     {
-        var created = await seeder.ExecuteAsync(name, email, password);
+        var created = await seeder.ExecuteAsync(settings.Name, settings.Email, settings.Password);
 
         // Un solo mensaje. En el caso normal no dice nada, para no ensuciar el
         // arranque de una base que ya tiene su Administrator.
         if (created)
         {
-            Console.WriteLine("Se creo el primer Administrator desde las variables de entorno.");
+            Console.WriteLine("Se creó el primer administrador.");
         }
     }
 
     catch (FirstAdministratorNotSeededException error)
     {
-        // El mensaje de la excepcion ya es apto para ver: dice el problema sin el
-        // Email ni la contrasena (RD-08). No se aborta el arranque, porque la
-        // aplicacion sirve igual para registrarse; lo que no habra es
-        // Administrator.
-        Console.Error.WriteLine($"No se pudo crear el primer Administrator: {error.Message}");
+        // Puede existir una cuenta Estándar con el correo elegido.
+        Console.Error.WriteLine($"No se pudo crear el primer administrador. {error.Message}");
     }
 }
 

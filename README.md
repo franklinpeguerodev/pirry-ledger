@@ -975,7 +975,7 @@ contiene valores reales.
 | `PIRRY_LEDGER_SMTP_FROM` | Dirección de email que aparece como remitente. |
 | `PIRRY_LEDGER_FIRST_ADMIN_EMAIL` | email del primer Administrador. Ver [El primer Administrador](#el-primer-administrador). |
 | `PIRRY_LEDGER_FIRST_ADMIN_PASSWORD` | Contraseña del primer Administrador. Cumple la política de RF-CA-14. |
-| `PIRRY_LEDGER_FIRST_ADMIN_NAME` | Nombre que se muestra. Si no se define, es `Administrator`. |
+| `PIRRY_LEDGER_FIRST_ADMIN_NAME` | Nombre que se muestra, de hasta 150 caracteres. Es obligatorio al configurar la cuenta inicial. |
 | `PIRRY_LEDGER_R2_ACCOUNT_ID` | **Obligatoria.** Identificador de la cuenta de Cloudflare del bucket de imágenes. |
 | `PIRRY_LEDGER_R2_ACCESS_KEY_ID` | **Obligatoria.** Clave de acceso del token de API de R2. |
 | `PIRRY_LEDGER_R2_SECRET_ACCESS_KEY` | **Obligatoria.** Secreto del token de API de R2. |
@@ -988,10 +988,9 @@ La conexión, la URL pública, el puerto interno, las siete claves de imágenes
 y el tamaño máximo de documento son obligatorios para la API. Ante un dato
 ausente o inválido, el mensaje de arranque indica qué función debes revisar.
 Las seis SMTP son opcionales: sin ellas la aplicación y el alta de usuarios funcionan igual, pero
-el enviador no podrá entregar emails reales. Las tres del primer Administrador
-también son opcionales; sin ellas no se crea automáticamente ningún
-Administrador, y sin un Administrador no se puede crear ningún usuario
-(ADR 013).
+el enviador no podrá entregar emails reales. Para omitir la creación del primer
+administrador, deja vacío el grupo completo. Si eliges crear la cuenta inicial,
+completa los tres campos antes de arrancar (ADR 002).
 
 #### Qué configuración usa cada proceso
 
@@ -1352,8 +1351,8 @@ La solución es una semilla que corre en el arranque y lee las tres variables
 
 Cómo se comporta:
 
-- **Es idempotente.** Si ya existe algún Administrador, no hace nada y la
-  aplicación arranca igual. Puedes arrancar la aplicación las veces que quieras.
+- **Es idempotente.** Con el grupo completo y válido, la aplicación crea la
+  cuenta solo si aún no existe un administrador.
 - **No cambia la contraseña de un Administrador que ya existe.** Cambiar
   `PIRRY_LEDGER_FIRST_ADMIN_PASSWORD` en el `.env` **no** cambia la contraseña
   de la cuenta creada: la semilla no la toca. Para empezar de nuevo con otra
@@ -1367,14 +1366,17 @@ Cómo se comporta:
   registrado como Estándar, lo dice en consola y no toca la cuenta.
 - **Respeta la política de contraseñas** (RF-CA-14): al menos 8 caracteres, con
   letras y números.
-- **Si no defines las variables, no pasa nada.** La aplicación arranca sin
-  Administrador y sin avisar.
+- **Configura el grupo completo o déjalo vacío.** Si falta correo, contraseña
+  o nombre al completar alguno, el arranque se detiene y te pide revisar los
+  datos del primer administrador. Esto se comprueba también en instalaciones
+  que ya tienen un administrador. Con los tres campos vacíos o ausentes,
+  el servicio arranca y omite la creación inicial.
 
 
 La primera vez imprime:
 
 ```
-Se creo el primer Administrator desde las variables de entorno.
+Se creó el primer administrador.
 ```
 
 Con la composición de Docker, el Administrador de ejemplo se crea en el primer
