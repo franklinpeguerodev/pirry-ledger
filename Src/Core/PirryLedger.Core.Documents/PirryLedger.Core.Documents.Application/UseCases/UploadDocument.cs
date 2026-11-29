@@ -56,7 +56,7 @@ public sealed class UploadDocument
             caller.BranchId,
             storageKey,
             _clock.UtcNow,
-            _options.EffectiveMaxBytes);
+            _options.MaxBytes);
 
         await _store.PutAsync(storageKey, content, document.ContentType, cancellationToken);
         await _repository.AddAsync(document, cancellationToken);

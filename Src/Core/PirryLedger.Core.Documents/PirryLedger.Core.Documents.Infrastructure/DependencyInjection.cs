@@ -16,8 +16,8 @@ public static class DependencyInjection
     public static IServiceCollection AddDocuments(
         this IServiceCollection services,
         string connectionString,
-        DocumentStorageConfiguration? storage = null,
-        DocumentUploadOptions? uploadOptions = null)
+        DocumentStorageConfiguration? storage,
+        DocumentUploadOptions uploadOptions)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
 
@@ -31,7 +31,7 @@ public static class DependencyInjection
 
         var configuration = storage ?? DocumentStorageConfiguration.Empty;
 
-        services.AddSingleton(uploadOptions ?? DocumentUploadOptions.Default);
+        services.AddSingleton(uploadOptions);
 
         if (configuration.IsConfigured)
         {

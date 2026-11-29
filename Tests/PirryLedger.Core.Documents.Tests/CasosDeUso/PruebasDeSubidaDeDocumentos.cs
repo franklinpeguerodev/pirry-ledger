@@ -1,6 +1,5 @@
 using PirryLedger.Core.Documents.Application.Exceptions;
 using PirryLedger.Core.Documents.Domain.Exceptions;
-using PirryLedger.Core.Documents.Domain.Rules;
 
 namespace PirryLedger.Core.Documents.Tests.CasosDeUso;
 
@@ -82,7 +81,7 @@ public sealed class PruebasDeSubidaDeDocumentos
     {
         var scenario = new EscenarioDeDocumentos();
         var token = await scenario.OpenStandardSessionAsync();
-        var tooLarge = new byte[DocumentRules.DefaultMaxSizeBytes + 1];
+        var tooLarge = new byte[EscenarioDeDocumentos.TestUploadLimitBytes + 1];
 
         await Assert.ThrowsAsync<DocumentTooLargeException>(
             () => scenario.NewUpload(token).ExecuteAsync("grande.zip", "application/zip", tooLarge));

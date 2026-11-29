@@ -14,6 +14,7 @@ namespace PirryLedger.Core.Documents.Tests;
 internal sealed class EscenarioDeDocumentos
 {
     public static readonly Guid StandardBranch = Guid.Parse("33333333-3333-3333-3333-333333333333");
+    public const long TestUploadLimitBytes = 5 * 1024 * 1024;
 
     private const string ValidPassword = "abc12345";
     private const string AdminEmailValue = "admin@ejemplo.com";
@@ -42,7 +43,7 @@ internal sealed class EscenarioDeDocumentos
 
         Documents = new FakeDocumentRepository();
         Store = new FakeDocumentStore();
-        Options = DocumentUploadOptions.Default;
+        Options = new DocumentUploadOptions(TestUploadLimitBytes);
     }
 
     public FakeClock Clock { get; }

@@ -14,8 +14,7 @@ namespace PirryLedger.Host;
 // el unico sitio con acceso a IConfiguration: las piezas de Infrastructure
 // reciben estructuras ya construidas y no saben de donde salieron.
 //
-// Ningun metodo imprime ni registra un valor: solo el Name de la variable, para
-// que un error no pueda acabar en un log con una contrasena (RD-08).
+// El Host comunica el ajuste que debe revisarse sin exponer sus datos (RD-08).
 internal static class EnvironmentConfiguration
 {
     // Email saliente. La contrasena es la contrasena de aplicacion del
@@ -63,8 +62,7 @@ internal static class EnvironmentConfiguration
     public const string DocumentStorageSecretKeyVariable = "PIRRY_LEDGER_STORAGE_SECRET_KEY";
     public const string DocumentStorageBucketVariable = "PIRRY_LEDGER_STORAGE_BUCKET";
 
-    // Tope de una subida. Si falta o no es un numero valido, se usa el de
-    // DocumentRules (5 MiB).
+    // Tope obligatorio de una subida en bytes.
     public const string DocumentMaxBytesVariable = "PIRRY_LEDGER_DOCUMENT_MAX_BYTES";
 
     // Lee la configuracion del almacenamiento de documentos. Devuelve una
@@ -79,15 +77,13 @@ internal static class EnvironmentConfiguration
             configuration[DocumentStorageBucketVariable] ?? string.Empty);
     }
 
-    // Lee el tope de subida. Un valor ausente o invalido no es un error de
-    // arranque: se usa el limite por defecto de la pieza.
-    public static DocumentUploadOptions ReadDocumentUploadOptions(IConfiguration configuration)
+    public static DocumentUploadOptions? ReadDocumentUploadOptions(IConfiguration configuration)
     {
         var text = configuration[DocumentMaxBytesVariable];
 
-        if (!long.TryParse(text, out var maxBytes) || maxBytes < 1)
+        if (!long.TryParse(text, out var maxBytes) || !DocumentUploadOptions.IsSupportedSize(maxBytes))
         {
-            return DocumentUploadOptions.Default;
+            return null;
         }
 
         return new DocumentUploadOptions(maxBytes);
@@ -99,14 +95,9 @@ internal static class EnvironmentConfiguration
     // medias es la fuente clasica de errores que aparecen en produccion y
     // no en desarrollo: la aplicacion levanta sin almacenamiento y cada
     // subida falla con un 503 que nadie sabe explicar. Con las variables
-    // obligatorias, el error aparece al arrancar y el mensaje dice cual
-    // falta.
+    // obligatorias, el Host puede informar el problema al arrancar.
     //
-    // Devuelve null si falta algo, y dice cual es lo que falta. Los valores
-    // nunca se imprimen: solo el nombre de la variable (RD-08, RD-10).
-    public static ImageStorageConfiguration? ReadImageStorage(
-        IConfiguration configuration,
-        out string missingVariable)
+    public static ImageStorageConfiguration? ReadImageStorage(IConfiguration configuration)
     {
         var accountId = configuration[R2AccountIdVariable];
         var accessKeyId = configuration[R2AccessKeyIdVariable];
@@ -116,29 +107,22 @@ internal static class EnvironmentConfiguration
         var signatureMinutes = configuration[ImageSignatureMinutesVariable];
         var maxBytes = configuration[ImageMaxBytesVariable];
 
-        missingVariable = FirstEmpty(
-            accountId,
-            accessKeyId,
-            secretAccessKey,
-            bucket,
-            endpoint,
-            signatureMinutes,
-            maxBytes);
-
-        if (missingVariable.Length > 0)
+        if (string.IsNullOrWhiteSpace(accountId) ||
+            string.IsNullOrWhiteSpace(accessKeyId) ||
+            string.IsNullOrWhiteSpace(secretAccessKey) ||
+            string.IsNullOrWhiteSpace(bucket) ||
+            string.IsNullOrWhiteSpace(endpoint))
         {
             return null;
         }
 
         if (!int.TryParse(signatureMinutes, out var minutes) || minutes < 1 || minutes > 1440)
         {
-            missingVariable = ImageSignatureMinutesVariable;
             return null;
         }
 
         if (!long.TryParse(maxBytes, out var limit) || limit < 1)
         {
-            missingVariable = ImageMaxBytesVariable;
             return null;
         }
 
@@ -150,32 +134,6 @@ internal static class EnvironmentConfiguration
             endpoint!.Trim(),
             minutes,
             limit);
-    }
-
-    // Devuelve el nombre de la primera variable que este vacia, o una cadena
-    // vacia si estan todas. Los nombres se van en el mismo orden en que se leen.
-    private static string FirstEmpty(params string?[] values)
-    {
-        var names = new[]
-        {
-            R2AccountIdVariable,
-            R2AccessKeyIdVariable,
-            R2SecretAccessKeyVariable,
-            R2BucketVariable,
-            R2EndpointVariable,
-            ImageSignatureMinutesVariable,
-            ImageMaxBytesVariable,
-        };
-
-        for (var index = 0; index < values.Length; index++)
-        {
-            if (string.IsNullOrWhiteSpace(values[index]))
-            {
-                return names[index];
-            }
-        }
-
-        return string.Empty;
     }
 
     // Devuelve null y no lanza si no hay ninguna variable de Email definida. El

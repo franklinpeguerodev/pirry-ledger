@@ -63,11 +63,14 @@ public sealed class PruebasDelAdaptadorDeAlmacenamiento
     }
 
     [Fact]
-    public void LasOpcionesDeSubidaSinValorUsanElLimitePorDefecto()
+    public void LasOpcionesDeSubidaRechazanUnLimiteDeCeroBytes()
     {
-        Assert.Equal(
-            DocumentRules.DefaultMaxSizeBytes,
-            new PirryLedger.Core.Documents.Application.DocumentUploadOptions(0).EffectiveMaxBytes);
+        const long maxBytes = 0;
+
+        var error = Record.Exception(
+            () => new PirryLedger.Core.Documents.Application.DocumentUploadOptions(maxBytes));
+
+        Assert.IsType<ArgumentOutOfRangeException>(error);
     }
 
     private static DocumentStorageConfiguration CreateConfiguration() =>

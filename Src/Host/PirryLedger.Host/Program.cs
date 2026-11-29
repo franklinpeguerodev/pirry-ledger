@@ -76,17 +76,13 @@ builder.Services.AddPermissions(connection);
 builder.Services.AddReports();
 
 // Almacenamiento de imagenes (ADR 015). Las siete variables son obligatorias:
-// si falta una, la aplicacion no arranca y dice cual. Se lee antes de
+// si falta una, la aplicacion indica que hay que revisar las imagenes. Se lee antes de
 // construir el contenedor para no registrar un modulo a medio configurar.
-var imageStorage = EnvironmentConfiguration.ReadImageStorage(
-    builder.Configuration,
-    out var missingImageVariable);
+var imageStorage = EnvironmentConfiguration.ReadImageStorage(builder.Configuration);
 
 if (imageStorage is null)
 {
-    Console.Error.WriteLine(
-        $"Falta la variable de entorno {missingImageVariable}. " +
-        "El README explica como definirla.");
+    Console.Error.WriteLine("Para iniciar el servicio, completa la configuración del almacenamiento y los límites de las imágenes del catálogo.");
     Environment.Exit(1);
 }
 
@@ -99,11 +95,18 @@ builder.WebHost.ConfigureKestrel(options =>
     options.Limits.MaxRequestBodySize = 1024 * 1024;
 });
 
-// El cuerpo de un formulario multipart tiene su propio limite: el maximo de
-// la imagen mas el margen de las cabeceras del formulario.
+var documentUpload = EnvironmentConfiguration.ReadDocumentUploadOptions(builder.Configuration);
+if (documentUpload is null)
+{
+    Console.Error.WriteLine("Para iniciar el servicio, indica un tamaño máximo de documento mayor que cero y dentro del intervalo admitido.");
+    Environment.Exit(1);
+}
+
+// Cada ruta impone su límite de archivo. El lector multipart debe admitir
+// el mayor de ellos más el margen de las cabeceras del formulario.
 builder.Services.Configure<FormOptions>(options =>
 {
-    options.MultipartBodyLengthLimit = imageStorage.MaxBytes + (64 * 1024);
+    options.MultipartBodyLengthLimit = Math.Max(imageStorage.MaxBytes, documentUpload.MaxBytes) + (64 * 1024);
 });
 
 builder.Services.AddBusiness(connection, imageStorage);
@@ -114,7 +117,7 @@ builder.Services.AddBusiness(connection, imageStorage);
 builder.Services.AddDocuments(
     connection,
     EnvironmentConfiguration.ReadDocumentStorage(builder.Configuration),
-    EnvironmentConfiguration.ReadDocumentUploadOptions(builder.Configuration));
+    documentUpload);
 
 var app = builder.Build();
 
@@ -343,17 +346,14 @@ static void LoadEnvFile()
 }
 
 // Lee la cadena de conexion de ConnectionStrings__PirryLedger. Si falta, avisa
-// por el Name de la variable y para: un error de configuracion no puede ser
-// una excepcion con traza (RD-08).
+// con una indicación para el operador, sin exponer detalles internos (RD-08).
 static string ReadRequiredConnection(IConfiguration configuration)
 {
     var value = configuration.GetConnectionString(DatabaseConfiguration.ConnectionName);
 
     if (string.IsNullOrWhiteSpace(value))
     {
-        Console.Error.WriteLine(
-            $"Falta la variable de entorno {DatabaseConfiguration.ConnectionVariable}. " +
-            "El README explica como definirla.");
+        Console.Error.WriteLine("Para iniciar el servicio, completa la conexión a la base de datos.");
         Environment.Exit(1);
     }
 
@@ -373,7 +373,7 @@ static string ReadRequiredBaseUrl(IConfiguration configuration)
         !string.IsNullOrEmpty(uri.Fragment))
     {
         Console.Error.WriteLine(
-            $"Define {EnvironmentConfiguration.BaseUrlVariable} con una URL pública HTTP o HTTPS sin credenciales, consulta ni fragmento.");
+            "Para iniciar el servicio, indica una dirección pública HTTP o HTTPS válida, sin credenciales, consulta ni fragmento.");
         Environment.Exit(1);
     }
 
@@ -387,7 +387,7 @@ static int ReadRequiredPort(IConfiguration configuration)
     if (!int.TryParse(value, out var port) || port is < 1 or > 65535)
     {
         Console.Error.WriteLine(
-            $"Define {EnvironmentConfiguration.PortVariable} con un puerto entero entre 1 y 65535.");
+            "Para iniciar el servicio, indica un puerto de escucha entre 1 y 65535.");
         Environment.Exit(1);
     }
 
