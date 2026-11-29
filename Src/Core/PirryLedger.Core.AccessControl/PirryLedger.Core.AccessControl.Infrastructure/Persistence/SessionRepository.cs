@@ -43,6 +43,13 @@ internal sealed class SessionRepository : ISessionRepository
             .FirstOrDefaultAsync(session => session.TokenHash == normalized, cancellationToken);
     }
 
+    public Task<Session?> FindCurrentByHashAsync(string tokenHash, CancellationToken cancellationToken = default)
+    {
+        var normalized = tokenHash.Trim().ToLowerInvariant();
+        return _context.Sessions.AsNoTracking()
+            .FirstOrDefaultAsync(session => session.TokenHash == normalized, cancellationToken);
+    }
+
     // Cierra solo esa session. Si el token no existe o ya estaba cerrada, devuelve
     // false y el endpoint responde 204 igual: no se distingue un caso del otro.
     public async Task<bool> CloseByHashAsync(

@@ -1,6 +1,4 @@
 using PirryLedger.Core.AccessControl.Application;
-using PirryLedger.Core.AccessControl.Domain.Entities;
-using PirryLedger.Core.AccessControl.Domain.Enums;
 using PirryLedger.Core.Contracts.Auth;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -72,121 +70,28 @@ public static class AccessFilter
             return InvalidSession();
         }
 
-        var authenticate = context.HttpContext.RequestServices.GetRequiredService<Authenticate>();
-
-        if (level == AccessLevel.AnySession)
-        {
-            var sessionRejection = await ValidateSessionAsync(context, authenticate, plainToken);
-
-            return sessionRejection ?? await next(context);
-        }
-
-        // RF-GP-05: la operation exige un permiso concedido. La pieza de
-        // Permissions implementa IPermissionAuthority (consulta per_permission_grants);
-        // el filtro solo conoce el contrato. Authenticate distingue el 401 del 403:
-        // primero la sesion, despues el permiso (mismo orden que con role).
-        if (level == AccessLevel.Permission)
-        {
-            var permissionRejection = await ValidatePermissionAsync(
-                context,
-                authenticate,
-                plainToken,
-                RoleRequirements.RequiredPermission(operation.Value));
-
-            return permissionRejection ?? await next(context);
-        }
-
-        // Standard o Administrator. Authenticate distingue el 401 del 403: primero
-        // comprueba la sesion y despues el role (RF-CA-06). El role concreto sale
-        // de la tabla, nunca se escribe aqui.
-        var roleRejection = await ValidateRoleAsync(
-            context,
-            authenticate,
-            plainToken,
-            RoleRequirements.RequiredRole(operation.Value));
-
-        return roleRejection ?? await next(context);
-    }
-
-    // El filtro corre ANTES que el caso de uso, asi que es el primero que ve las
-    // excepciones de Authenticate y el primero que tiene que traducirlas. Sin esto,
-    // InvalidSessionException e InsufficientRoleException saldrian como 500 con
-    // traza (RD-07 y RD-08), y las rutas de administracion perderian el 401 y el
-    // 403 que antes devolvia el endpoint.
-    //
-    // Devuelven null cuando todo va bien, y el rechazo ya construido cuando no.
-    private static async Task<IResult?> ValidateSessionAsync(
-        EndpointFilterInvocationContext context,
-        Authenticate authenticate,
-        string plainToken)
-    {
+        var httpContext = context.HttpContext;
+        var authenticate = httpContext.RequestServices.GetRequiredService<Authenticate>();
         try
         {
-            var user = await authenticate.ExecuteAsync(plainToken, context.HttpContext.RequestAborted);
-            SetBranchScope(context.HttpContext, user);
-            return null;
+            var caller = await authenticate.AuthorizeOperationAsync(plainToken, operation.Value, httpContext.RequestAborted);
+            SetBranchScope(httpContext, caller);
+            CurrentOperationAuthorization.Capture(httpContext, operation.Value, plainToken, caller.Id);
         }
         catch (InvalidSessionException error)
         {
-            return AccessDenied(error.Message, isRoleShortage: false);
-        }
-    }
-
-    private static async Task<IResult?> ValidateRoleAsync(
-        EndpointFilterInvocationContext context,
-        Authenticate authenticate,
-        string plainToken,
-        Role role)
-    {
-        try
-        {
-            var user = await authenticate.ExecuteWithRoleAsync(
-                plainToken,
-                role,
-                context.HttpContext.RequestAborted);
-            SetBranchScope(context.HttpContext, user);
-
-            return null;
-        }
-        catch (InvalidSessionException error)
-        {
-            // El 401 tiene que salir antes que el 403: primero se comprueba la
-            // sesion, despues el role.
             return AccessDenied(error.Message, isRoleShortage: false);
         }
         catch (InsufficientRoleException error)
         {
             return AccessDenied(error.Message, isRoleShortage: true);
         }
-    }
-
-    // RF-GP-05: misma forma que ValidateRoleAsync pero para AccessLevel.Permission.
-    // El 401 sale antes que el 403 porque sin sesion no se puede saber que
-    // permisos tiene.
-    private static async Task<IResult?> ValidatePermissionAsync(
-        EndpointFilterInvocationContext context,
-        Authenticate authenticate,
-        string plainToken,
-        string permissionName)
-    {
-        try
-        {
-            var user = await authenticate.ExecuteWithPermissionAsync(
-                plainToken,
-                permissionName,
-                context.HttpContext.RequestAborted);
-            SetBranchScope(context.HttpContext, user);
-
-            return null;
-        }
-        catch (InvalidSessionException error)
-        {
-            return AccessDenied(error.Message, isRoleShortage: false);
-        }
         catch (InsufficientPermissionException error)
         {
             return AccessDenied(error.Message, isRoleShortage: true);
         }
+
+        return await next(context);
     }
 
     // El middleware que convierte "una ruta sin declarar no se abre" en algo que
@@ -250,12 +155,12 @@ public static class AccessFilter
         return string.IsNullOrEmpty(token) ? null : token;
     }
 
-    private static void SetBranchScope(HttpContext context, AuthenticatedUser user)
+    private static void SetBranchScope(HttpContext context, OperationCaller caller)
     {
         var scope = context.RequestServices.GetRequiredService<IBranchScopeAccessor>();
-        scope.BranchId = user.Role == Role.Administrator ? null : user.BranchId;
-        scope.IsGlobal = user.Role == Role.Administrator;
-        scope.UserId = user.Id;
+        scope.BranchId = caller.IsAdministrator ? null : caller.BranchId;
+        scope.IsGlobal = caller.IsAdministrator;
+        scope.UserId = caller.Id;
     }
 
     private static IResult InvalidSession() => AccessDenied("Sesion no valida.", isRoleShortage: false);

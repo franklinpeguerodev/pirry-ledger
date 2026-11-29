@@ -68,6 +68,7 @@ var port = ReadRequiredPort(builder.Configuration);
 builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
 
 builder.Services.AddAccessControl(connection, baseUrl);
+builder.Services.AddOperationRevalidation();
 builder.Services.AddNotifications(
     connection,
     EnvironmentConfiguration.ReadSmtp(builder.Configuration) ?? SmtpConfiguration.Empty);
