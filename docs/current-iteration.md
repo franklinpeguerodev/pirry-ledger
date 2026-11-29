@@ -1,4 +1,21 @@
-# Current iteration — Billing API decoupling
+# Current iteration — Environment configuration
+
+- Base: develop `7c69696`. Plan: [environment configuration](hitos/configuracion/plan-configuracion-entorno.md).
+- Active scope: document current environment consumers, fixed policies and the
+  approved sequence. Start each implementation phase only after Franklin
+  approves the preceding PR and its changes are integrated into develop.
+- Requirement sources: design-rules.md, access-control.md, notifications.md,
+  reports.md and business-module.md. Preserve RD-03, RD-07 through RD-12,
+  RF-CA-14, RF-CA-19 and the existing notification and report contracts.
+- Documentation acceptance: README distinguishes the running configuration
+  from planned changes and records the fixed account, queue and report rules.
+  Each implementation PR runs its acceptance checks, the Release suite and
+  isolated Docker verification before review.
+- Logbook: docs/bitacoras/bitacora-configuracion-entorno.md.
+
+## Billing API decoupling closure
+
+PR 133 integrated into develop as `7c69696`.
 
 - Base: develop 30292d0. Branch: feature/decouple-business-api.
 - Scope: Billing API, shared request rate limit metadata, and HTTP verification.

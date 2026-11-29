@@ -995,6 +995,27 @@ también son opcionales; sin ellas no se crea automáticamente ningún
 Administrador, y sin un Administrador no se puede crear ningún usuario
 (ADR 013).
 
+#### Qué configuración usa cada proceso
+
+| Proceso o módulo | Qué lee en la versión actual |
+|---|---|
+| Host ejecutado directamente | Lee `ConnectionStrings__PirryLedger`, `PORT`, la URL pública y las claves de las integraciones que registra al arrancar. |
+| Docker Compose | Usa `POSTGRES_USER`, `POSTGRES_PASSWORD` y `POSTGRES_DB` para inicializar PostgreSQL y armar la conexión de la API, el migrador y el trabajador. Publica el puerto 8090 y reenvía al puerto que define `PORT`. |
+| Administración de usuarios | El Host usa el grupo `PIRRY_LEDGER_FIRST_ADMIN_*` al arrancar para crear el primer administrador si corresponde. |
+| Correo saliente | El trabajador usa el grupo `PIRRY_LEDGER_SMTP_*` para entregar correos. Las operaciones de la API los ponen en cola. |
+| Billing | Usa las cinco claves `PIRRY_LEDGER_R2_*` para el bucket de imágenes y las dos claves `PIRRY_LEDGER_IMAGE_*` para el tamaño y la vigencia de la firma. |
+| Documentos | Lee el grupo `PIRRY_LEDGER_STORAGE_*` y el límite `PIRRY_LEDGER_DOCUMENT_MAX_BYTES`. Compose proporciona el endpoint interno de SeaweedFS. Sin almacenamiento completo, las operaciones que lo requieren responden 503. Si el límite falta o es inválido, hoy se usan 5 MiB. |
+
+El [plan de configuración](docs/hitos/configuracion/plan-configuracion-entorno.md) registra los cambios aprobados para los siguientes PR. Esta sección describe el comportamiento vigente.
+
+#### Reglas fijas de acceso, cola y reportes
+
+- La contraseña requiere al menos ocho caracteres con letras y números (RF-CA-14). Cinco fallos consecutivos bloquean la cuenta durante 15 minutos (RF-CA-19). El bloqueo cuenta fallos por cuenta y el límite de solicitudes públicas cuenta peticiones por IP y operación. [Requisitos de acceso](docs/requirements/access-control.md)
+- La cola admite cinco intentos totales por correo y el lote ordinario procesa hasta 50 correos. El trabajador admite hasta 50 casos nuevos de atraso confirmados por pasada y espera 30 segundos después de completar el ciclo. [Reglas operativas](docs/hitos/practica-5/reglas-operativas-practica-5.md)
+- Los listados de deudas y cierres devuelven 50 filas por página de forma predeterminada, con un máximo de 100. Los totales corresponden a todo el filtro aplicado. [Contrato de reportes](docs/hitos/practica-5/business-report-contract.md)
+
+#### Preparar el archivo local
+
 Al arrancar, la aplicación busca un archivo `.env` desde el directorio desde el
 que lanzas el comando hacia arriba y carga sus variables. Ese archivo es la
 **única** forma de definirlas que documenta este README. Si todavía no tienes
