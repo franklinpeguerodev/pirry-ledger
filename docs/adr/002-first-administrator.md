@@ -5,6 +5,14 @@
 - **Requisitos:** RF-CA-04, RF-CA-08, RF-CA-20, RF-CA-21, RF-CA-14; RD-02, RD-09, RD-10
 - **Decide:** Franklin. **Redacta:** el agente.
 
+## Enmienda autorizada por Franklin (2026-11-29)
+
+Correo, contraseña y nombre forman un grupo. Si los tres están ausentes o
+vacíos, el Host omite la creación. Si se informa alguno, el Host valida el
+grupo completo antes de escribir los datos iniciales, incluso si ya existe
+un administrador. Una configuración parcial o inválida detiene el arranque
+y explica qué dato debe corregirse. El nombre se exige explícitamente.
+
 ## Contexto
 
 El registro publico siempre crea un `Role.Standard`. No es una decision que se
@@ -37,13 +45,12 @@ cierra esa mitad pendiente.
 El primer Administrador lo crea una **semilla idempotente** que corre en el
 arranque del Host, y sus credenciales vienen de variables de entorno (RD-10).
 
-1. **Tres variables**, todas opcionales:
+1. **Tres variables para un único grupo:**
    - `PIRRY_LEDGER_FIRST_ADMIN_EMAIL`
    - `PIRRY_LEDGER_FIRST_ADMIN_PASSWORD`
-   - `PIRRY_LEDGER_FIRST_ADMIN_NAME`, con `"Administrator"` por defecto
+   - `PIRRY_LEDGER_FIRST_ADMIN_NAME`
 
-   Si faltan el correo o la contrasena, la semilla no corre y la aplicacion
-   arranca igual. Exigirlas habria estorbedo a quien solo quiere registrarse.
+   Aplicar la regla de grupo completo de la enmienda.
 
 2. **Idempotencia por pregunta, no por conteo.** Si ya existe **cualquier**
    Administrador, la semilla no hace nada y devuelve `false`. No compara correos,

@@ -29,8 +29,7 @@ x-app-environment: &app-environment
   PORT: "${PORT:?Indica el puerto de escucha de la aplicación}"
   PIRRY_LEDGER_PUBLIC_BASE_URL: "${PIRRY_LEDGER_PUBLIC_BASE_URL:?Indica la dirección pública de la aplicación}"
 
-  # Primer Administrator (ADR 002). Opcional: sin estas variables no se crea
-  # ninguno y la aplicacion arranca igual.
+  # Primer administrador (ADR 002). Completa los tres campos o déjalos vacíos.
   PIRRY_LEDGER_FIRST_ADMIN_EMAIL: "${PIRRY_LEDGER_FIRST_ADMIN_EMAIL:-}"
   PIRRY_LEDGER_FIRST_ADMIN_PASSWORD: "${PIRRY_LEDGER_FIRST_ADMIN_PASSWORD:-}"
   PIRRY_LEDGER_FIRST_ADMIN_NAME: "${PIRRY_LEDGER_FIRST_ADMIN_NAME:-}"
