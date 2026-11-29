@@ -55,3 +55,12 @@ segunda validación con lecturas actuales y se agrega la consulta de sucursal
 al crear solicitudes. La segunda lectura observa los cambios confirmados
 antes de consultarlos según el aislamiento vigente. La comprobación y el
 guardado son pasos separados.
+
+## Aplicación a Documentos
+
+Documentos declara cuatro operaciones con los metadatos del ADR 036 y reutiliza
+ICurrentOperationAuthorization para revalidarlas. La grabación de la sucursal
+usa el identificador del usuario revalidado, como antes. La regla de propiedad
+reside en Documentos y el alcance administrativo permite listar, descargar o
+eliminar según los requisitos RF-DOC-02 a RF-DOC-04. El borrado lógico conserva
+el registro y el objeto almacenado.

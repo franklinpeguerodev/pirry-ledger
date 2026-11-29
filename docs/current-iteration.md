@@ -1,6 +1,21 @@
-# Current iteration — Permissions decoupling
+# Current iteration — Documents decoupling
 
 ## Current work
+
+Franklin authorized Documents after PR 130. The branch
+feature/decouple-documents starts from develop 7ee9e05.
+
+- Scope: Documents API, Application and composition. Apply ADR 036 and 037.
+- Sources: design-rules.md, access-control.md and assignments/practica-4.md.
+  Preserve RD-01, RD-06 through RD-09, RD-12 and RF-DOC-01 through RF-DOC-04.
+- Acceptance: independent production projects, four route declarations,
+  request-bound revalidation and unchanged ownership and file handling.
+  Verify the Release suite, Docker and persisted bytes.
+- Logbook: docs/bitacoras/bitacora-desacoplamiento-documentos.md.
+- Closure: after review and integration, verify the cumulative boundaries on
+  develop. Billing decoupling is outside this iteration.
+
+## Permissions decoupling baseline
 
 Franklin authorized the Permissions phase after PR 129. The branch
 feature/decouple-permissions starts from develop f0dbc7e.
@@ -13,7 +28,7 @@ feature/decouple-permissions starts from develop f0dbc7e.
   Keep self-resolution, permission grants and the Billing gateway behavior.
   Verify independent projects, the Release suite and Docker.
 - Logbook: docs/bitacoras/bitacora-desacoplamiento-permisos.md.
-- Next phase: Documents requires Franklin's authorization after this PR.
+- PR 130 integrated on develop as 7ee9e05.
 
 ## Reports API decoupling baseline
 
