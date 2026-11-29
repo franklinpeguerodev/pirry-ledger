@@ -80,12 +80,18 @@ servidor.
 la clave no aporta nada al control de acceso (eso se decide en la base) y
 filtraría quién subió qué a cualquiera que vea la clave.
 
-### 5. Documentos genéricos, con un tope de 5 MiB
+### 5. Documentos genéricos con un tope configurable
 
 Se acepta cualquier tipo de archivo. No se inspecciona el contenido, no se
 decodifica nada y no se valida el tipo declarado por el cliente: se guarda como
-dato informativo. El tamaño máximo es **5 MiB** (5 242 880 bytes), configurable
-con `PIRRY_LEDGER_DOCUMENT_MAX_BYTES`.
+dato informativo. La enmienda de configuración por entorno, autorizada por
+Franklin el 29 de noviembre de 2026, exige definir el tamaño máximo en
+`PIRRY_LEDGER_DOCUMENT_MAX_BYTES` al arrancar, incluso si el almacenamiento
+está deshabilitado. La plantilla usa **5 MiB** (5 242 880 bytes) como ejemplo.
+Compose recibe también el endpoint del entorno. La plantilla indica
+`http://seaweedfs:8333` para la red interna de Compose. Sin una configuración
+completa de almacenamiento, las operaciones que requieren el servicio
+responden 503.
 
 Una petición sin archivo, con más de un archivo o con un archivo vacío se
 rechaza de forma controlada (RD-07).

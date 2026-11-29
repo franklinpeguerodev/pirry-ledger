@@ -159,7 +159,7 @@ public static class EndpointRegistration
             return;
         }
 
-        feature.MaxRequestBodySize = options.EffectiveMaxBytes + MultipartOverheadBytes;
+        feature.MaxRequestBodySize = options.MaxBytes + MultipartOverheadBytes;
     }
 
     // Lee el archivo del formulario sin cargar de mas: si el archivo supera el
@@ -189,7 +189,7 @@ public static class EndpointRegistration
             throw new DocumentRuleViolationException("El archivo del formulario se llama 'file'.");
         }
 
-        var maxBytes = options.EffectiveMaxBytes;
+        var maxBytes = options.MaxBytes;
 
         await using var stream = file.OpenReadStream();
         using var memory = new MemoryStream();

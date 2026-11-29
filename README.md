@@ -984,12 +984,10 @@ contiene valores reales.
 | `PIRRY_LEDGER_IMAGE_SIGNATURE_MINUTES` | **Obligatoria.** Minutos que dura la firma de descarga. |
 | `PIRRY_LEDGER_IMAGE_MAX_BYTES` | **Obligatoria.** Bytes máximos de una imagen. |
 
-Las **diez** obligatorias (conexión, URL pública, `PORT` y las siete del almacenamiento de
-imágenes) se necesitan para arrancar la aplicación. Si falta una, la API **no
-arranca** y dice el nombre de la que falta: una configuración a medias es la
-fuente clásica de errores que aparecen en producción y no en desarrollo
-([3.15 Imágenes del catálogo](#315-imágenes-del-catálogo)). Las seis SMTP son
-opcionales: sin ellas la aplicación y el alta de usuarios funcionan igual, pero
+La conexión, la URL pública, el puerto interno, las siete claves de imágenes
+y el tamaño máximo de documento son obligatorios para la API. Ante un dato
+ausente o inválido, el mensaje de arranque indica qué función debes revisar.
+Las seis SMTP son opcionales: sin ellas la aplicación y el alta de usuarios funcionan igual, pero
 el enviador no podrá entregar emails reales. Las tres del primer Administrador
 también son opcionales; sin ellas no se crea automáticamente ningún
 Administrador, y sin un Administrador no se puede crear ningún usuario
@@ -1000,13 +998,21 @@ Administrador, y sin un Administrador no se puede crear ningún usuario
 | Proceso o módulo | Qué lee en la versión actual |
 |---|---|
 | Host ejecutado directamente | Lee `ConnectionStrings__PirryLedger`, `PORT`, la URL pública y las claves de las integraciones que registra al arrancar. |
-| Docker Compose | Usa `POSTGRES_USER`, `POSTGRES_PASSWORD` y `POSTGRES_DB` para inicializar PostgreSQL y armar la conexión de la API, el migrador y el trabajador. Publica el puerto 8090 y reenvía al puerto que define `PORT`. |
+| Docker Compose | Usa `POSTGRES_USER`, `POSTGRES_PASSWORD` y `POSTGRES_DB` para inicializar PostgreSQL y armar la conexión de la API, el migrador y el trabajador. Publica `PIRRY_LEDGER_HTTP_PUBLISHED_PORT` y reenvía al puerto que define `PORT`. La plantilla propone 8090 para ambos. |
 | Administración de usuarios | El Host usa el grupo `PIRRY_LEDGER_FIRST_ADMIN_*` al arrancar para crear el primer administrador si corresponde. |
 | Correo saliente | El trabajador usa el grupo `PIRRY_LEDGER_SMTP_*` para entregar correos. Las operaciones de la API los ponen en cola. |
 | Billing | Usa las cinco claves `PIRRY_LEDGER_R2_*` para el bucket de imágenes y las dos claves `PIRRY_LEDGER_IMAGE_*` para el tamaño y la vigencia de la firma. |
-| Documentos | Lee el grupo `PIRRY_LEDGER_STORAGE_*` y el límite `PIRRY_LEDGER_DOCUMENT_MAX_BYTES`. Compose proporciona el endpoint interno de SeaweedFS. Sin almacenamiento completo, las operaciones que lo requieren responden 503. Si el límite falta o es inválido, hoy se usan 5 MiB. |
+| Documentos | Lee el grupo `PIRRY_LEDGER_STORAGE_*` y el límite `PIRRY_LEDGER_DOCUMENT_MAX_BYTES`. El límite es obligatorio. Sin almacenamiento completo, las operaciones que lo requieren responden 503. |
 
 El [plan de configuración](docs/hitos/configuracion/plan-configuracion-entorno.md) registra los cambios aprobados para los siguientes PR. Esta sección describe el comportamiento vigente.
+
+Para actualizar una instalación, agrega `PIRRY_LEDGER_DOCUMENT_MAX_BYTES`
+a la configuración antes de arrancar la API. Usa un entero entre 1 y
+2147483591 bytes. En Compose, define también
+`PIRRY_LEDGER_HTTP_PUBLISHED_PORT` y, si usas SeaweedFS, el endpoint
+`PIRRY_LEDGER_STORAGE_ENDPOINT`. Si cambias el puerto publicado, comprueba
+que la URL pública siga siendo alcanzable y recrea el contenedor de la API.
+Para ejecución directa, el endpoint de documentos debe ser alcanzable desde el Host.
 
 #### Reglas fijas de acceso, cola y reportes
 
@@ -1403,14 +1409,17 @@ la composición (`seaweedfs`) y es donde viven los bytes de los documentos.
   entorno desde el `.env` que **no** se versiona. Ningún commit, ni el
   `Dockerfile`, ni `docker-compose.yml`, ni la imagen contienen la clave: el
   compose solo referencia `${VARIABLE}`.
+  Compose pasa el par a SeaweedFS como `AWS_ACCESS_KEY_ID` y
+  `AWS_SECRET_ACCESS_KEY`, los nombres que usa su API local compatible con S3.
+  El despliegue funciona sin una cuenta de AWS.
 
 | Variable | Para qué | Valor en la composición |
 |---|---|---|
 | `PIRRY_LEDGER_STORAGE_ACCESS_KEY` | Clave de acceso de SeaweedFS | La del `.env` |
 | `PIRRY_LEDGER_STORAGE_SECRET_KEY` | Secreto de SeaweedFS | El del `.env` |
 | `PIRRY_LEDGER_STORAGE_BUCKET` | Bucket de los documentos | `pirry-ledger-documents` |
-| `PIRRY_LEDGER_STORAGE_ENDPOINT` | Endpoint S3 | `http://seaweedfs:8333` (lo fija el compose) |
-| `PIRRY_LEDGER_DOCUMENT_MAX_BYTES` | Tope de una subida | `5242880` (5 MiB) |
+| `PIRRY_LEDGER_STORAGE_ENDPOINT` | Endpoint S3 | `http://seaweedfs:8333` (ejemplo de la plantilla) |
+| `PIRRY_LEDGER_DOCUMENT_MAX_BYTES` | Tope obligatorio de una subida, en bytes | `5242880` (5 MiB de ejemplo) |
 
 #### Los bytes viven en un volumen con nombre
 
@@ -3533,15 +3542,15 @@ Lo que resuelve:
 
 Hace falta un bucket **privado** en Cloudflare y un token de API de R2 limitado
 a ese bucket, con lectura y escritura de objetos. Las siete variables van en el
-`.env` (paso 4). Sin alguna de ellas la aplicación **no arranca** y dice el
-nombre de la que falta:
+`.env` (paso 4). Si falta alguna, el arranque muestra el siguiente
+mensaje. Revisa las siete claves de imágenes de la tabla de configuración.
 
 ```powershell
 dotnet run --project Src\Host\PirryLedger.Host
 ```
 
 ```
-Falta la variable de entorno PIRRY_LEDGER_R2_ACCOUNT_ID. El README explica como definirla.
+Para iniciar el servicio, completa la configuración del almacenamiento y los límites de las imágenes del catálogo.
 ```
 
 Con el bucket listo, la migración añade las dos tablas nuevas:
@@ -3746,7 +3755,7 @@ sin sesión.
 
 | Método | Ruta | Qué hace |
 |---|---|---|
-| `POST` | `/api/documents` | Sube un documento. `multipart/form-data` con una sola parte llamada `file`, de cualquier tipo, hasta 5 MiB. Responde `201` con el registro. `400` sin archivo o con el archivo vacío; `413` si supera el tope; `503` si el almacenamiento no está configurado o no responde. |
+| `POST` | `/api/documents` | Sube un documento. `multipart/form-data` con una sola parte llamada `file`, de cualquier tipo, hasta el límite documental configurado. Responde `201` con el registro. `400` sin archivo o con el archivo vacío; `413` si supera el tope; `503` si el almacenamiento no está configurado o no responde. |
 | `GET` | `/api/documents` | Lista. Un Estándar ve solo los suyos; un Administrator ve los de todos. Nunca incluye eliminados. Responde `200`. |
 | `GET` | `/api/documents/{id}/download` | Descarga los bytes como adjunto. Solo el dueño o un Administrator: a otro Estándar se le rechaza con `403`. `404` si no existe o está eliminado; `503` si el almacenamiento falla. |
 | `DELETE` | `/api/documents/{id}` | Eliminación lógica: el registro y el objeto siguen existiendo y el documento sale del listado. Solo el dueño o un Administrator. Responde `204`; `403` a otro Estándar; `404` si no existe. |
@@ -3985,7 +3994,7 @@ sus enums: `0 = Sale, 1 = Debt`; `0 = Cash, 1 = Transfer, 2 = None`;
 | `id` | `uuid`, clave primaria. |
 | `name` | `varchar(255)`. El nombre original del archivo. Se guarda para mostrarlo y para la descarga; nunca se usa como ruta. |
 | `content_type` | `varchar(255)`. El tipo declarado por el cliente. Es informativo: no se confía en él al servir el archivo. |
-| `size_bytes` | `bigint`. Tamaño de los bytes guardados. Como máximo 5 MiB. |
+| `size_bytes` | `bigint`. Tamaño de los bytes guardados. El máximo se toma de la configuración al subir. |
 | `uploaded_by` | `uuid`. Quién lo subió. Sin clave foránea (RD-03); la identidad viene de la sesión. |
 | `branch_id` | `uuid`. La sucursal de la sesión. Para un Administrador es la sucursal global `Todas` (`00000000-0000-0000-0000-000000000001`). |
 | `storage_key` | `varchar(255)`, único. La clave del objeto en SeaweedFS: `documents/{guid}`. |
