@@ -58,3 +58,25 @@ presencia de la fila marcada como eliminada en PostgreSQL.
 Franklin autorizó avanzar a Documentos. El agente ejecutó las verificaciones.
 La revisión del PR y su integración corresponden a Franklin antes de
 comprobar el resultado acumulado en develop.
+
+## Revisión del registro de dependencias antes de integrar
+
+Franklin pidió revisar todos los registros de Documentos. Los cuatro casos
+de uso tienen un constructor público y sus dependencias están registradas.
+El agente sustituyó las cuatro fábricas por AddScoped<T>, con resolución
+por constructor dentro de cada petición.
+
+El DbContext se configura con la cadena que recibe el módulo. La selección
+del almacenamiento se resuelve al registrar el módulo, según la configuración
+disponible. El repositorio, la migración y ambos adaptadores de almacenamiento
+ya se registraban por tipo.
+
+El Host compiló en Release con cero errores. Pasaron de nuevo las 798 pruebas
+Release con cero fallos y omisiones. Se ejecutó
+`dotnet test pirry-ledger.slnx --configuration Release --no-restore --verbosity quiet`.
+NuGet emitió advertencias NU1900 durante la consulta de datos de vulnerabilidades.
+
+Se verificó el commit d5a99fb con Docker en un clon aislado. El Host resolvió
+los cuatro casos por constructor. Subir devolvió 201, listar y descargar 200,
+y eliminar 204. El listado incluyó el documento recién subido y los bytes
+descargados coincidieron con el archivo original.
