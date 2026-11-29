@@ -28,6 +28,7 @@ x-app-environment: &app-environment
   # Dirección pública para los enlaces y puerto HTTP del Host.
   PORT: "${PORT:?Indica el puerto de escucha de la aplicación}"
   PIRRY_LEDGER_PUBLIC_BASE_URL: "${PIRRY_LEDGER_PUBLIC_BASE_URL:?Indica la dirección pública de la aplicación}"
+  PIRRY_LEDGER_SESSION_HOURS: "${PIRRY_LEDGER_SESSION_HOURS:-}"
 
   # Primer administrador (ADR 002). Completa los tres campos o déjalos vacíos.
   PIRRY_LEDGER_FIRST_ADMIN_EMAIL: "${PIRRY_LEDGER_FIRST_ADMIN_EMAIL:-}"

@@ -15,13 +15,11 @@ namespace PirryLedger.Core.AccessControl.Infrastructure;
 // necesita saber que DbContext, repositorios o casos de uso existen aqui (RD-01).
 public static class DependencyInjection
 {
-    // Decision de Franklin. El ADR justifica por que absoluta y no deslizante.
-    private static readonly TimeSpan SessionDuration = TimeSpan.FromHours(8);
-
     public static IServiceCollection AddAccessControl(
         this IServiceCollection services,
         string connectionString,
-        string baseUrl)
+        string baseUrl,
+        TimeSpan sessionLifetime)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
         ArgumentException.ThrowIfNullOrWhiteSpace(baseUrl);
@@ -63,14 +61,13 @@ public static class DependencyInjection
 
         services.AddScoped<ActivateAccount>();
 
-        // Decision de Franklin (docs/adr/001-session-credential.md): caducidad
-        // ABSOLUTA de 8 horas. La Session no se renueva al usarla.
+        // La sesión vence en la fecha fijada al emitirla (ADR 001).
         services.AddScoped<Login>(provider => new Login(
             provider.GetRequiredService<IUserRepository>(),
             provider.GetRequiredService<ISessionRepository>(),
             provider.GetRequiredService<IPasswordHasher>(),
             provider.GetRequiredService<IClock>(),
-            SessionDuration));
+            sessionLifetime));
 
         services.AddScoped<Logout>();
         services.AddScoped<Authenticate>(provider => new Authenticate(

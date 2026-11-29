@@ -27,7 +27,7 @@ public sealed class PruebasDeColaPorHttp
         first.Users.Add(admin);
         await first.SaveChangesAsync();
         var services = new ServiceCollection();
-        services.AddAccessControl("Host=unused;Database=unused", "https://example.invalid");
+        services.AddAccessControl("Host=unused;Database=unused", "https://example.invalid", TimeSpan.FromHours(8));
         services.AddSingleton(first);
         await using var provider = services.BuildServiceProvider();
         var repository = provider.GetRequiredService<IUserRepository>();

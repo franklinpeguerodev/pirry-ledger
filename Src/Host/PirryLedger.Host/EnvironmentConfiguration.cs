@@ -32,6 +32,7 @@ internal static class EnvironmentConfiguration
     // lleva un codigo suelto, asi que esa variable no se usa ahi.
     public const string PortVariable = "PORT";
     public const string BaseUrlVariable = "PIRRY_LEDGER_PUBLIC_BASE_URL";
+    public const string SessionHoursVariable = "PIRRY_LEDGER_SESSION_HOURS";
 
     // Primer administrador (ADR 002). El grupo se configura completo o se omite.
     public const string FirstAdminEmailVariable = "PIRRY_LEDGER_FIRST_ADMIN_EMAIL";

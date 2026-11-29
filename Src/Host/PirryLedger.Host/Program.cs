@@ -57,7 +57,8 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 
 // Un solo reloj en todo el sistema (RD-11): las dos piezas reciben IClock y
 // ninguna llama a DateTime.UtcNow por su cuenta.
-builder.Services.AddSingleton<IClock, SystemClock>();
+IClock clock = new SystemClock();
+builder.Services.AddSingleton(clock);
 
 // Las dos piezas reciben la misma cadena de conexion: una sola base de datos,
 // tablas separadas por prefijo. Ninguna de las dos ve los contextos de la otra.
@@ -67,7 +68,9 @@ var baseUrl = ReadRequiredBaseUrl(builder.Configuration);
 var port = ReadRequiredPort(builder.Configuration);
 builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
 
-builder.Services.AddAccessControl(connection, baseUrl);
+var sessionLifetime = ReadRequiredLifetime(
+    builder.Configuration, EnvironmentConfiguration.SessionHoursVariable, "la sesión", clock.UtcNow);
+builder.Services.AddAccessControl(connection, baseUrl, sessionLifetime);
 builder.Services.AddOperationRevalidation();
 builder.Services.AddNotifications(
     connection,
@@ -396,6 +399,18 @@ static string ReadRequiredBaseUrl(IConfiguration configuration)
     }
 
     return value.Trim().TrimEnd('/');
+}
+
+static TimeSpan ReadRequiredLifetime(IConfiguration configuration, string key, string credential, DateTime nowUtc)
+{
+    var maximumHours = (DateTime.MaxValue - nowUtc).Ticks / TimeSpan.TicksPerHour;
+    if (!int.TryParse(configuration[key], out var hours) || hours < 1 || hours > maximumHours)
+    {
+        Console.Error.WriteLine($"Para iniciar el servicio, indica en horas la vigencia de {credential}. Usa un número entero positivo dentro del intervalo admitido.");
+        Environment.Exit(1);
+    }
+
+    return TimeSpan.FromHours(hours);
 }
 
 static int ReadRequiredPort(IConfiguration configuration)
