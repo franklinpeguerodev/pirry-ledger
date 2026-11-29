@@ -24,6 +24,23 @@ namespace PirryLedger.Core.AccessControl.Tests.Credencial;
 // lista.
 public class PruebasDelPuntoUnicoDeAcceso
 {
+    [Theory]
+    [InlineData("GET", "/api/notifications/email-queue", Operation.InspectEmailQueue)]
+    [InlineData("GET", "/api/notifications", Operation.ListOwnNotifications)]
+    [InlineData("POST", "/api/notifications/{id:guid}/read", Operation.MarkNotificationRead)]
+    [InlineData("POST", "/api/notifications/read-all", Operation.MarkAllNotificationsRead)]
+    [InlineData("GET", "/api/notifications/email-preference", Operation.GetNotificationEmailPreference)]
+    [InlineData("PUT", "/api/notifications/email-preference", Operation.UpdateNotificationEmailPreference)]
+    public void CadaRutaDeNotificacionesConservaSuOperacion(string method, string path, Operation operation)
+    {
+        var routes = RutasReales();
+
+        var route = Assert.Single(routes, route => route.RoutePattern.RawText == path
+            && route.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods.Contains(method));
+
+        Assert.Equal(operation, route.Metadata.GetMetadata<AccessFilter.OperationMetadata>()!.Operation);
+    }
+
     // Los tipos que los handlers piden por inyeccion. Se sustituyen por
     // instancias sin construir porque esta prueba NUNCA ejecuta un endpoint: solo
     // lee metadatos. Aun asi hay que registrarlos, porque Minimal API valida los
