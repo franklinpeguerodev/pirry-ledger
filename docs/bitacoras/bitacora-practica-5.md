@@ -88,7 +88,7 @@
 - Aprobó decisiones 1–8. Aclaró que pendientes y saldadas tienen consultas
   separadas. Reabiertas conservan copia sin sumar a cerradas. Cada página
   obtiene lectura consistente propia. Paginación 50, máximo 100.
-- ADR 034 autorizado. Contrato y manifiesto en business-report-contract.md.
+- ADR 034 autorizado. Contrato y manifiesto en [business-report-contract.md](../hitos/practica-5/business-report-contract.md).
   Billing agrega sus datos; Reports compone mediante Core.Contracts.
 - Se comparten estados incluidos con el cálculo operativo. Productos usan
   nombre exacto y empleado ID + nombre histórico. Facturas distintas no se

@@ -2,7 +2,8 @@
 
 El sistema controla las transiciones independientes de factura, solicitud de
 permiso y jornada de sucursal. Las dos primeras tienen sus tablas originales;
-la jornada se documenta al final y resuelve sus reglas en BusinessDay. Cada
+la jornada se documenta al final y centraliza sus transiciones en
+`BusinessDayStateMachine`, invocada por `BusinessDay`. Cada
 una resuelve todas sus transiciones en un único componente, y una transición que
 no aparece en su tabla está prohibida: el sistema la rechaza y el estado no
 cambia (RD-04).
@@ -119,7 +120,7 @@ tabla lanza `InvalidPermissionRequestTransitionException`.
 | desde | hacia | quién la ejecuta | condición |
 |---|---|---|---|
 | `Pending` | `Approved` | Administrador | La solicitud está en `Pending`. Queda registrado quién aprobó y cuándo. |
-| `Approved` | `Applied` | El sistema | Automática, en la misma operación que aprueba. Queda registrado el instante de aplicación y se crea la concesión del permiso. |
+| `Approved` | `Applied` | El sistema | Automática, en la misma operación que aprueba. Registra el instante de aplicación. Para `CancelInvoice:<id>`, ejecuta la anulación de la factura (ADR 022). Para los demás permisos, crea o actualiza la concesión (ADR 008/035). |
 | `Pending` | `Rejected` | Administrador | Exige un motivo escrito y no vacío. |
 
 ### Transiciones prohibidas y terminales
@@ -168,6 +169,11 @@ por abrir, cerrar o reabrir una jornada. ADR 026 documenta persistencia y bloque
 | Abierta | Cerrada | Estándar de sucursal o Administrador | Sin facturas inconclusas de ningún emisor |
 | Cerrada | Abierta | Estándar de sucursal o Administrador | Acción explícita; última jornada, sin posterior y antes del límite |
 | Cerrada vencida | Nueva abierta | Quien emite | Primera factura posterior al límite crea jornada con fecha calendario actual |
+
+`BusinessDay.Close` y `BusinessDay.Reopen` delegan los cambios entre abierta y
+cerrada en `BusinessDayStateMachine`. `ManageBusinessDays` comprueba el alcance
+de sucursal y las facturas inconclusas al cerrar. La apertura de una nueva
+jornada se coordina con la emisión de la factura mediante `IBusinessDayRepository`.
 
 Una abierta vencida sigue abierta: bloquea únicamente nuevas emisiones hasta
 cerrarla. El límite es 16:00 de RD del día siguiente a la fecha inicial.

@@ -1,7 +1,7 @@
 # Reglas operativas — Práctica 5
 
 Decisiones de Franklin acordadas el 18 y 19 de noviembre de 2026.
-Estado: reglas aprobadas; avance de implementación en current-iteration.md.
+Estado: reglas aprobadas; avance de implementación en [current-iteration.md](../../current-iteration.md).
 El enunciado original se conserva separado de estas decisiones del negocio.
 
 ## Identidad y alcance
@@ -175,7 +175,7 @@ sucursal en el reporte. Una solicitud administrativa cuenta una vez en Todas.
 
 ## Contrato concreto de reportes aprobado
 
-Decisiones 1–8 en business-report-contract.md y ADR 034. Productos por nombre
+Decisiones 1–8 en [business-report-contract.md](business-report-contract.md) y ADR 034. Productos por nombre
 histórico exacto. Cada respuesta tiene lectura consistente; otra página es nueva
 consulta. Vacíos con ceros y listas vacías. Deudas pendientes/saldadas separadas.
 Empleado por ID + nombre histórico. Deudas/cierres: 50 filas, máximo 100 y

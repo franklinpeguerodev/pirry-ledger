@@ -2,7 +2,7 @@
 
 Preparado y aprobado el 2026-11-28 a petición de Franklin. Franklin autorizó
 continuar la ejecución en el Codespace existente. Fuente académica completa
-en `assignments/asignacion-3.md`.
+en [assignments/asignacion-3.md](../../assignments/asignacion-3.md).
 Franklin autorizó publicar esta rama de planificación y abrir su PR el 2026-11-28.
 PR 118 está integrado. El bloque de auditoría reprodujo H-01, H-02 y H-03 en
 `auditoria-asignacion-3.md`. Franklin aprobó las tres correcciones y eligió el
@@ -39,7 +39,7 @@ parte de `develop` con sus dependencias integradas y registra su SHA inicial.
 
 | Orden | Rama prevista | Trabajo y archivos | Evidencia de cierre |
 |---|---|---|---|
-| 0 | `docs/assignment-3-planning` | Enunciado, plan, `current-iteration.md` y `bitacora-asignacion-3.md`. | Alcance y decisiones revisados por Franklin. |
+| 0 | `docs/assignment-3-planning` | Enunciado, plan, [current-iteration.md](../../current-iteration.md) y [bitacora-asignacion-3.md](../../bitacoras/bitacora-asignacion-3.md). | Alcance y decisiones revisados por Franklin. |
 | 1 | `chore/assignment-3-audit` | Línea base y matriz ejecutada en `auditoria-asignacion-3.md`. Auditar los tres frentes. | Al menos tres hallazgos reproducibles y cobertura de notificaciones y reportes. |
 | 2…N | `fix/h-<numero>-<causa>` | Una rama por hallazgo confirmado, con causa, pruebas y documentación afectada. | Regresión nueva falla antes y pasa después, causa revisada en otros caminos y suite aprobada. |
 | Cierre | Reutilizar `fix/h-03-concurrent-permission-grants` | Clon limpio, README, auditoría, contexto y bitácora. | Candidato integrado verificado; documentación preparada para revisión. No se creó la rama de aceptación inicialmente prevista. |
@@ -59,7 +59,7 @@ de corrección por hallazgo.
    Preparar también el caso sin administradores activos en ese entorno de prueba.
 4. Contrastar criterios originales, reglas operativas y contratos con RF-NOT-01…13,
    RF-REP-01…05 y RD-02/03/06/07/08/10/11.
-5. Crear `docs/auditoria-asignacion-3.md` durante la ejecución. Por caso registrar
+5. Crear `docs/hitos/asignacion-3/auditoria-asignacion-3.md` durante la ejecución. Por caso registrar
    requisito, preparación, expectativa, petición/comando, resultado, SHA y evidencia.
    Identificar qué casos faltaban en los criterios originales.
 
@@ -124,7 +124,7 @@ Las mejoras concretas se redactan al conocer la causa.
 - Desde clon limpio ejecutar el comando único de la sección Pruebas del README,
   `dotnet test pirry-ledger.slnx --configuration Release`, y compilar la solución.
 - Ejecutar el arranque del README, `docker compose up --build`, y los seis frentes
-  de `verificacion-docker-practica-5.md`, alta/activación, sesiones/roles, recuperación,
+  de [verificacion-docker-practica-5.md](../practica-5/verificacion-docker-practica-5.md), alta/activación, sesiones/roles, recuperación,
   permisos, Billing/jornadas y documento persistente tras recrear contenedores
   conservando volúmenes.
 - Reproducir cada defecto en el padre de su arreglo y verificar el candidato final.
@@ -174,7 +174,7 @@ está en `auditoria-asignacion-3.md`.
 Franklin confirmó que revisó los PR y resultados del agente sin ejecutar comandos,
 y que los tres casos faltaban en sus criterios y revisión inicial. La bitácora
 incorpora esa atribución. Las ampliaciones preventivas H-01/02/03 ya están en
-`criterios-notificaciones-reportes.md`.
+[criterios-notificaciones-reportes.md](../practica-5/criterios-notificaciones-reportes.md).
 
 Franklin autorizó los dos commits de cierre documental, su publicación y PR.
 Se reutiliza la rama H-03 existente, cuyo árbol previo coincide con el integrado.

@@ -51,11 +51,10 @@
 # referencias a respuestas {{name.response.body.$.field}} (REST Client de VS Code
 # y cliente HTTP de JetBrains).
 
-# Host de la API. Coincide con el valor por defecto de
-# PIRRY_LEDGER_PUBLIC_BASE_URL (README, paso 4): esa variable fija a la vez el
-# host:puerto donde escucha la API y la dirección de los enlaces de activación,
-# así que si la cambias, cambia también esta línea.
-@host = http://localhost:5243
+# API local con PORT=8090, como en el README. Si usas otro PORT, ajusta @host.
+# PIRRY_LEDGER_PUBLIC_BASE_URL define la URL de los enlaces de activación.
+@host = http://localhost:8090
+@branchId = <id-de-la-sucursal-fisica-activa>
 
 # --- Entradas (completar una sola vez) ----------------------------------------
 
@@ -139,6 +138,12 @@ Content-Type: application/json
   "password": "{{contrasenaAdmin}}"
 }
 
+### Listar sucursales. Copia en @branchId el id de una con active=true e isAll=false.
+# Si solo aparece la sucursal global, crea una sucursal con el paso 8 del README.
+
+GET {{host}}/api/admin/branches
+Authorization: Bearer {{loginAdminAlta.response.body.$.token}}
+
 ### Crear un usuario nuevo -> 201 {"id":"..."}. La cuenta nace inactiva y el
 ### enlace de activación se encola (RF-CA-01, RF-CA-15).
 
@@ -148,6 +153,7 @@ Authorization: Bearer {{loginAdminAlta.response.body.$.token}}
 Content-Type: application/json
 
 {
+  "branchId": "{{branchId}}",
   "name": "{{nombre}}",
   "email": "{{correo}}",
   "password": "{{contrasena}}"
@@ -161,6 +167,7 @@ Authorization: Bearer {{loginAdminAlta.response.body.$.token}}
 Content-Type: application/json
 
 {
+  "branchId": "{{branchId}}",
   "name": "{{nombre}}",
   "email": "{{correo}}",
   "password": "{{contrasena}}"
@@ -173,6 +180,7 @@ Authorization: Bearer {{loginAdminAlta.response.body.$.token}}
 Content-Type: application/json
 
 {
+  "branchId": "{{branchId}}",
   "name": "{{nombre}}",
   "email": "{{correoMalFormado}}",
   "password": "abc12"
@@ -184,6 +192,7 @@ POST {{host}}/api/admin/users
 Content-Type: application/json
 
 {
+  "branchId": "{{branchId}}",
   "name": "{{nombre}}",
   "email": "{{correo}}",
   "password": "{{contrasena}}"

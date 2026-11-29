@@ -1,5 +1,7 @@
 # Asignación 2 — Gestión de permisos y su primera suite de pruebas
 
+> **Nota de organización del repositorio.** El profesor pidió incluir `docs/bitacora-asignacion-2.md` en el tag `asignacion-2`. Allí se conserva con esa ruta. Para facilitar la lectura de las entregas en conjunto, la [bitácora de la Asignación 2](../bitacoras/bitacora-asignacion-2.md) se guarda ahora en `docs/bitacoras/` junto con las demás.
+
 Programación III · TDS-007 · ITLA · 2026-C-3
 Bloque 3 | Semana 6 | 5 puntos | Individual
 

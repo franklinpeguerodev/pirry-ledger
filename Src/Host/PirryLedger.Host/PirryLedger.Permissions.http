@@ -59,11 +59,10 @@
 # Si la base es nueva (sin concesiones todavia), estas dos consultas devuelven
 # cero filas y el guion corre igual.
 
-# Host de la API. Coincide con el valor por defecto de
-# PIRRY_LEDGER_PUBLIC_BASE_URL (README, paso 4): esa variable fija a la vez el
-# host:puerto donde escucha la API y la direccion de los enlaces de activacion,
-# asi que si la cambias, cambia tambien esta linea.
-@host = http://localhost:5243
+# API local con PORT=8090, como en el README. Si usas otro PORT, ajusta @host.
+# PIRRY_LEDGER_PUBLIC_BASE_URL define la URL de los enlaces de activación.
+@host = http://localhost:8090
+@branchId = <id-de-la-sucursal-fisica-activa>
 
 # --- Entradas (completar una sola vez) ----------------------------------------
 
@@ -123,6 +122,12 @@ Content-Type: application/json
   "password": "{{contrasenaAdmin}}"
 }
 
+### Listar sucursales. Copia en @branchId el id de una con active=true e isAll=false.
+# Si solo aparece la sucursal global, crea una sucursal con el paso 8 del README.
+
+GET {{host}}/api/admin/branches
+Authorization: Bearer {{loginAdmin.response.body.$.token}}
+
 ### Crear el usuario estandar -> 201 {"id":"..."} (RF-CA-01). Si ya existe
 ### (corrida anterior) responde 409; en ese caso saltar hasta "PAUSA 1" usando el
 ### token de activacion de la corrida anterior, o bien ejecutar antes la SQL de
@@ -134,6 +139,7 @@ Authorization: Bearer {{loginAdmin.response.body.$.token}}
 Content-Type: application/json
 
 {
+  "branchId": "{{branchId}}",
   "name": "{{nombre}}",
   "email": "{{correoEstandar}}",
   "password": "{{contrasenaEstandar}}"

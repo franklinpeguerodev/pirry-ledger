@@ -1,6 +1,6 @@
 # ADR 024 - Selective administrator email notifications
 
-- **Estado:** aceptada por Franklin; política y preferencias implementadas, avisos temporales CLI pendientes.
+- **Estado:** aceptada por Franklin; política, preferencias y avisos temporales CLI implementados.
 - **Fecha:** 2026-11-19
 - **Requisitos:** RF-NOT-01, RF-NOT-03, RF-NOT-06, RF-NOT-07
 - **Decide:** Franklin. **Redacta:** el agente.
@@ -27,6 +27,11 @@ Activación y recuperación se conservan independientemente de esa preferencia.
 - Selección fija: corresponde a prioridades del negocio, con desviación explícita.
 
 ## Consecuencias
+
+ADR 032 concreta los avisos temporales mediante `ProcessOverdueNotifications`
+y el comando combinado `--process-notifications`, ejecutado por el trabajador
+de Compose con 30 segundos de espera entre invocaciones. Los comandos
+independientes `--notify-overdue` y `--send-mail` también están disponibles.
 
 Avisos temporales son únicos por elemento y detectados por CLI tras su límite.
 Abono registrado por Administrador y resuelto por otro solo avisa internamente.

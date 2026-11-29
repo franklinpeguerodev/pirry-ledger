@@ -2,6 +2,13 @@
 
 ## Current work
 
+Franklin authorized documentation corrections and atomic commits after the
+static comparison of c8cc3fa with production code. Current work on
+docs/organize-logbooks aligns API examples, architecture, schema, implementation
+status and state-machine documentation with that code and accepted ADR amendments.
+Verification distinguishes static checks from historical runtime evidence.
+No implementation decision is open for this documentation correction.
+
 PRs 118 (planning), 119 (audit), 120 (H-01), 122 (typed H-02) and 123 (H-03)
 are integrated. PR 121 was closed without merging and replaced at Franklin's
 request. Integrated candidate: develop `ae6842db6e1fbc3cc6755a31ff21aa12cae1de26`.
@@ -36,9 +43,9 @@ submission has been authorized.
 
 Assignment: docs/assignments/asignacion-3.md, transcribed from Franklin's PDF.
 Audit Practice 5 notifications, email queue and reports, then fix confirmed findings.
-Plan: docs/plan-ejecucion-asignacion-3.md.
-Audit evidence: docs/auditoria-asignacion-3.md.
-Required logbook: docs/bitacora-asignacion-3.md.
+Plan: docs/hitos/asignacion-3/plan-ejecucion-asignacion-3.md.
+Audit evidence: docs/hitos/asignacion-3/auditoria-asignacion-3.md.
+Required logbook: docs/bitacoras/bitacora-asignacion-3.md.
 
 Read docs/requirements/README.md first. Requirement sources in that directory:
 notifications.md, reports.md, design-rules.md, permissions.md, access-control.md,
@@ -47,13 +54,13 @@ Audit RF-NOT-01 through 13 and RF-REP-01 through 05, especially RD-02, RD-03,
 RD-06, RD-07, RD-08, RD-10 and RD-11. Regression tests follow RD-12.
 Preserve previous requirements through the six accumulated regression fronts.
 
-Original criteria: docs/criterios-notificaciones-reportes.md.
-Business rules: docs/reglas-operativas-practica-5.md.
-Report definitions: docs/business-report-contract.md.
+Original criteria: docs/hitos/practica-5/criterios-notificaciones-reportes.md.
+Business rules: docs/hitos/practica-5/reglas-operativas-practica-5.md.
+Report definitions: docs/hitos/practica-5/business-report-contract.md.
 Previous assignment: docs/assignments/practica-5.md.
 Relevant decisions: ADR 023 through 035 and earlier ADRs used by a tested flow.
-Historical evidence: docs/aceptacion-practica-5.md and
-docs/verificacion-docker-practica-5.md. Recheck behavior during this assignment.
+Historical evidence: docs/hitos/practica-5/aceptacion-practica-5.md and
+docs/hitos/practica-5/verificacion-docker-practica-5.md. Recheck behavior during this assignment.
 
 ## Baseline and Git workflow
 
