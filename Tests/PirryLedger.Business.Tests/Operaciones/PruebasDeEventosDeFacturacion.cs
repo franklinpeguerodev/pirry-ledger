@@ -96,7 +96,7 @@ public sealed class PruebasDeEventosDeFacturacion
     {
         var invoice = Factura();
         invoice.MarkAsNotDelivered();
-        var day = BusinessDay.Open(invoice.BranchId, Ahora);
+        var day = BusinessDay.Open(invoice.BranchId, Ahora, CalendarioDePrueba.Predeterminado);
         invoice.AssignBusinessDay(day.Id);
         var repository = new PruebasDeCasosDeJornada.Memoria();
         repository.Days.Add(day);
@@ -104,7 +104,8 @@ public sealed class PruebasDeEventosDeFacturacion
         var notifications = new Avisos();
         var service = new ManageBusinessDays(repository,
             new PruebasDeCasosDeJornada.Alcance { BranchId = invoice.BranchId, UserId = invoice.IssuedByUserId },
-            new PruebasDeCasosDeJornada.Pendientes(), new FakeClock(Ahora.AddHours(1)), notifications);
+            new PruebasDeCasosDeJornada.Pendientes(), new FakeClock(Ahora.AddHours(1)),
+            CalendarioDePrueba.Predeterminado, notifications);
 
         await service.CloseAsync(invoice.BranchId, day.Id);
         var first = day.LastClosingEventId;

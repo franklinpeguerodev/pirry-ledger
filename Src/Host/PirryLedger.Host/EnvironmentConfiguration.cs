@@ -39,6 +39,8 @@ internal static class EnvironmentConfiguration
     public const string AuthEmailWindowMinutesVariable = "PIRRY_LEDGER_AUTH_EMAIL_WINDOW_MINUTES";
     public const string ImageSyncMaxRequestsVariable = "PIRRY_LEDGER_IMAGE_SYNC_MAX_REQUESTS";
     public const string ImageSyncWindowMinutesVariable = "PIRRY_LEDGER_IMAGE_SYNC_WINDOW_MINUTES";
+    public const string BusinessTimeZoneVariable = "PIRRY_LEDGER_BUSINESS_TIME_ZONE";
+    public const string BusinessDayCutoffVariable = "PIRRY_LEDGER_BUSINESS_DAY_CUTOFF_LOCAL";
 
     // Primer administrador (ADR 002). El grupo se configura completo o se omite.
     public const string FirstAdminEmailVariable = "PIRRY_LEDGER_FIRST_ADMIN_EMAIL";

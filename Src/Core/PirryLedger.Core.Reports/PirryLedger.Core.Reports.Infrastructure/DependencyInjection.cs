@@ -6,8 +6,9 @@ namespace PirryLedger.Core.Reports.Infrastructure;
 
 public static class DependencyInjection
 {
-    public static IServiceCollection AddReports(this IServiceCollection services)
+    public static IServiceCollection AddReports(this IServiceCollection services, TimeZoneInfo businessZone)
     {
+        services.AddSingleton(businessZone);
         services.AddScoped<GetPermissionRequestReport>();
         services.AddScoped<GetBusinessReports>();
         services.AddScoped<IReportReadSession, ReportReadSession>();

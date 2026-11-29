@@ -45,8 +45,8 @@ internal sealed class SoporteDeReportes : IAsyncDisposable
 
     private async Task PrepararAsync()
     {
-        ClosedA = BusinessDay.Open(A, Ahora.AddDays(-1));
-        var closedB = BusinessDay.Open(B, Ahora.AddDays(-1));
+        ClosedA = BusinessDay.Open(A, Ahora.AddDays(-1), CalendarioDePrueba.Predeterminado);
+        var closedB = BusinessDay.Open(B, Ahora.AddDays(-1), CalendarioDePrueba.Predeterminado);
         Combo = Nueva(ClosedA, "Ana nueva", [InvoiceItem.Create("A", 100m, 1), InvoiceItem.Create("B", 50m, 1)], true);
         Cobrar(Combo);
         Debt = Nueva(ClosedA, "Ana", [InvoiceItem.Create("A", 120m, 1)]);
@@ -72,10 +72,10 @@ internal sealed class SoporteDeReportes : IAsyncDisposable
         Debt.RegisterDebtPayment(30m, Ahora.AddMinutes(1), Ana, PaymentMethod.Transfer);
         Settled.RegisterDebtPayment(40m, Ahora, Ana, PaymentMethod.Transfer);
         Settled.ConfirmDebtTransfer(Settled.Payments.Single().Id, Ahora.AddDays(1), Luis);
-        var open = BusinessDay.Open(A, Ahora.AddHours(-2));
+        var open = BusinessDay.Open(A, Ahora.AddHours(-2), CalendarioDePrueba.Predeterminado);
         var openSale = Nueva(open, "Ana", [InvoiceItem.Create("Abierta", 80m, 1)]);
         Cobrar(openSale);
-        Reopened = BusinessDay.Open(B, Ahora.AddHours(-2));
+        Reopened = BusinessDay.Open(B, Ahora.AddHours(-2), CalendarioDePrueba.Predeterminado);
         var before = Nueva(Reopened, "Luis", [InvoiceItem.Create("Antes", 50m, 1)]);
         Cobrar(before);
         Reopened.Close(InvoiceSalesCalculation.Calculate([before], Cancellations.Ids), Ahora.AddHours(-1), Luis);

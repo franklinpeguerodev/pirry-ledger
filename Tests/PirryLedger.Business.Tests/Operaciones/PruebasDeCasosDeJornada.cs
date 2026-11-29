@@ -92,10 +92,10 @@ public sealed class PruebasDeCasosDeJornada
         public ManageBusinessDays Service { get; }
         public Escenario()
         {
-            Day = BusinessDay.Open(Branch, Ahora);
+            Day = BusinessDay.Open(Branch, Ahora, CalendarioDePrueba.Predeterminado);
             Repository.Days.Add(Day);
             Service = new ManageBusinessDays(Repository, new Alcance { BranchId = Branch, UserId = Guid.NewGuid() },
-                Pending, new FakeClock(Ahora.AddHours(1)));
+                Pending, new FakeClock(Ahora.AddHours(1)), CalendarioDePrueba.Predeterminado);
         }
         public Invoice Invoice()
         {
@@ -113,7 +113,7 @@ public sealed class PruebasDeCasosDeJornada
         var e = new Escenario();
         var service = new ManageBusinessDays(e.Repository,
             new Alcance { BranchId = e.Branch, UserId = Guid.NewGuid() }, e.Pending,
-            new FakeClock(e.Day.IssueDeadlineUtc));
+            new FakeClock(e.Day.IssueDeadlineUtc), CalendarioDePrueba.Predeterminado);
         var invoked = false;
         var error = await Assert.ThrowsAsync<BusinessDayRuleViolationException>(() =>
             service.IssueAsync(e.Branch, _ => { invoked = true; return Task.FromResult(e.Invoice()); }, default));
@@ -131,7 +131,7 @@ public sealed class PruebasDeCasosDeJornada
         await e.Service.CloseAsync(e.Branch, e.Day.Id);
         var service = new ManageBusinessDays(e.Repository,
             new Alcance { BranchId = e.Branch, UserId = Guid.NewGuid() }, e.Pending,
-            new FakeClock(e.Day.IssueDeadlineUtc));
+            new FakeClock(e.Day.IssueDeadlineUtc), CalendarioDePrueba.Predeterminado);
         var invoice = await service.IssueAsync(e.Branch, id =>
         {
             var result = PirryLedger.Business.Domain.Entities.Invoice.Create();
@@ -154,7 +154,7 @@ public sealed class PruebasDeCasosDeJornada
         var original = e.Day.LastClosedByUserId;
         var service = new ManageBusinessDays(e.Repository,
             new Alcance { BranchId = e.Branch, UserId = Guid.NewGuid() }, e.Pending,
-            new FakeClock(Ahora.AddHours(2)));
+            new FakeClock(Ahora.AddHours(2)), CalendarioDePrueba.Predeterminado);
         await service.ReopenAsync(e.Branch, e.Day.Id);
         Assert.True(e.Day.IsReopened);
         Assert.Equal(original, e.Day.LastClosedByUserId);

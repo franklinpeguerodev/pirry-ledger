@@ -7,6 +7,7 @@ using PirryLedger.Business.Application;
 using PirryLedger.Business.Application.Ports;
 using PirryLedger.Business.Application.UseCases;
 using PirryLedger.Business.Domain.Ports;
+using PirryLedger.Business.Domain.Rules;
 using PirryLedger.Business.Infrastructure.Persistence;
 using PirryLedger.Business.Infrastructure.Storage;
 
@@ -17,10 +18,12 @@ public static class DependencyInjection
     public static IServiceCollection AddBusiness(
         this IServiceCollection services,
         string connectionString,
-        ImageStorageConfiguration imageStorage)
+        ImageStorageConfiguration imageStorage,
+        BusinessDayCalendar calendar)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
         ArgumentNullException.ThrowIfNull(imageStorage);
+        services.AddSingleton(calendar);
 
         services.AddDbContext<BusinessDbContext>((provider, options) =>
         {

@@ -14,14 +14,14 @@ public sealed record PermissionRequestReport(DateOnly From, DateOnly To,
 public sealed class ReportAccessDeniedException() : Exception("Solo un Administrador puede consultar reportes.");
 
 public sealed class GetPermissionRequestReport(IPermissionRequestReportSource source,
-    IBranchDirectory directory, IBranchScopeAccessor scope)
+    IBranchDirectory directory, IBranchScopeAccessor scope, TimeZoneInfo businessZone)
 {
     public async Task<PermissionRequestReport> ExecuteAsync(DateOnly from, DateOnly to,
         IReadOnlyCollection<Guid> branchIds, CancellationToken cancellationToken = default)
     {
         if (!scope.IsGlobal || scope.UserId is null || scope.UserId == Guid.Empty)
             throw new ReportAccessDeniedException();
-        var period = new ReportPeriod(from, to).ToUtc();
+        var period = new ReportPeriod(from, to).ToUtc(businessZone);
         var available = await directory.ListAsync(cancellationToken);
         var selected = branchIds.Count == 0 ? available : available.Where(branch => branchIds.Contains(branch.Id)).ToArray();
         if (branchIds.Any(id => id == Guid.Empty || !available.Any(branch => branch.Id == id)))

@@ -7,15 +7,29 @@ namespace PirryLedger.Core.Reports.Tests;
 
 public sealed class PruebasDelReporteDePermisos
 {
+    private static readonly TimeZoneInfo ZonaDeRd = TimeZoneInfo.FindSystemTimeZoneById("America/Santo_Domingo");
+
     [Fact]
     public void PeriodoIncluyeDiasCompletosEnHoraDeRd()
     {
         var period = new ReportPeriod(new(2026, 11, 1), new(2026, 11, 2));
 
-        var (from, until) = period.ToUtc();
+        var (from, until) = period.ToUtc(ZonaDeRd);
 
         Assert.Equal(new DateTime(2026, 11, 1, 4, 0, 0, DateTimeKind.Utc), from);
         Assert.Equal(new DateTime(2026, 11, 3, 4, 0, 0, DateTimeKind.Utc), until);
+    }
+
+    [Fact]
+    public void ElPeriodoUsaLaZonaConfiguradaAunqueElDiaLocalDureVeinticincoHoras()
+    {
+        var period = new ReportPeriod(new(2026, 11, 1), new(2026, 11, 1));
+        var zone = TimeZoneInfo.FindSystemTimeZoneById("America/New_York");
+
+        var (from, until) = period.ToUtc(zone);
+
+        Assert.Equal(new DateTime(2026, 11, 1, 4, 0, 0, DateTimeKind.Utc), from);
+        Assert.Equal(new DateTime(2026, 11, 2, 5, 0, 0, DateTimeKind.Utc), until);
     }
 
     [Fact]
@@ -24,7 +38,7 @@ public sealed class PruebasDelReporteDePermisos
         var directory = new Directorio();
         var source = new Origen([new(directory.First.Id, PermissionReportState.Applied, 3),
             new(directory.Second.Id, PermissionReportState.Pending, 2)]);
-        var report = new GetPermissionRequestReport(source, directory, Administrador());
+        var report = new GetPermissionRequestReport(source, directory, Administrador(), ZonaDeRd);
 
         var result = await report.ExecuteAsync(new(2026, 11, 1), new(2026, 11, 2), []);
 
@@ -41,7 +55,7 @@ public sealed class PruebasDelReporteDePermisos
     {
         var directory = new Directorio();
         var source = new Origen([]);
-        var report = new GetPermissionRequestReport(source, directory, Administrador());
+        var report = new GetPermissionRequestReport(source, directory, Administrador(), ZonaDeRd);
 
         var result = await report.ExecuteAsync(new(2026, 11, 1), new(2026, 11, 2), [directory.First.Id]);
 
@@ -55,7 +69,7 @@ public sealed class PruebasDelReporteDePermisos
     {
         var source = new Origen([]);
         var report = new GetPermissionRequestReport(source, new Directorio(),
-            new Alcance { UserId = Guid.NewGuid(), IsGlobal = false });
+            new Alcance { UserId = Guid.NewGuid(), IsGlobal = false }, ZonaDeRd);
 
         await Assert.ThrowsAsync<ReportAccessDeniedException>(() => report.ExecuteAsync(new(2026, 11, 1), new(2026, 11, 2), []));
 
@@ -66,7 +80,7 @@ public sealed class PruebasDelReporteDePermisos
     public async Task RangoInvertidoSeRechazaSinConsultarOrigen()
     {
         var source = new Origen([]);
-        var report = new GetPermissionRequestReport(source, new Directorio(), Administrador());
+        var report = new GetPermissionRequestReport(source, new Directorio(), Administrador(), ZonaDeRd);
 
         await Assert.ThrowsAsync<ArgumentException>(() => report.ExecuteAsync(new(2026, 11, 2), new(2026, 11, 1), []));
 
@@ -77,7 +91,7 @@ public sealed class PruebasDelReporteDePermisos
     public async Task SucursalDesconocidaSeRechazaSinConsultarOrigen()
     {
         var source = new Origen([]);
-        var report = new GetPermissionRequestReport(source, new Directorio(), Administrador());
+        var report = new GetPermissionRequestReport(source, new Directorio(), Administrador(), ZonaDeRd);
 
         await Assert.ThrowsAsync<ArgumentException>(() => report.ExecuteAsync(new(2026, 11, 1), new(2026, 11, 2), [Guid.NewGuid()]));
 
@@ -90,7 +104,7 @@ public sealed class PruebasDelReporteDePermisos
         var directory = new Directorio(true);
         var source = new Origen([new(directory.Global.Id, PermissionReportState.Applied, 1),
             new(directory.First.Id, PermissionReportState.Pending, 2)]);
-        var report = new GetPermissionRequestReport(source, directory, Administrador());
+        var report = new GetPermissionRequestReport(source, directory, Administrador(), ZonaDeRd);
 
         var result = await report.ExecuteAsync(new(2026, 11, 1), new(2026, 11, 2), [directory.Global.Id]);
 

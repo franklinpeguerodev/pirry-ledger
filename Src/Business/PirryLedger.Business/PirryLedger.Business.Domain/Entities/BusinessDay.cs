@@ -10,13 +10,13 @@ public sealed class BusinessDay
     {
     }
 
-    private BusinessDay(Guid id, Guid branchId, DateTime openedAtUtc)
+    private BusinessDay(Guid id, Guid branchId, DateTime openedAtUtc, BusinessDayCalendar calendar)
     {
         Id = id;
         BranchId = branchId;
         OpenedAtUtc = openedAtUtc;
-        BusinessDate = BusinessDayCalendar.DateAt(openedAtUtc);
-        IssueDeadlineUtc = BusinessDayCalendar.IssueDeadline(BusinessDate);
+        BusinessDate = calendar.DateAt(openedAtUtc);
+        IssueDeadlineUtc = calendar.IssueDeadline(BusinessDate);
         IsOpen = true;
     }
 
@@ -44,7 +44,7 @@ public sealed class BusinessDay
 
     public DateTime IssueDeadlineUtc { get; private set; }
 
-    public static BusinessDay Open(Guid branchId, DateTime now)
+    public static BusinessDay Open(Guid branchId, DateTime now, BusinessDayCalendar calendar)
     {
         BusinessDayCalendar.EnsureUtc(now);
 
@@ -53,7 +53,7 @@ public sealed class BusinessDay
             throw new ArgumentException("La sucursal es obligatoria.", nameof(branchId));
         }
 
-        return new BusinessDay(Guid.NewGuid(), branchId, now);
+        return new BusinessDay(Guid.NewGuid(), branchId, now, calendar);
     }
 
     public void EnsureCanIssue(DateTime now)
