@@ -57,7 +57,8 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 
 // Un solo reloj en todo el sistema (RD-11): las dos piezas reciben IClock y
 // ninguna llama a DateTime.UtcNow por su cuenta.
-builder.Services.AddSingleton<IClock, SystemClock>();
+IClock clock = new SystemClock();
+builder.Services.AddSingleton(clock);
 
 // Las dos piezas reciben la misma cadena de conexion: una sola base de datos,
 // tablas separadas por prefijo. Ninguna de las dos ve los contextos de la otra.
@@ -67,7 +68,14 @@ var baseUrl = ReadRequiredBaseUrl(builder.Configuration);
 var port = ReadRequiredPort(builder.Configuration);
 builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
 
-builder.Services.AddAccessControl(connection, baseUrl);
+var nowUtc = clock.UtcNow;
+var sessionLifetime = ReadRequiredLifetime(
+    builder.Configuration, EnvironmentConfiguration.SessionHoursVariable, "la sesión", nowUtc);
+var activationLifetime = ReadRequiredLifetime(
+    builder.Configuration, EnvironmentConfiguration.ActivationTokenHoursVariable, "el enlace de activación", nowUtc);
+var recoveryLifetime = ReadRequiredLifetime(
+    builder.Configuration, EnvironmentConfiguration.RecoveryCodeHoursVariable, "el código de recuperación", nowUtc);
+builder.Services.AddAccessControl(connection, baseUrl, sessionLifetime, recoveryLifetime);
 builder.Services.AddOperationRevalidation();
 builder.Services.AddNotifications(
     connection,
@@ -294,7 +302,7 @@ app.Use(AccessFilter.RequireDeclaredOperationAsync);
 app.UseMiddleware<PirryLedger.Core.AccessControl.Api.RequestRateLimitMiddleware>();
 
 var routes = app.MapAuthorizedRoutes();
-routes.MapAccessControl();
+routes.MapAccessControl(activationLifetime);
 routes.MapNotifications();
 routes.MapPermissions();
 routes.MapReports();
@@ -396,6 +404,18 @@ static string ReadRequiredBaseUrl(IConfiguration configuration)
     }
 
     return value.Trim().TrimEnd('/');
+}
+
+static TimeSpan ReadRequiredLifetime(IConfiguration configuration, string key, string credential, DateTime nowUtc)
+{
+    var maximumHours = (DateTime.MaxValue - nowUtc).Ticks / TimeSpan.TicksPerHour;
+    if (!int.TryParse(configuration[key], out var hours) || hours < 1 || hours > maximumHours)
+    {
+        Console.Error.WriteLine($"Para iniciar el servicio, indica en horas la vigencia de {credential}. Usa un número entero positivo dentro del intervalo admitido.");
+        Environment.Exit(1);
+    }
+
+    return TimeSpan.FromHours(hours);
 }
 
 static int ReadRequiredPort(IConfiguration configuration)

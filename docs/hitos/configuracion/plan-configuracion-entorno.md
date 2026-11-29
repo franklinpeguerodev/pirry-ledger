@@ -55,7 +55,7 @@ Se añade el prefijo `PIRRY_LEDGER_` a cada nombre de la tabla. El Host lee las 
 | `DOCUMENT_MAX_BYTES` (existente) | 5242880 | Tamaño máximo por documento en bytes. Obligatoria para la API. |
 | `HTTP_PUBLISHED_PORT` | 8090 | Puerto de entrada de Compose. `PORT` sigue controlando la escucha interna y `PUBLIC_BASE_URL` con su prefijo completo determina el enlace público. |
 | `SESSION_HOURS` | 8 | Vencimiento absoluto de sesiones nuevas. |
-| `ACTIVATION_TOKEN_HOURS` | 24 | Registro, alta administrativa y reenvío calculan la expiración con la misma opción. |
+| `ACTIVATION_TOKEN_HOURS` | 24 | El alta administrativa y el reenvío calculan la expiración con la misma opción. El ADR 013 retiró la ruta pública de registro. |
 | `RECOVERY_CODE_HOURS` | 4 | La expiración y el texto del correo usan el mismo plazo. Las credenciales emitidas conservan su vencimiento. |
 | `AUTH_EMAIL_MAX_REQUESTS`, `AUTH_EMAIL_WINDOW_MINUTES` | 5 y 10 | Recuperación y reenvío usan la misma política con contadores separados por operación e IP. |
 | `IMAGE_SYNC_MAX_REQUESTS`, `IMAGE_SYNC_WINDOW_MINUTES` | 20 y 10 | Política propia de sincronización de imágenes. |

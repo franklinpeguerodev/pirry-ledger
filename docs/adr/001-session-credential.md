@@ -5,6 +5,13 @@
 - **Requisitos:** RF-CA-03, RF-CA-07, RF-CA-18, RF-CA-19; RD-06, RD-08, RD-09, RD-11
 - **Decide:** Franklin. **Redacta:** el agente.
 
+## Enmienda autorizada por Franklin (2026-11-29)
+
+El Host exige `PIRRY_LEDGER_SESSION_HOURS` en horas enteras positivas. La
+plantilla propone ocho horas. Solo las sesiones nuevas usan el plazo leído
+al arrancar. Cada sesión conserva la fecha de vencimiento UTC que se guardó
+al emitirla y su uso no la renueva.
+
 ## Contexto
 
 `current-iteration.md` pone una condicion dura: la credencial de sesion debe poder
