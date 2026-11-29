@@ -1,7 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using PirryLedger.Core.Contracts.Auth;
-using PirryLedger.Core.Contracts.Time;
 using PirryLedger.Core.Documents.Application;
 using PirryLedger.Core.Documents.Application.Ports;
 using PirryLedger.Core.Documents.Application.UseCases;
@@ -47,27 +45,10 @@ public static class DependencyInjection
             services.AddSingleton<IDocumentStore, UnavailableDocumentStore>();
         }
 
-        // Casos de uso conectados a los contratos compartidos de autorización y tiempo.
-        services.AddScoped<UploadDocument>(provider => new UploadDocument(
-            provider.GetRequiredService<IDocumentRepository>(),
-            provider.GetRequiredService<IDocumentStore>(),
-            provider.GetRequiredService<ICurrentOperationAuthorization>(),
-            provider.GetRequiredService<IClock>(),
-            provider.GetRequiredService<DocumentUploadOptions>()));
-
-        services.AddScoped<ListDocuments>(provider => new ListDocuments(
-            provider.GetRequiredService<IDocumentRepository>(),
-            provider.GetRequiredService<ICurrentOperationAuthorization>()));
-
-        services.AddScoped<DownloadDocument>(provider => new DownloadDocument(
-            provider.GetRequiredService<IDocumentRepository>(),
-            provider.GetRequiredService<IDocumentStore>(),
-            provider.GetRequiredService<ICurrentOperationAuthorization>()));
-
-        services.AddScoped<DeleteDocument>(provider => new DeleteDocument(
-            provider.GetRequiredService<IDocumentRepository>(),
-            provider.GetRequiredService<ICurrentOperationAuthorization>(),
-            provider.GetRequiredService<IClock>()));
+        services.AddScoped<UploadDocument>();
+        services.AddScoped<ListDocuments>();
+        services.AddScoped<DownloadDocument>();
+        services.AddScoped<DeleteDocument>();
 
         return services;
     }
