@@ -1,6 +1,19 @@
-# Current iteration — Documents decoupling
+# Current iteration — Core decoupling closure
 
-## Current work
+## Integrated verification
+
+PRs 128 through 131 are integrated. The agent verified develop
+`c3ae2216fa9b4afb1204d08433dec156b538d926`, which has the same tree as the
+reviewed PR 131 head, `883996d`. Release build and 798 tests passed. The
+restored graph of the 16 production projects from Notifications, Reports,
+Permissions and Documents contains only their own projects and Core.Contracts.
+Docker passed 40 HTTP checks from a clean clone of the same commit, including
+authorization, permission grants and document persistence.
+
+The closure log is in docs/bitacoras/bitacora-desacoplamiento-documentos.md.
+Billing decoupling is outside this iteration.
+
+## Documents decoupling baseline
 
 Franklin authorized Documents after PR 130. The branch
 feature/decouple-documents starts from develop 7ee9e05.
@@ -12,8 +25,7 @@ feature/decouple-documents starts from develop 7ee9e05.
   request-bound revalidation and unchanged ownership and file handling.
   Verify the Release suite, Docker and persisted bytes.
 - Logbook: docs/bitacoras/bitacora-desacoplamiento-documentos.md.
-- Closure: after review and integration, verify the cumulative boundaries on
-  develop. Billing decoupling is outside this iteration.
+- PR 131 integrated on develop as c3ae221.
 
 ## Permissions decoupling baseline
 
@@ -42,7 +54,7 @@ feature/decouple-reports-api starts from develop b1be57e, which includes PR 128.
 - Acceptance: independent Reports.Api build and dependency graph, all ten GET
   routes associated with their existing operations, administrator-only access,
   preserved date binding and branch filters, full Release suite and Docker checks.
-- Next phase: Permissions requires Franklin's authorization after the Reports PR.
+- PR 129 integrated on develop as f0dbc7e.
 
 ## Notification authorization baseline
 
@@ -62,6 +74,7 @@ develop aab5fd1. PR 127 was closed without merging.
   routes, full Release suite and Docker acceptance evidence.
 - Initial rollout: Notifications. Billing participates in the common route
   registration.
+- PR 128 integrated on develop as b1be57e.
 
 ## Assignment 3 closure baseline
 

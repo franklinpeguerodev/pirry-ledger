@@ -1,5 +1,19 @@
 # Pirry Ledger
 
+## Desacoplamiento del Core verificado
+
+Los PR 128 a 131 quedaron integrados en `develop`. Notificaciones, Reportes,
+Permisos y Documentos declaran la operación de cada ruta mediante
+`OperationMetadata` de `Core.Contracts`. El Host registra los módulos en el
+grupo protegido por AccessControl. Los casos de uso de Permisos y Documentos
+revalidan la operación exacta a través de un contrato público (RD-01, RD-06).
+
+El agente verificó el commit `c3ae221`. Pasaron 798 pruebas Release y 40
+comprobaciones HTTP en Docker. El grafo de dependencias de los 16 proyectos de
+producción de estos cuatro módulos contiene únicamente proyectos propios y
+`Core.Contracts`. Los comandos y resultados están en la
+[bitácora de cierre](docs/bitacoras/bitacora-desacoplamiento-documentos.md#2026-11-29--cierre-integrado-del-desacoplamiento-del-core).
+
 ## Aceptación integrada — Asignación 3
 
 Los PR 119, 120, 122 y 123 están integrados en `develop`. El agente verificó el

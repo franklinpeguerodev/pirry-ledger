@@ -80,3 +80,58 @@ Se verificó el commit d5a99fb con Docker en un clon aislado. El Host resolvió
 los cuatro casos por constructor. Subir devolvió 201, listar y descargar 200,
 y eliminar 204. El listado incluyó el documento recién subido y los bytes
 descargados coincidieron con el archivo original.
+
+## 2026-11-29 — Cierre integrado del desacoplamiento del Core
+
+Franklin autorizó el PR 131. El agente confirmó que los cuatro PR del plan
+quedaron integrados en `develop`.
+
+| PR | Módulo | Commit de integración |
+|---|---|---|
+| 128 | Notificaciones y autorización por metadatos | `b1be57e` |
+| 129 | Reportes | `f0dbc7e` |
+| 130 | Permisos | `7ee9e05` |
+| 131 | Documentos | `c3ae221` |
+
+El candidato verificado fue `c3ae2216fa9b4afb1204d08433dec156b538d926`.
+`git diff --exit-code 883996d HEAD` devolvió 0 y confirmó que el árbol
+integrado coincide con el del PR 131 revisado.
+
+### Compilación, pruebas y dependencias
+
+El agente ejecutó estos comandos desde la raíz del repositorio.
+
+```powershell
+dotnet build pirry-ledger.slnx --configuration Release --verbosity quiet
+dotnet test pirry-ledger.slnx --configuration Release --verbosity quiet
+```
+
+La compilación terminó sin errores. Pasaron 798 pruebas Release, sin fallos
+ni omisiones. NuGet emitió advertencias NU1900 al consultar sus datos de
+vulnerabilidades.
+
+Para RD-01 se revisó `obj/project.assets.json` en los cuatro proyectos de
+producción de cada módulo migrado, 16 en total. Todas las referencias a
+proyectos corresponden al módulo de origen o a `Core.Contracts`. La suite
+Release aporta la verificación automatizada de RD-12.
+
+### Aceptación acumulada con Docker
+
+El agente ejecutó `docker compose up --build --detach --wait --wait-timeout 120`
+en un clon limpio del mismo commit en el Codespace. La composición usó
+`.env.example`, valores de prueba, un puerto de loopback y volúmenes aislados.
+Las migraciones y el arranque pasaron.
+
+Pasaron 40 comprobaciones HTTP. Se verificaron el acceso a la bandeja y la
+cola de correo según el rol, la consulta de reportes por sucursal, el rechazo
+de una fecha inválida y la concesión de un permiso tras aprobación
+administrativa. Se comprobó que la aprobación denegada conserva la solicitud
+pendiente y que cerrar la sesión impide volver a consultar la bandeja
+con la credencial anterior (RD-06).
+
+En Documentos se comprobaron los rechazos por falta de sesión o de propiedad,
+el acceso administrativo, el tipo de descarga y los límites de carga.
+El SHA-256 de los bytes coincidió después de recrear Host y SeaweedFS.
+El borrado lógico retiró el documento del listado y de la descarga, y la
+fila marcada como eliminada siguió en PostgreSQL. La limpieza del proyecto
+aislado con `docker compose down --volumes` terminó con código 0.
