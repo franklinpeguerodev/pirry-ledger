@@ -4,6 +4,15 @@
 - **Requisitos** RD-01, RD-06, RD-07, RD-08, RD-12, RF-CA-05 y RF-CA-06.
 - **Decide** Franklin. **Redacta** el agente.
 
+## Enmienda autorizada por Franklin (2026-11-29)
+
+El Host exige `PIRRY_LEDGER_IMAGE_SYNC_MAX_REQUESTS` y
+`PIRRY_LEDGER_IMAGE_SYNC_WINDOW_MINUTES` al arrancar. La plantilla indica
+20 solicitudes por IP en diez minutos. Facturación adjunta el límite a la
+ruta mediante `RequestRateLimitMetadata` de Core.Contracts. El middleware
+sigue llevando una ventana fija por IP de conexión y ruta, y calcula
+`Retry-After` en segundos con el reloj de la aplicación.
+
 ## Contexto
 
 Las APIs de los módulos referencian AccessControl.Api para llamar a WithAccess.
@@ -61,5 +70,5 @@ agregación, fechas y alcance de sucursal.
 
 Las 33 rutas de Facturación declaran su operación con OperationMetadata.
 La sincronización de imágenes declara el límite que ya aplica el middleware
-de AccessControl con RequestRateLimitMetadata de Core.Contracts. La política
-de esa ruta sigue siendo de 20 solicitudes por IP en diez minutos.
+de AccessControl con RequestRateLimitMetadata de Core.Contracts. El
+desacoplamiento se verificó con 20 solicitudes por IP en diez minutos.

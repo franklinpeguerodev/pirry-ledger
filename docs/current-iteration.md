@@ -5,12 +5,13 @@
 - Deployment PR 135 integrated into develop as `6eda07c`.
 - First administrator PR 136 integrated into develop as `13eab64`.
 - SMTP PR 137 integrated into develop as `ef3eb37`.
-- Active scope: `feature/access-expiration-settings`. Require explicit hours
-  for sessions, activation links and recovery codes. Preserve stored expiry,
-  absolute session lifetime, and single use (ADRs 001, 013 and 014, RF-CA-03,
-  RF-CA-10, RF-CA-15 through RF-CA-17, RD-08, RD-10, RD-11). Start each
-  implementation phase after Franklin approves the preceding PR and its
-  changes are integrated into develop.
+- Credential lifetime PR 138 integrated into develop as `6213177`.
+- Active scope: `feature/request-limit-settings`. Require explicit request
+  counts and fixed-window minutes for public account emails and product image
+  synchronization. Preserve the clock, independent counters per client IP
+  and endpoint, and controlled 429 responses (RF-CA-09, RD-07, RD-08, RD-10,
+  RD-11, ADR 036). Start each implementation phase after Franklin approves the
+  preceding PR and its changes are integrated into develop.
 - Requirement sources: design-rules.md, access-control.md, notifications.md,
   reports.md and business-module.md. Preserve RD-03, RD-07 through RD-12,
   RF-CA-14, RF-CA-19 and the existing notification and report contracts.

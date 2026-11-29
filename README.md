@@ -7,8 +7,8 @@ Core.Contracts (RD-03). Cada ruta declara su operación con OperationMetadata.
 El Host registra Facturación en el grupo de AccessControl. Las ocho rutas que
 necesitan la identidad del usuario revalidan su operación mediante
 ICurrentOperationAuthorization (RD-06, RF-CA-05, RF-CA-06 y RF-NEG-06).
-La sincronización de imágenes declara su límite de 20 solicitudes por IP en
-diez minutos mediante RequestRateLimitMetadata.
+La sincronización de imágenes declara su límite configurable por IP mediante
+RequestRateLimitMetadata. La plantilla indica 20 solicitudes en diez minutos.
 
 Para verificar las 33 rutas y la revocación durante una emisión, ejecuta la
 suite Release indicada en la sección de pruebas. En Docker, usa los recorridos
@@ -989,6 +989,10 @@ contiene valores reales.
 | `PIRRY_LEDGER_SESSION_HOURS` | **Obligatoria.** Horas de vigencia absoluta de una sesión. La plantilla indica 8. |
 | `PIRRY_LEDGER_ACTIVATION_TOKEN_HOURS` | **Obligatoria.** Horas de vigencia del enlace de activación de un alta o reenvío. La plantilla indica 24. |
 | `PIRRY_LEDGER_RECOVERY_CODE_HOURS` | **Obligatoria.** Horas de vigencia del código de recuperación. Este plazo también se muestra en el correo. La plantilla indica 4. |
+| `PIRRY_LEDGER_AUTH_EMAIL_MAX_REQUESTS` | **Obligatoria.** Cupo por IP de recuperación y reenvío de activación. Cada ruta tiene su contador. La plantilla indica 5. |
+| `PIRRY_LEDGER_AUTH_EMAIL_WINDOW_MINUTES` | **Obligatoria.** Ventana fija en minutos para recuperación y reenvío. La plantilla indica 10. |
+| `PIRRY_LEDGER_IMAGE_SYNC_MAX_REQUESTS` | **Obligatoria.** Cupo por IP de la sincronización de imágenes. La plantilla indica 20. |
+| `PIRRY_LEDGER_IMAGE_SYNC_WINDOW_MINUTES` | **Obligatoria.** Ventana fija en minutos para sincronizar imágenes. La plantilla indica 10. |
 
 La conexión, la URL pública, el puerto interno, las siete claves de imágenes
 y el tamaño máximo de documento son obligatorios para la API. Ante un dato
@@ -1964,8 +1968,8 @@ emails se prueba con `-- --send-mail` (sección 3.5); y los hashes, los
 contadores y los estados de la cola se comprueban con las consultas SQL de cada
 sección.
 
-Ojo con el límite por IP: dos corridas seguidas dentro de diez minutos darían un
-`429` en `recovery` o `resend-activation` (sección 3.14).
+Si dos corridas seguidas superan el cupo por IP de `recovery` o
+`resend-activation`, la ruta responde `429` (sección 3.14).
 
 ### Guía HTTP de la Práctica 2
 
@@ -3489,10 +3493,18 @@ con la API levantada.
 
 ### 3.14 Límite de solicitudes por IP
 
-Los dos endpoints que mandan correo a una dirección que elige el cliente están
-limitados por IP: **cinco peticiones cada diez minutos** en
-`POST /api/auth/recovery` y en `POST /api/auth/resend-activation`. Al superar
-el límite, la respuesta es `429` con la cabecera `Retry-After`:
+El cupo y la ventana de `POST /api/auth/recovery` y
+`POST /api/auth/resend-activation` se configuran con las claves
+`PIRRY_LEDGER_AUTH_EMAIL_*`. Cada ruta lleva un contador separado por IP de
+conexión. La sincronización de imágenes usa su propio cupo y ventana mediante
+`PIRRY_LEDGER_IMAGE_SYNC_*`.
+
+Define los cuatro valores al actualizar una instalación. Los cupos admiten
+enteros positivos de hasta 2147483647 y las ventanas admiten enteros de 1 a
+35791394 minutos. El Host valida los valores al arrancar. Los contadores se
+guardan en memoria y empiezan de cero al recrear la API.
+
+Al superar el cupo, la respuesta es `429` con la cabecera `Retry-After`:
 
 ```
 429  {"message":"Demasiadas solicitudes. Intente de nuevo mas tarde."}
@@ -3501,7 +3513,7 @@ el límite, la respuesta es `429` con la cabecera `Retry-After`:
 `Retry-After` lleva los segundos que quedan para que termine la ventana, que
 es lo que el cliente necesita para saber cuándo reintentar.
 
-Para verlo con la API levantada, seis peticiones seguidas a la misma ruta:
+Con los valores de la plantilla, haz seis peticiones seguidas a la misma ruta:
 
 ```powershell
 1..6 | ForEach-Object {
@@ -3680,7 +3692,7 @@ Responde `204`. Si el producto no tiene foto, `404`.
 | Cuerpo de la subida de una foto | 5 MiB + 64 KiB de cabeceras del formulario |
 | Tamaño de una foto | 5 MiB (`PIRRY_LEDGER_IMAGE_MAX_BYTES`) |
 | Duración de la firma | 15 minutos (`PIRRY_LEDGER_IMAGE_SIGNATURE_MINUTES`) |
-| Sincronizaciones por IP | 20 cada 10 minutos (`429` con `Retry-After`) |
+| Sincronizaciones por IP | Cupo y ventana de `PIRRY_LEDGER_IMAGE_SYNC_*`. Ejemplo de la plantilla de 20 cada 10 minutos (`429` con `Retry-After`). |
 
 Los cinco MiB están pensados para una foto de 1920×1080 en JPEG, WebP o PNG
 razonable.
@@ -3733,11 +3745,11 @@ ni bucket, ni red.
 ### Endpoints de acceso Control
 | Método | Ruta | Qué hace |
 |---|---|---|
-| `POST` | `/api/auth/resend-activation` | Reenvía el enlace. La respuesta es idéntica exista o no el email. Limitado a 5 por IP cada 10 minutos (`429` con `Retry-After`). |
+| `POST` | `/api/auth/resend-activation` | Reenvía el enlace. La respuesta es idéntica exista o no el email. Límite por IP de `PIRRY_LEDGER_AUTH_EMAIL_*` (`429` con `Retry-After`). |
 | `GET` | `/activate?token=<valor>` | Activa la cuenta con el token del enlace. |
 | `POST` | `/api/auth/login` | Devuelve el token de sesión en el body de la respuesta. |
 | `POST` | `/api/auth/logout` | Cierra la sesión del token que llega en la cabecera. Responde `204` siempre. |
-| `POST` | `/api/auth/recovery` | Pide la recuperación. Para un Estándar crea una solicitud `ResetPassword` pendiente; para un Administrador emite el código. Responde igual exista o no el email. Limitado a 5 por IP cada 10 minutos (`429` con `Retry-After`). |
+| `POST` | `/api/auth/recovery` | Pide la recuperación. Para un Estándar crea una solicitud `ResetPassword` pendiente; para un Administrador emite el código. Responde igual exista o no el email. Límite por IP de `PIRRY_LEDGER_AUTH_EMAIL_*` (`429` con `Retry-After`). |
 | `POST` | `/api/auth/reset-password` | Consume el código y establece una contraseña nueva. El plazo depende de la configuración que había al emitirlo. |
 | `POST` | `/api/auth/change-password` | Cambia la contraseña propia y exige la contraseña actual. Un Estándar necesita la concesión `ChangePassword` (`403` al pedirla, `409` si ya hay una pendiente). |
 | `GET` | `/me` | Nombre, email y role del usuario autenticado. Exige `Authorization: Bearer <token>`. |
@@ -3768,7 +3780,7 @@ uno de sus criterios. Los tokens son los mismos que en la sección anterior.
 | `GET` | `/api/billing/products` | Lista el catálogo. Cualquier sesión válida. Cada producto lleva `imageKey` e `imageVersion`, que son `null` si no tiene foto. Nunca lleva firmas. |
 | `PUT` | `/api/admin/products/{id}/image` | Sube o reemplaza la foto. `multipart/form-data` con la parte `file`. Exige `Administrator`. Responde `200` con la clave, la versión y la revisión. Si el producto no existe, `404`; si está inactivo, `400`: en los dos casos el archivo no se lee. |
 | `DELETE` | `/api/admin/products/{id}/image` | Quita la foto. Exige `Administrator`. Responde `204` o `404` si no tenía foto. |
-| `POST` | `/api/billing/product-images/sync` | Sincroniza las fotos. Cuerpo `{"since":12}` o vacío para una sincronización completa. Cualquier sesión válida. Responde con `upserts` (las fotos nuevas, con su firma) y `removed` (las claves que hay que borrar). Limitado a 20 por IP cada 10 minutos (`429` con `Retry-After`). |
+| `POST` | `/api/billing/product-images/sync` | Sincroniza las fotos. Cuerpo `{"since":12}` o vacío para una sincronización completa. Cualquier sesión válida. Responde con `upserts` (las fotos nuevas, con su firma) y `removed` (las claves que hay que borrar). Límite por IP de `PIRRY_LEDGER_IMAGE_SYNC_*` (`429` con `Retry-After`). |
 
 ### Endpoints del Manejador de documentos
 
