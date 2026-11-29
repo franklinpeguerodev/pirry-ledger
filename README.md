@@ -208,7 +208,7 @@ está enlazada al inicio; queda revisión final.
 
 RF-REP-01/03/04/05. GET /api/reports/permission-requests exige sesión de
 Administrador. from y to son fechas obligatorias yyyy-MM-dd e incluyen ambos días
-calendario de RD. Filtra la fecha de solicitud y muestra el estado actual.
+del calendario de la zona configurada. Filtra la fecha de solicitud y muestra el estado actual.
 Una solicitud del 1 de noviembre aplicada después cuenta como Applied al volver
 a consultar ese período. Cada solicitud se cuenta una sola vez.
 
@@ -275,13 +275,13 @@ SMTP dentro de la facturación ni notificaciones push en esta entrega.
 | Caso | Cuándo corresponde | Destinatarios y canales |
 |---|---|---|
 | Transferencia sin verificar | Estrictamente más de 96 horas desde el registro de ese pago, todavía Registered y factura no anulada | Administradores activos: interno y correo según preferencia |
-| Jornada sin cerrar | Abierta al llegar las 16:00 RD del día siguiente a su fecha de apertura | Administradores activos: interno y correo según preferencia |
+| Jornada sin cerrar | Sigue abierta al llegar su corte UTC guardado | Administradores activos: interno y correo según preferencia |
 
 Incluye transferencias de ventas, pagos parciales al fiar y abonos de deudas.
 Cada pago conserva su propio plazo, aunque la factura sea antigua. Exactamente
 a las 96 horas no avisa. Una solicitud de anulación pendiente no excluye el
 recordatorio; la factura ya anulada sí. Cerrar o resolver pagos no depende del
-trabajador. El bloqueo de emisión a las 16:00 conserva su validación inmediata.
+trabajador. El bloqueo de emisión se valida al llegar el corte de la jornada.
 
 OverdueNotificationRecord significa «control de aviso de atraso»: nueva tabla
 not_overdue_notification_records, con id, event_key único y recorded_at_utc.
@@ -331,7 +331,7 @@ no se interpreta el error como resolución. No se retira un correo ya aceptado.
 
 Para provocar los eventos: registrar una transferencia de venta o deuda y
 mantenerla pendiente más de cuatro días, o emitir la primera factura de una
-jornada y dejarla abierta hasta las 16:00 RD del día siguiente. Ejecutar revisión,
+jornada y dejarla abierta hasta su `issueDeadlineUtc`. Ejecutar revisión,
 consultar /api/notifications con cada Administrador y la cola administrativa.
 Repetir la revisión conserva los mismos avisos. Resolver el origen antes de enviar
 permite comprobar Cancelled sin intento. El límite temporal usa IClock UTC,
@@ -664,10 +664,16 @@ Los avisos de abonos y los recordatorios temporales están conectados (ADR 030/0
 
 ## Jornadas por sucursal — RD-04, RD-06, RD-09, RD-11
 
-La primera factura abre jornada de su sucursal en la fecha calendario de RD.
-Las ventas de madrugada conservan esa fecha. Una abierta que llega a las 16:00
-del día siguiente bloquea emitir con `409` y `code: ClosingRequired`.
+La primera factura abre la jornada de su sucursal en la fecha de la zona
+configurada. Las ventas de madrugada conservan esa fecha. Al abrir se guarda
+también el corte UTC, calculado a la hora local configurada del día siguiente.
+Una jornada abierta que alcanza su corte bloquea emitir con `409` y
+`code: ClosingRequired`.
 Se pueden seguir resolviendo pendientes y cerrar. No se cierra automáticamente.
+La reapertura conserva ese mismo corte. La migración calcula el de cada jornada
+existente a partir de su fecha guardada, usando la regla original de Santo
+Domingo a las 16:00 del día siguiente. Los cambios de zona u hora se aplican
+cuando se abren jornadas nuevas.
 
 | Método y ruta | Resultado |
 |---|---|
@@ -993,6 +999,8 @@ contiene valores reales.
 | `PIRRY_LEDGER_AUTH_EMAIL_WINDOW_MINUTES` | **Obligatoria.** Ventana fija en minutos para recuperación y reenvío. La plantilla indica 10. |
 | `PIRRY_LEDGER_IMAGE_SYNC_MAX_REQUESTS` | **Obligatoria.** Cupo por IP de la sincronización de imágenes. La plantilla indica 20. |
 | `PIRRY_LEDGER_IMAGE_SYNC_WINDOW_MINUTES` | **Obligatoria.** Ventana fija en minutos para sincronizar imágenes. La plantilla indica 10. |
+| `PIRRY_LEDGER_BUSINESS_TIME_ZONE` | **Obligatoria.** Zona horaria IANA para jornadas nuevas y fechas del reporte de permisos. La plantilla indica `America/Santo_Domingo`. |
+| `PIRRY_LEDGER_BUSINESS_DAY_CUTOFF_LOCAL` | **Obligatoria.** Hora local de corte del día siguiente en formato de 24 horas `HH:mm`. La plantilla indica `16:00`. |
 
 La conexión, la URL pública, el puerto interno, las siete claves de imágenes
 y el tamaño máximo de documento son obligatorios para la API. Ante un dato
@@ -1020,6 +1028,7 @@ completa los tres campos antes de arrancar (ADR 002).
 | Correo saliente | El trabajador usa el grupo `PIRRY_LEDGER_SMTP_*` para entregar correos. Las operaciones de la API los ponen en cola. |
 | Billing | Usa las cinco claves `PIRRY_LEDGER_R2_*` para el bucket de imágenes y las dos claves `PIRRY_LEDGER_IMAGE_*` para el tamaño y la vigencia de la firma. |
 | Documentos | Lee el grupo `PIRRY_LEDGER_STORAGE_*` y el límite `PIRRY_LEDGER_DOCUMENT_MAX_BYTES`. El límite es obligatorio. Sin almacenamiento completo, las operaciones que lo requieren responden 503. |
+| Calendario | Billing guarda `business_date` e `issue_deadline_utc` al abrir la jornada. Avisos, emisión y reapertura usan ese corte. Reports interpreta los filtros de permisos con la zona vigente. |
 
 El [plan de configuración](docs/hitos/configuracion/plan-configuracion-entorno.md) registra los cambios aprobados para los siguientes PR. Esta sección describe el comportamiento vigente.
 
@@ -1030,6 +1039,14 @@ a la configuración antes de arrancar la API. Usa un entero entre 1 y
 `PIRRY_LEDGER_STORAGE_ENDPOINT`. Si cambias el puerto publicado, comprueba
 que la URL pública siga siendo alcanzable y recrea el contenedor de la API.
 Para ejecución directa, el endpoint de documentos debe ser alcanzable desde el Host.
+
+Antes de arrancar una instalación existente con el calendario configurable,
+agrega las dos claves obligatorias del calendario a su configuración. Si la
+zona omite la hora de corte, se usa el primer minuto local válido posterior.
+Si la repite, se usa su primera ocurrencia. El reporte de permisos incluye ambas
+fechas del filtro, desde la medianoche local inicial hasta la siguiente
+medianoche local después del último día, excluida. Los reportes de facturación
+agrupan por la fecha guardada de cada jornada.
 
 #### Reglas fijas de acceso, cola y reportes
 
