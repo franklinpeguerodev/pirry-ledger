@@ -1048,6 +1048,11 @@ fechas del filtro, desde la medianoche local inicial hasta la siguiente
 medianoche local después del último día, excluida. Los reportes de facturación
 agrupan por la fecha guardada de cada jornada.
 
+Business.Application calcula el corte UTC para la apertura y Reports.Application
+convierte a UTC los límites del filtro de permisos. Business.Domain valida los
+instantes de la jornada y Reports.Domain valida el rango de fechas. Ambos
+proyectos de dominio se compilan de forma independiente.
+
 #### Reglas fijas de acceso, cola y reportes
 
 - La contraseña requiere al menos ocho caracteres con letras y números (RF-CA-14). Cinco fallos consecutivos bloquean la cuenta durante 15 minutos (RF-CA-19). El bloqueo cuenta fallos por cuenta y el límite de solicitudes públicas cuenta peticiones por IP y operación. [Requisitos de acceso](docs/requirements/access-control.md)

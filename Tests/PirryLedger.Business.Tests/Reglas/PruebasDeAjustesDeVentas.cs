@@ -48,7 +48,7 @@ public sealed class PruebasDeAjustesDeVentas
     {
         var invoice = Factura();
         invoice.MarkAsNotDelivered();
-        var day = BusinessDay.Open(invoice.BranchId, Ahora, CalendarioDePrueba.Predeterminado);
+        var day = CalendarioDePrueba.Predeterminado.OpenDay(invoice.BranchId, Ahora);
         invoice.AssignBusinessDay(day.Id);
         var original = InvoiceSalesCalculation.Calculate([invoice], new HashSet<Guid>());
         day.Close(original, Ahora.AddHours(1), Guid.NewGuid());

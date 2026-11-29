@@ -1,4 +1,4 @@
-using PirryLedger.Business.Domain.Rules;
+using PirryLedger.Business.Application;
 
 namespace PirryLedger.Business.Tests;
 

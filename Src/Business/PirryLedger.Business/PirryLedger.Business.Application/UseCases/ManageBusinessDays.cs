@@ -26,7 +26,7 @@ public sealed class ManageBusinessDays(IBusinessDayRepository days, IBranchScope
             var now = clock.UtcNow;
             if (day is null || (!day.IsOpen && now >= day.IssueDeadlineUtc))
             {
-                day = BusinessDay.Open(branch, now, calendar);
+                day = calendar.OpenDay(branch, now);
                 await days.AddAsync(day, ct);
             }
             day.EnsureCanIssue(now);

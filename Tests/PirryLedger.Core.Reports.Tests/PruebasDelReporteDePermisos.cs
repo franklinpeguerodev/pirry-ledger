@@ -1,7 +1,6 @@
 using PirryLedger.Core.Contracts.Auth;
 using PirryLedger.Core.Contracts.Reports;
 using PirryLedger.Core.Reports.Application;
-using PirryLedger.Core.Reports.Domain;
 
 namespace PirryLedger.Core.Reports.Tests;
 
@@ -10,26 +9,28 @@ public sealed class PruebasDelReporteDePermisos
     private static readonly TimeZoneInfo ZonaDeRd = TimeZoneInfo.FindSystemTimeZoneById("America/Santo_Domingo");
 
     [Fact]
-    public void PeriodoIncluyeDiasCompletosEnHoraDeRd()
+    public async Task PeriodoIncluyeDiasCompletosEnHoraDeRd()
     {
-        var period = new ReportPeriod(new(2026, 11, 1), new(2026, 11, 2));
+        var source = new Origen([]);
+        var report = new GetPermissionRequestReport(source, new Directorio(), Administrador(), ZonaDeRd);
 
-        var (from, until) = period.ToUtc(ZonaDeRd);
+        await report.ExecuteAsync(new(2026, 11, 1), new(2026, 11, 2), []);
 
-        Assert.Equal(new DateTime(2026, 11, 1, 4, 0, 0, DateTimeKind.Utc), from);
-        Assert.Equal(new DateTime(2026, 11, 3, 4, 0, 0, DateTimeKind.Utc), until);
+        Assert.Equal(new DateTime(2026, 11, 1, 4, 0, 0, DateTimeKind.Utc), source.From);
+        Assert.Equal(new DateTime(2026, 11, 3, 4, 0, 0, DateTimeKind.Utc), source.Until);
     }
 
     [Fact]
-    public void ElPeriodoUsaLaZonaConfiguradaAunqueElDiaLocalDureVeinticincoHoras()
+    public async Task ElPeriodoUsaLaZonaConfiguradaAunqueElDiaLocalDureVeinticincoHoras()
     {
-        var period = new ReportPeriod(new(2026, 11, 1), new(2026, 11, 1));
         var zone = TimeZoneInfo.FindSystemTimeZoneById("America/New_York");
+        var source = new Origen([]);
+        var report = new GetPermissionRequestReport(source, new Directorio(), Administrador(), zone);
 
-        var (from, until) = period.ToUtc(zone);
+        await report.ExecuteAsync(new(2026, 11, 1), new(2026, 11, 1), []);
 
-        Assert.Equal(new DateTime(2026, 11, 1, 4, 0, 0, DateTimeKind.Utc), from);
-        Assert.Equal(new DateTime(2026, 11, 2, 5, 0, 0, DateTimeKind.Utc), until);
+        Assert.Equal(new DateTime(2026, 11, 1, 4, 0, 0, DateTimeKind.Utc), source.From);
+        Assert.Equal(new DateTime(2026, 11, 2, 5, 0, 0, DateTimeKind.Utc), source.Until);
     }
 
     [Fact]
@@ -125,11 +126,15 @@ public sealed class PruebasDelReporteDePermisos
     private sealed class Origen(IReadOnlyList<PermissionRequestCount> counts) : IPermissionRequestReportSource
     {
         public int Calls { get; private set; }
+        public DateTime From { get; private set; }
+        public DateTime Until { get; private set; }
         public IReadOnlyCollection<Guid> Selected { get; private set; } = [];
         public Task<IReadOnlyList<PermissionRequestCount>> AggregateAsync(DateTime from, DateTime until,
             IReadOnlyCollection<Guid> branches, CancellationToken cancellationToken = default)
         {
             Calls++;
+            From = from;
+            Until = until;
             Selected = branches;
             return Task.FromResult(counts);
         }

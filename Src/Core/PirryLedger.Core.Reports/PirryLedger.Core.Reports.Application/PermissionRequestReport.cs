@@ -1,5 +1,6 @@
 using PirryLedger.Core.Contracts.Auth;
 using PirryLedger.Core.Contracts.Reports;
+using PirryLedger.Core.Contracts.Time;
 using PirryLedger.Core.Reports.Domain;
 
 namespace PirryLedger.Core.Reports.Application;
@@ -21,7 +22,10 @@ public sealed class GetPermissionRequestReport(IPermissionRequestReportSource so
     {
         if (!scope.IsGlobal || scope.UserId is null || scope.UserId == Guid.Empty)
             throw new ReportAccessDeniedException();
-        var period = new ReportPeriod(from, to).ToUtc(businessZone);
+        var period = new ReportPeriod(from, to);
+        var exclusiveEnd = period.GetExclusiveEnd();
+        var fromUtc = LocalTimeBoundary.ToUtc(period.From, TimeOnly.MinValue, businessZone);
+        var untilUtc = LocalTimeBoundary.ToUtc(exclusiveEnd, TimeOnly.MinValue, businessZone);
         var available = await directory.ListAsync(cancellationToken);
         var selected = branchIds.Count == 0 ? available : available.Where(branch => branchIds.Contains(branch.Id)).ToArray();
         if (branchIds.Any(id => id == Guid.Empty || !available.Any(branch => branch.Id == id)))
@@ -29,7 +33,7 @@ public sealed class GetPermissionRequestReport(IPermissionRequestReportSource so
         if (branchIds.Any(id => available.Any(branch => branch.Id == id && branch.IsGlobal)))
             selected = available;
         var ids = selected.Select(branch => branch.Id).Distinct().ToArray();
-        var counts = await source.AggregateAsync(period.FromUtc, period.UntilUtc, ids, cancellationToken);
+        var counts = await source.AggregateAsync(fromUtc, untilUtc, ids, cancellationToken);
         var rows = selected.OrderBy(branch => branch.Name).Select(branch => new BranchPermissionTotals(
             branch.Id, branch.Name, branch.IsGlobal, Sum(counts.Where(row => row.BranchId == branch.Id)))).ToArray();
         return new(from, to, rows, Sum(counts));

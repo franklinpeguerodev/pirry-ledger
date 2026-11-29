@@ -28,7 +28,7 @@ public sealed class PruebasDeOrigenDeAtrasos
     public async Task ElOrigenSeleccionaLaJornadaJustoAlLlegarAlCortePersistido()
     {
         await using var context = CrearContexto();
-        var day = BusinessDay.Open(Guid.NewGuid(), Ahora.AddDays(-1), CalendarioDePrueba.Predeterminado);
+        var day = CalendarioDePrueba.Predeterminado.OpenDay(Guid.NewGuid(), Ahora.AddDays(-1));
         context.Add(day);
         await context.SaveChangesAsync();
         context.ChangeTracker.Clear();
@@ -47,7 +47,7 @@ public sealed class PruebasDeOrigenDeAtrasos
     public async Task SeleccionaVentaAbonoYJornadaVencidosSinConfundirFechaDeFacturaConRegistro()
     {
         await using var context = CrearContexto();
-        var day = BusinessDay.Open(Guid.NewGuid(), Ahora.AddDays(-6), CalendarioDePrueba.Predeterminado);
+        var day = CalendarioDePrueba.Predeterminado.OpenDay(Guid.NewGuid(), Ahora.AddDays(-6));
         var sale = Factura(day);
         sale.Collect([InvoicePayment.Transfer(100m, Ahora.AddDays(-5), Guid.NewGuid())]);
         var debt = Factura(day);
@@ -74,7 +74,7 @@ public sealed class PruebasDeOrigenDeAtrasos
     public async Task EstadoActualExcluyeTransferenciaConfirmadaFacturaAnuladaYJornadaCerrada()
     {
         await using var context = CrearContexto();
-        var day = BusinessDay.Open(Guid.NewGuid(), Ahora.AddDays(-6), CalendarioDePrueba.Predeterminado);
+        var day = CalendarioDePrueba.Predeterminado.OpenDay(Guid.NewGuid(), Ahora.AddDays(-6));
         var confirmed = Factura(day);
         confirmed.Collect([InvoicePayment.Transfer(100m, Ahora.AddDays(-5), Guid.NewGuid())]);
         confirmed.ConfirmTransfer(Ahora, Guid.NewGuid());

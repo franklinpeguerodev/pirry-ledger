@@ -13,7 +13,7 @@ using PirryLedger.Core.Documents.Infrastructure;
 using PirryLedger.Core.Documents.Infrastructure.Storage;
 using PirryLedger.Business.Infrastructure;
 using PirryLedger.Business.Api;
-using PirryLedger.Business.Domain.Rules;
+using PirryLedger.Business.Application;
 using System.Globalization;
 // Host: composicion y arranque. Sin logica de negocio (RD-02) y sin controllers:
 // cada pieza expone los suyos (RD-01).

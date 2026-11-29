@@ -7,10 +7,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\..\Core\PirryLedger.Core.Contracts\PirryLedger.Core.Contracts.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
     <!-- Las pruebas del dominio comprueban la tabla de transiciones fila por
          fila con un InvoiceTransitionContext a mano. Fuera del dominio el
          contexto y Transition(estado, contexto) son internal: en produccion el

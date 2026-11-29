@@ -10,7 +10,7 @@ public sealed class BillingOverdueNotificationSource(IOverdueBillingRepository r
 
     public async Task<IReadOnlyList<OverdueNotificationCandidate>> FindCandidatesAsync(DateTime nowUtc, CancellationToken cancellationToken = default)
     {
-        BusinessDayCalendar.EnsureUtc(nowUtc);
+        UtcTime.Ensure(nowUtc);
         var payments = await repository.FindPendingTransfersAsync(nowUtc.AddDays(-4), cancellationToken);
         var days = await repository.FindDueOpenDaysAsync(nowUtc, cancellationToken);
         return payments.Where(payment => IsDue(payment, nowUtc))

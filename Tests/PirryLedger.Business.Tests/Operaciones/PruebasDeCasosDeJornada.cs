@@ -92,7 +92,7 @@ public sealed class PruebasDeCasosDeJornada
         public ManageBusinessDays Service { get; }
         public Escenario()
         {
-            Day = BusinessDay.Open(Branch, Ahora, CalendarioDePrueba.Predeterminado);
+            Day = CalendarioDePrueba.Predeterminado.OpenDay(Branch, Ahora);
             Repository.Days.Add(Day);
             Service = new ManageBusinessDays(Repository, new Alcance { BranchId = Branch, UserId = Guid.NewGuid() },
                 Pending, new FakeClock(Ahora.AddHours(1)), CalendarioDePrueba.Predeterminado);

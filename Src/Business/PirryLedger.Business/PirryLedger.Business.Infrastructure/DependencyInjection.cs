@@ -7,7 +7,6 @@ using PirryLedger.Business.Application;
 using PirryLedger.Business.Application.Ports;
 using PirryLedger.Business.Application.UseCases;
 using PirryLedger.Business.Domain.Ports;
-using PirryLedger.Business.Domain.Rules;
 using PirryLedger.Business.Infrastructure.Persistence;
 using PirryLedger.Business.Infrastructure.Storage;
 

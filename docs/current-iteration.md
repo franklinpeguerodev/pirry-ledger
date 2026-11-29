@@ -11,8 +11,10 @@
   UTC cutoff, migrate old days with their original rule, and require the
   business timezone and local cutoff explicitly. Reports interpret calendar
   filters in the configured timezone and keep stored business dates (RD-09,
-  RD-10, RD-11, ADRs 026, 032 and 033). Start the next phase after Franklin
-  approves this PR and its changes are integrated into develop.
+  RD-10, RD-11, ADRs 026, 032 and 033). Keep Domain projects free of project
+  references. Perform timezone conversion in each module's Application layer.
+  Start the next phase after Franklin approves this PR and its changes are
+  integrated into develop.
 - Requirement sources: design-rules.md, access-control.md, notifications.md,
   reports.md and business-module.md. Preserve RD-03, RD-07 through RD-12,
   RF-CA-14, RF-CA-19 and the existing notification and report contracts.

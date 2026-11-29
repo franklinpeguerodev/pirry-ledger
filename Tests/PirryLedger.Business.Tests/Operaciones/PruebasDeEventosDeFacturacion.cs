@@ -96,7 +96,7 @@ public sealed class PruebasDeEventosDeFacturacion
     {
         var invoice = Factura();
         invoice.MarkAsNotDelivered();
-        var day = BusinessDay.Open(invoice.BranchId, Ahora, CalendarioDePrueba.Predeterminado);
+        var day = CalendarioDePrueba.Predeterminado.OpenDay(invoice.BranchId, Ahora);
         invoice.AssignBusinessDay(day.Id);
         var repository = new PruebasDeCasosDeJornada.Memoria();
         repository.Days.Add(day);
