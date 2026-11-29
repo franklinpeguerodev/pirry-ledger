@@ -15,7 +15,7 @@ namespace PirryLedger.Core.AccessControl.Api;
 // que no lo declaran.
 //
 // El reloj entra por IClock (RD-11) y no por DateTime.UtcNow: asi la ventana de
-// diez minutos se puede recorrer en una prueba sin esperar diez minutos.
+// configurada se puede recorrer en una prueba avanzando el reloj.
 //
 // Limitacion conocida y deliberada: la IP es la de la conexion. Detras de un
 // proxy inverso habria que confiar en X-Forwarded-For, y hoy el despliegue es
@@ -77,11 +77,15 @@ public sealed class RequestRateLimitMiddleware
                 _windows[key] = window;
             }
 
-            window.Count++;
-
-            remaining = window.Count <= limit.MaxRequests
-                ? TimeSpan.Zero
-                : window.ExpiresAtUtc - now;
+            if (window.Count < limit.MaxRequests)
+            {
+                window.Count++;
+                remaining = TimeSpan.Zero;
+            }
+            else
+            {
+                remaining = window.ExpiresAtUtc - now;
+            }
         }
 
         if (remaining == TimeSpan.Zero)

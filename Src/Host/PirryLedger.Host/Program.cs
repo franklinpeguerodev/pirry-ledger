@@ -18,6 +18,7 @@ using PirryLedger.Business.Api;
 using DotNetEnv;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Http.Features;
+using PirryLedger.Core.Contracts.Auth;
 using PirryLedger.Core.Contracts.Persistence;
 using PirryLedger.Core.Contracts.Time;
 using PirryLedger.Core.Notifications.Infrastructure;
@@ -75,6 +76,9 @@ var activationLifetime = ReadRequiredLifetime(
     builder.Configuration, EnvironmentConfiguration.ActivationTokenHoursVariable, "el enlace de activación", nowUtc);
 var recoveryLifetime = ReadRequiredLifetime(
     builder.Configuration, EnvironmentConfiguration.RecoveryCodeHoursVariable, "el código de recuperación", nowUtc);
+var authEmailRateLimit = ReadRequiredRateLimit(
+    builder.Configuration, EnvironmentConfiguration.AuthEmailMaxRequestsVariable,
+    EnvironmentConfiguration.AuthEmailWindowMinutesVariable, "los correos de acceso");
 builder.Services.AddAccessControl(connection, baseUrl, sessionLifetime, recoveryLifetime);
 builder.Services.AddOperationRevalidation();
 builder.Services.AddNotifications(
@@ -302,7 +306,7 @@ app.Use(AccessFilter.RequireDeclaredOperationAsync);
 app.UseMiddleware<PirryLedger.Core.AccessControl.Api.RequestRateLimitMiddleware>();
 
 var routes = app.MapAuthorizedRoutes();
-routes.MapAccessControl(activationLifetime);
+routes.MapAccessControl(activationLifetime, authEmailRateLimit);
 routes.MapNotifications();
 routes.MapPermissions();
 routes.MapReports();
@@ -416,6 +420,26 @@ static TimeSpan ReadRequiredLifetime(IConfiguration configuration, string key, s
     }
 
     return TimeSpan.FromHours(hours);
+}
+
+static RequestRateLimitMetadata ReadRequiredRateLimit(
+    IConfiguration configuration, string maximumKey, string windowKey, string operation)
+{
+    if (!int.TryParse(configuration[maximumKey], out var maximum) || maximum < 1)
+    {
+        Console.Error.WriteLine($"Para iniciar el servicio, indica el máximo de solicitudes por IP para {operation}. Usa un número entero positivo.");
+        Environment.Exit(1);
+    }
+
+    // Retry-After se expresa en segundos como un entero de 32 bits.
+    const int maximumMinutes = int.MaxValue / 60;
+    if (!int.TryParse(configuration[windowKey], out var minutes) || minutes is < 1 or > maximumMinutes)
+    {
+        Console.Error.WriteLine($"Para iniciar el servicio, indica la duración de la ventana para {operation}. Usa un número entero de minutos entre 1 y {maximumMinutes}.");
+        Environment.Exit(1);
+    }
+
+    return new RequestRateLimitMetadata(maximum, TimeSpan.FromMinutes(minutes));
 }
 
 static int ReadRequiredPort(IConfiguration configuration)
