@@ -1,5 +1,7 @@
 # Architecture Decision Records
 
+- `037-permission-operation-revalidation.md` (2026-11-29) — Request-bound revalidation and directory-based permission request scope.
+
 - `036-shared-operation-authorization.md` (2026-11-29) — Shared operation metadata and one authorization filter for module routes.
 
 - `035-atomic-permission-grant-upsert.md` (2026-11-28) — PostgreSQL atomic grant upsert preserving identity and regrant metadata (H-03).
