@@ -47,3 +47,4 @@ One-line index of the ADRs in this folder. The title and date below come from ea
 - `018-migrations-inside-the-composition.md` (2026-11-10) — Migrations run inside the composition.
 - `019-email-inside-the-composition.md` (2026-11-10) — Email in the composition: Mailpit as SMTP sink and a mailer service.
 - `020-listen-address-inside-a-container.md` (2026-11-10) — Listen address inside a container (amends ADR 005).`
+- `036-notification-route-authorization-wiring.md` (2026-11-28) — Host supplies notification route protection through a required function.

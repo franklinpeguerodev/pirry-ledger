@@ -113,3 +113,28 @@ authorization. PRs retain the existing four-section template.
 New business features, mobile changes, a general audit module, infrastructure
 changes and operational data resets. Use existing infrastructure and isolated
 test data. Preserve module boundaries, approved channel policy and report contracts.
+
+## Authorized follow-up — Notification API decoupling
+
+Franklin approved the concrete plan with "desacopla" on 2026-11-28, including
+ADR 036 and documentation. This is an additional architectural change after
+Assignment 3 closure. Preserve the assignment evidence above as historical.
+
+Branch: feature/decouple-notifications-api, based on local develop a56967b.
+Scope: Notifications.Api, Host composition, the two existing test consumers,
+authorization regressions and documentation. Requirements: RD-01, RD-06,
+RD-12, RF-CA-05 and RF-CA-06. Required logbook for this follow-up:
+docs/bitacoras/bitacora-desacoplamiento-notificaciones.md.
+
+MapNotifications requires a protection function. Host and test consumers pass
+AccessFilter.WithAccess. Acceptance requires independent compilation and a
+restored dependency graph without AccessControl.Api, the six method/path/operation
+associations, HTTP rejection and success cases, unchanged data on rejection,
+per-user inbox identity, one filter authentication per inbox query and rejection
+of an undeclared route. Run the Release suite and attempt Docker acceptance.
+Record environmental blockers explicitly before claiming final acceptance.
+
+Local commits follow the approved sequence: tests, implementation, documentation,
+and logbook. Franklin reviews the logbook before publication. Publication and PR
+creation require his authorization. Final runtime acceptance remains pending when
+Docker is unavailable.

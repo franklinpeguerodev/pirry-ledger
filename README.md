@@ -4046,3 +4046,25 @@ La suite que verifica estas rutas y el control de acceso se ejecuta con
 Verificación del fix: dotnet test pirry-ledger.slnx --configuration Release --no-restore -v q
 aprobó 663 pruebas. La mutación que conservaba sucursal física al ascender a
 Administrador hizo fallar su prueba y se restauró antes de la suite completa.
+
+## Registro independiente de Notifications.Api — ADR 036
+
+Notifications.Api declara sus seis operaciones con Operation, de Core.Contracts.
+El Host conecta el control de acceso al registrar el módulo mediante
+`app.MapNotifications(AccessFilter.WithAccess)`. Los consumidores que registren
+este módulo deben proporcionar una función que instale su protección. El Host y
+los servidores de pruebas usan la misma implementación de AccessControl.Api.
+
+Para verificar la independencia desde la raíz del repositorio se ejecuta
+
+```powershell
+dotnet build Src/Core/PirryLedger.Core.Notifications/PirryLedger.Core.Notifications.Api/PirryLedger.Core.Notifications.Api.csproj --configuration Release --verbosity quiet
+```
+
+El grafo restaurado en el archivo project.assets.json de ese proyecto contiene
+Core.Contracts, Notifications.Application y Notifications.Domain. Las pruebas
+del punto único de acceso comprueban la operación de cada ruta. Las pruebas HTTP
+comprueban los seis rechazos sin sesión, la cola administrativa y la identidad
+de la bandeja. El comando general de pruebas documentado arriba las incluye.
+La evidencia y los pendientes del entorno están en
+[la bitácora del desacoplamiento](docs/bitacoras/bitacora-desacoplamiento-notificaciones.md).
