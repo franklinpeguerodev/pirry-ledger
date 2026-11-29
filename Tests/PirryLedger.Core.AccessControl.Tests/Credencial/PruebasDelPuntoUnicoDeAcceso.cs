@@ -127,7 +127,7 @@ public class PruebasDelPuntoUnicoDeAcceso
         app.MapPermissions();
         app.MapBusiness();
         app.MapDocuments();
-        PirryLedger.Core.Notifications.Api.EndpointRegistration.MapNotifications(app);
+        PirryLedger.Core.Notifications.Api.EndpointRegistration.MapNotifications(app, AccessFilter.WithAccess);
 
         return ((IEndpointRouteBuilder)app).DataSources
             .SelectMany(fuente => fuente.Endpoints)

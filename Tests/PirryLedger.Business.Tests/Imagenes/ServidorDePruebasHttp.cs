@@ -118,7 +118,7 @@ internal sealed class ServidorDePruebasHttp : IAsyncDisposable
 
         _app.MapBusiness();
         PirryLedger.Core.Reports.Api.EndpointRegistration.MapReports(_app);
-        PirryLedger.Core.Notifications.Api.EndpointRegistration.MapNotifications(_app);
+        PirryLedger.Core.Notifications.Api.EndpointRegistration.MapNotifications(_app, AccessFilter.WithAccess);
 
         _app.StartAsync().GetAwaiter().GetResult();
 

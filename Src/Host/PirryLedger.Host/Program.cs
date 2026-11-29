@@ -273,7 +273,7 @@ app.Use(PirryLedger.Core.AccessControl.Api.AccessFilter.RequireDeclaredOperation
 app.UseMiddleware<PirryLedger.Core.AccessControl.Api.RequestRateLimitMiddleware>();
 
 app.MapAccessControl();
-app.MapNotifications();
+app.MapNotifications(AccessFilter.WithAccess);
 app.MapPermissions();
 app.MapReports();
 app.MapBusiness();
