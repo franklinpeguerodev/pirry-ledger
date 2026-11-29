@@ -14,8 +14,8 @@ namespace PirryLedger.Core.AccessControl.Api;
 // endpoint resuelto y su RequestRateLimitMetadata, y se salta entero las rutas
 // que no lo declaran.
 //
-// El reloj entra por IClock (RD-11) y no por DateTime.UtcNow: asi la ventana de
-// configurada se puede recorrer en una prueba avanzando el reloj.
+// El middleware consulta IClock (RD-11). La ventana fija empieza con la
+// primera solicitud y las pruebas avanzan el reloj hasta su vencimiento.
 //
 // Limitacion conocida y deliberada: la IP es la de la conexion. Detras de un
 // proxy inverso habria que confiar en X-Forwarded-For, y hoy el despliegue es

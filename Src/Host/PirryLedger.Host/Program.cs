@@ -79,6 +79,9 @@ var recoveryLifetime = ReadRequiredLifetime(
 var authEmailRateLimit = ReadRequiredRateLimit(
     builder.Configuration, EnvironmentConfiguration.AuthEmailMaxRequestsVariable,
     EnvironmentConfiguration.AuthEmailWindowMinutesVariable, "los correos de acceso");
+var imageSyncRateLimit = ReadRequiredRateLimit(
+    builder.Configuration, EnvironmentConfiguration.ImageSyncMaxRequestsVariable,
+    EnvironmentConfiguration.ImageSyncWindowMinutesVariable, "la sincronización de imágenes");
 builder.Services.AddAccessControl(connection, baseUrl, sessionLifetime, recoveryLifetime);
 builder.Services.AddOperationRevalidation();
 builder.Services.AddNotifications(
@@ -310,7 +313,7 @@ routes.MapAccessControl(activationLifetime, authEmailRateLimit);
 routes.MapNotifications();
 routes.MapPermissions();
 routes.MapReports();
-routes.MapBusiness();
+routes.MapBusiness(imageSyncRateLimit);
 routes.MapDocuments();
 
 app.Run();
