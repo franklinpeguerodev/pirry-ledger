@@ -21,6 +21,23 @@ namespace PirryLedger.Core.AccessControl.Tests.Credencial;
 public sealed class PruebasDeManejoDeErroresHttp
 {
     [Fact]
+    public async Task UnaRutaDeNotificacionesSinOperacionNoEjecutaSuManejador()
+    {
+        var (context, _) = CrearContexto();
+        context.Request.Path = "/api/notifications/undeclared";
+        context.SetEndpoint(new Microsoft.AspNetCore.Routing.RouteEndpoint(
+            _ => Task.CompletedTask,
+            Microsoft.AspNetCore.Routing.Patterns.RoutePatternFactory.Parse("/api/notifications/undeclared"),
+            0, new EndpointMetadataCollection(), "Ruta sin operación"));
+        var executed = false;
+
+        await Assert.ThrowsAsync<OperationNotDeclaredException>(() => AccessFilter.RequireDeclaredOperationAsync(
+            context, _ => { executed = true; return Task.CompletedTask; }));
+
+        Assert.False(executed);
+    }
+
+    [Fact]
     public async Task UnCuerpoQueNoSePuedeLeerResponde400ConMensajeControlado()
     {
         // Arrange: el framework lanza BadHttpRequestException al leer un
