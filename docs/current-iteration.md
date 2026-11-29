@@ -126,7 +126,7 @@ Franklin approved the concrete plan with "desacopla" on 2026-11-28, including
 ADR 036 and documentation. This is an additional architectural change after
 Assignment 3 closure. Preserve the assignment evidence above as historical.
 
-Branch: feature/decouple-notifications-api, based on local develop a56967b.
+Branch: feature/decouple-notifications-api, rebased onto origin/develop aab5fd1.
 Scope: Notifications.Api, Host composition, the two existing test consumers,
 authorization regressions and documentation. Requirements: RD-01, RD-06,
 RD-12, RF-CA-05 and RF-CA-06. Required logbook for this follow-up:
