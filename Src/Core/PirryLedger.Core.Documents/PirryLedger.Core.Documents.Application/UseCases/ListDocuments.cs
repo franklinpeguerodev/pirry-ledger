@@ -1,5 +1,4 @@
-using PirryLedger.Core.AccessControl.Application;
-using PirryLedger.Core.AccessControl.Domain.Enums;
+using PirryLedger.Core.Contracts.Auth;
 using PirryLedger.Core.Documents.Application.Ports;
 
 namespace PirryLedger.Core.Documents.Application.UseCases;
@@ -11,21 +10,20 @@ namespace PirryLedger.Core.Documents.Application.UseCases;
 public sealed class ListDocuments
 {
     private readonly IDocumentRepository _repository;
-    private readonly Authenticate _authenticate;
+    private readonly ICurrentOperationAuthorization _authorization;
 
-    public ListDocuments(IDocumentRepository repository, Authenticate authenticate)
+    public ListDocuments(IDocumentRepository repository, ICurrentOperationAuthorization authorization)
     {
         _repository = repository;
-        _authenticate = authenticate;
+        _authorization = authorization;
     }
 
     public async Task<IReadOnlyList<DocumentView>> ExecuteAsync(
-        string plainToken,
         CancellationToken cancellationToken = default)
     {
-        var caller = await _authenticate.ExecuteAsync(plainToken, cancellationToken);
+        var caller = await _authorization.RevalidateAsync(Operation.ListDocuments, cancellationToken);
 
-        var documents = caller.Role == Role.Administrator
+        var documents = caller.IsAdministrator
             ? await _repository.ListAllAsync(cancellationToken)
             : await _repository.ListByOwnerAsync(caller.Id, cancellationToken);
 

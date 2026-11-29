@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Routing;
-using PirryLedger.Core.AccessControl.Api;
 using PirryLedger.Core.Contracts.Auth;
 using PirryLedger.Core.Documents.Application;
 using PirryLedger.Core.Documents.Application.Exceptions;
@@ -42,7 +41,6 @@ public static class EndpointRegistration
                 var (fileName, contentType, content) = await ReadFileAsync(httpRequest, options, cancellationToken);
 
                 var document = await useCase.ExecuteAsync(
-                    TokenBearer.Read(httpRequest) ?? string.Empty,
                     fileName,
                     contentType,
                     content,
@@ -53,7 +51,7 @@ public static class EndpointRegistration
             catch (DocumentTooLargeException error)
             {
                 return Results.Json(
-                    new ErrorResponse(error.Message),
+                    new { message = error.Message },
                     statusCode: StatusCodes.Status413PayloadTooLarge);
             }
             catch (DocumentRuleViolationException error)
@@ -69,36 +67,31 @@ public static class EndpointRegistration
                 return Unavailable(error.Message);
             }
         })
-        .WithAccess(Operation.UploadDocument);
+        .WithMetadata(new OperationMetadata(Operation.UploadDocument));
 
         // RF-DOC-02: listar. Un Standard ve los suyos; un Administrator, todos.
         // Los eliminados no aparecen.
         endpoints.MapGet("/api/documents", async (
-            HttpRequest httpRequest,
             ListDocuments useCase,
             CancellationToken cancellationToken) =>
         {
-            var documents = await useCase.ExecuteAsync(
-                TokenBearer.Read(httpRequest) ?? string.Empty,
-                cancellationToken);
+            var documents = await useCase.ExecuteAsync(cancellationToken);
 
             return Results.Ok(documents);
         })
-        .WithAccess(Operation.ListDocuments);
+        .WithMetadata(new OperationMetadata(Operation.ListDocuments));
 
         // RF-DOC-03: descargar. Solo el duenio o un Administrator. Se sirve
         // siempre como adjunto y con tipo generico, para que un HTML o un SVG
         // subido no se ejecute en el navegador de quien descarga (ADR 017).
         endpoints.MapGet("/api/documents/{id:guid}/download", async (
             Guid id,
-            HttpRequest httpRequest,
             DownloadDocument useCase,
             CancellationToken cancellationToken) =>
         {
             try
             {
                 var content = await useCase.ExecuteAsync(
-                    TokenBearer.Read(httpRequest) ?? string.Empty,
                     id,
                     cancellationToken);
 
@@ -124,19 +117,17 @@ public static class EndpointRegistration
                 return Unavailable(error.Message);
             }
         })
-        .WithAccess(Operation.DownloadDocument);
+        .WithMetadata(new OperationMetadata(Operation.DownloadDocument));
 
         // RF-DOC-04: eliminar de forma logica. Responde 204.
         endpoints.MapDelete("/api/documents/{id:guid}", async (
             Guid id,
-            HttpRequest httpRequest,
             DeleteDocument useCase,
             CancellationToken cancellationToken) =>
         {
             try
             {
                 await useCase.ExecuteAsync(
-                    TokenBearer.Read(httpRequest) ?? string.Empty,
                     id,
                     cancellationToken);
 
@@ -151,7 +142,7 @@ public static class EndpointRegistration
                 return Forbidden(error.Message);
             }
         })
-        .WithAccess(Operation.DeleteDocument);
+        .WithMetadata(new OperationMetadata(Operation.DeleteDocument));
 
         return endpoints;
     }
@@ -245,14 +236,14 @@ public static class EndpointRegistration
     }
 
     private static IResult BadRequest(string message) =>
-        Results.Json(new ErrorResponse(message), statusCode: StatusCodes.Status400BadRequest);
+        Results.Json(new { message }, statusCode: StatusCodes.Status400BadRequest);
 
     private static IResult NotFound(string message) =>
-        Results.Json(new ErrorResponse(message), statusCode: StatusCodes.Status404NotFound);
+        Results.Json(new { message }, statusCode: StatusCodes.Status404NotFound);
 
     private static IResult Forbidden(string message) =>
-        Results.Json(new ErrorResponse(message), statusCode: StatusCodes.Status403Forbidden);
+        Results.Json(new { message }, statusCode: StatusCodes.Status403Forbidden);
 
     private static IResult Unavailable(string message) =>
-        Results.Json(new ErrorResponse(message), statusCode: StatusCodes.Status503ServiceUnavailable);
+        Results.Json(new { message }, statusCode: StatusCodes.Status503ServiceUnavailable);
 }

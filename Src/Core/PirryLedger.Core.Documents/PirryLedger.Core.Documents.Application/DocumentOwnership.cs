@@ -1,5 +1,4 @@
-using PirryLedger.Core.AccessControl.Application;
-using PirryLedger.Core.AccessControl.Domain.Enums;
+using PirryLedger.Core.Contracts.Auth;
 using PirryLedger.Core.Documents.Application.Exceptions;
 using PirryLedger.Core.Documents.Domain.Entities;
 
@@ -12,9 +11,9 @@ namespace PirryLedger.Core.Documents.Application;
 // como RF-GP-07, y no se deja al endpoint (RD-06).
 internal static class DocumentOwnership
 {
-    public static void EnsureCanAccess(AuthenticatedUser caller, Document document)
+    public static void EnsureCanAccess(OperationCaller caller, Document document)
     {
-        if (document.IsOwnedBy(caller.Id) || caller.Role == Role.Administrator)
+        if (document.IsOwnedBy(caller.Id) || caller.IsAdministrator)
         {
             return;
         }
