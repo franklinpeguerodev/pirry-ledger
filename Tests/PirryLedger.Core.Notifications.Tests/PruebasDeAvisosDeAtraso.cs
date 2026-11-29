@@ -136,8 +136,29 @@ public sealed class PruebasDeAvisosDeAtraso
         Assert.Empty(publisher.Events);
     }
 
+    [Fact]
+    public async Task ElTrabajadorPublicaAvisosAunqueElEnvioEsteDeshabilitado()
+    {
+        var store = new Almacen();
+        var publisher = new Publicador();
+        var clock = new Reloj();
+        var reminders = new ProcessOverdueNotifications([new Origen()], store, publisher,
+            new Transaccion(store, publisher), clock);
+        var email = EmailQueueItem.Create("prueba@ejemplo.com", "Activación", "Contenido", clock.UtcNow);
+        var transport = new Transporte { IsConfigured = false };
+        var sender = new ProcessEmailQueue(new ColaDePrueba(email), transport, clock, new BloqueoDeCola(), new ElegibilidadDePrueba());
+
+        var result = await new ProcessNotifications(reminders, sender).ExecuteAsync();
+
+        Assert.Equal(1, result.Overdue.Recorded);
+        Assert.Single(publisher.Events);
+        Assert.True(result.Email.SendingDisabled);
+    }
+
     private sealed class Transporte : IEmailTransporter
     {
+        public bool IsConfigured { get; init; } = true;
+
         public int Calls { get; private set; }
         public Task SendAsync(string recipient, string subject, string body, CancellationToken cancellationToken = default)
         {
