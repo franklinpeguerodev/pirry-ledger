@@ -4,6 +4,10 @@
 - **Extensión Práctica 5:** ADR 031 conserva el comando y completa límite de
   intentos, consulta, error seguro e incertidumbre. Sustituye la concurrencia
   libre de enviadores por un único procesador con bloqueo transaccional exclusivo.
+- **Evolución de la API, 2026-11-28** La Práctica 5 incorporó seis rutas de
+  bandeja, preferencias e inspección de cola. ADR 036 conecta su protección
+  desde el Host mediante `MapNotifications(AccessFilter.WithAccess)`. La
+  descripción de rutas del punto 1 corresponde al alcance original de 2026-10-04.
 - **Fecha:** 2026-10-04
 - **Requisitos:** RF-NOT-08, RF-NOT-09, RF-NOT-12; RD-08, RD-09, RD-10
 - **Decide:** Franklin. **Redacta:** el agente.

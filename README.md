@@ -1,5 +1,19 @@
 # Pirry Ledger
 
+## Estado actual — Desacoplamiento de Notifications.Api
+
+La rama `feature/decouple-notifications-api` aplica ADR 036. El Host registra
+`app.MapNotifications(AccessFilter.WithAccess)` y proporciona la protección de
+las seis rutas. Notifications.Api compila con sus referencias a Application y
+Core.Contracts. El grafo restaurado confirma su independencia de AccessControl.
+
+La verificación local aprobó **768 pruebas**, cero fallidas y omitidas. La
+compilación aislada terminó sin advertencias ni errores. La solución compiló
+con cero errores y 13 advertencias NU1900 por la consulta de vulnerabilidades de
+NuGet. La aceptación de esta rama con Docker sigue pendiente porque el ejecutable
+está ausente en el equipo. Evidencia en
+[la bitácora del desacoplamiento](docs/bitacoras/bitacora-desacoplamiento-notificaciones.md).
+
 ## Aceptación integrada — Asignación 3
 
 Los PR 119, 120, 122 y 123 están integrados en `develop`. El agente verificó el
@@ -1629,9 +1643,10 @@ de negocio, con su tabla y su suite de pruebas:
    volumen con nombre y el proyecto entero levantando con un solo comando de
    Docker.
 
-La iteración actual es la **Práctica 4**: el Manejador de documentos, la
-composición de Docker con PostgreSQL y SeaweedFS, y la API externa cuya clave
-vive fuera del repositorio.
+La Práctica 5 añadió la bandeja de notificaciones, los eventos, las preferencias,
+la inspección de la cola y los reportes. Después del cierre de Asignación 3,
+el trabajo actual desacopla Notifications.Api mediante la composición del Host.
+El alcance y los criterios están en [la iteración actual](docs/current-iteration.md).
 
 ### Arquitectura: monolito modular
 
@@ -1664,7 +1679,6 @@ flowchart TD
     BUS --> CON
     PERM --> AC
     DOC --> AC
-    NOT --> AC
     REP --> AC
     BUS --> AC
 ```
@@ -1672,20 +1686,22 @@ flowchart TD
 Reglas que se ven en ese diagrama:
 
 - **RD-01**: cada pieza expone sus propios endpoints; el Host no tiene
-  controllers (`Program.cs` solo hace `app.MapAccessControl()`,
-  `app.MapNotifications()`, `app.MapPermissions()`, `app.MapReports()`,
-  `app.MapBusiness()` y `app.MapDocuments()`). Notifications expone bandeja,
-  lectura, preferencias e inspección de cola. El envío SMTP se procesa por CLI.
+  controllers. `Program.cs` registra `app.MapAccessControl()`,
+  `app.MapNotifications(AccessFilter.WithAccess)`, `app.MapPermissions()`,
+  `app.MapReports()`, `app.MapBusiness()` y `app.MapDocuments()`.
+  Notificaciones registra seis rutas de bandeja, preferencias e inspección de
+  cola. El Host proporciona la función que añade su operación y filtro de acceso
+  (ADR 036).
 - **RD-02**: la lógica de negocio vive en Domain y Application, nunca en los
   endpoints. En la capa Api solo se traduce HTTP a una llamada de caso de uso.
-- **RD-03**: Business.Application usa Core.Contracts para sus contratos externos.
-  Business.Api también referencia AccessControl.Api para proteger sus rutas.
-  Los proyectos del Core conservan la dependencia hacia sus contratos públicos.
-- **Dependencias de acceso entre módulos**: Permissions, Documents,
-  Notifications y Reports referencian AccessControl para autenticar al llamador
-  o integrar el filtro de acceso en sus capas correspondientes. Se mantiene
-  hasta que exista un `IAuthenticator` en `Core.Contracts`; el razonamiento
-  está en `docs/bitacoras/bitacora-asignacion-2.md`.
+- **RD-03**: Business.Application usa Core.Contracts para comunicarse con el
+  Core. Business.Api referencia AccessControl.Api para declarar y proteger sus
+  rutas. El Core conserva la dirección de dependencia hacia sus contratos.
+- **Dependencias entre APIs**: Permissions.Api, Documents.Api, Reports.Api y
+  Business.Api referencian AccessControl.Api. Notifications.Api recibe la
+  función de protección desde el Host y referencia su Application y
+  Core.Contracts. El diagrama resume dependencias entre módulos completos;
+  esta distinción identifica las capas que participan.
 - **RD-12**: cada pieza tiene su proyecto de pruebas en `Tests/` y corre sin
   levantar la API.
 - Un solo reloj inyectable `IClock` para todo el sistema (RD-11); ninguna clase
@@ -1711,7 +1727,7 @@ pirry-ledger/
 │   ├── current-iteration.md        Alcance de la iteración actual
 │   ├── maquina-de-estados.md       Transiciones de facturas, permisos, jornadas y correo
 │   ├── assignments/                Briefs de las asignaciones (qué se entrega, rúbrica, cómo se entrega)
-│   ├── adr/                        Decisiones técnicas y enmiendas aprobadas
+│   ├── adr/                        Decisiones de arquitectura e índice en docs/adr/README.md
 │   ├── bitacoras/                  Bitácoras de trabajo
 │   ├── hitos/                      Documentación por práctica o asignación
 │   │   ├── practica-5/
@@ -1723,8 +1739,8 @@ pirry-ledger/
 │   │   ├── PirryLedger.Core.AccessControl/      Domain, Application, Infrastructure, Api
 │   │   ├── PirryLedger.Core.Notifications/      Domain, Application, Infrastructure, Api
 │   │   ├── PirryLedger.Core.Permissions/       Domain, Application, Infrastructure, Api (Asignación 2)
-│   │   ├── PirryLedger.Core.Reports/           Domain, Application, Infrastructure, Api
-│   │   └── PirryLedger.Core.Documents/         Domain, Application, Infrastructure, Api (Práctica 4)
+│   │   ├── PirryLedger.Core.Documents/          Domain, Application, Infrastructure, Api (Práctica 4)
+│   │   └── PirryLedger.Core.Reports/            Domain, Application, Infrastructure, Api (Práctica 5)
 │   ├── Business/
 │   │   └── PirryLedger.Business/                Domain (Invoice, máquina de estados), Application, Infrastructure, Api
 │   └── Host/

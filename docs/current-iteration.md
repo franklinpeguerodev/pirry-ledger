@@ -1,13 +1,19 @@
-# Current iteration — Assignment 3: Audit and delegation
+# Current iteration — Notification API decoupling
 
 ## Current work
 
-Franklin authorized documentation corrections and atomic commits after the
-static comparison of c8cc3fa with production code. Current work on
-docs/organize-logbooks aligns API examples, architecture, schema, implementation
-status and state-machine documentation with that code and accepted ADR amendments.
-Verification distinguishes static checks from historical runtime evidence.
-No implementation decision is open for this documentation correction.
+Franklin authorized the Notifications.Api decoupling plan on 2026-11-28 and
+requested a repository-wide documentation consistency review afterwards.
+Implementation is on feature/decouple-notifications-api. ADR 036 defines the
+required route-protection function supplied by Host composition. Local Release
+verification passed 768 tests; the solution build passed with 13 NU1900 warnings.
+The isolated API build passed without warnings or errors. Docker acceptance and
+Franklin's review remain pending. The authorized follow-up below defines scope
+and its logbook. The following Assignment 3 evidence describes its recorded SHA.
+
+## Assignment 3 closure baseline
+
+PR 126 reorganized the milestone documents and logbooks and aligned the API examples and architecture with the Assignment 3 baseline.
 
 PRs 118 (planning), 119 (audit), 120 (H-01), 122 (typed H-02) and 123 (H-03)
 are integrated. PR 121 was closed without merging and replaced at Franklin's
