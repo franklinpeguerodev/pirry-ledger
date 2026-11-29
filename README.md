@@ -801,13 +801,16 @@ La forma recomendada: **no hace falta instalar nada salvo Docker**. Sirve igual
 en Linux (incluido un GitHub Codespace) y en Windows.
 
 1. Clona el repositorio y entra en él.
-2. Copia el archivo de ejemplo. Es el **único** paso previo:
+2. Copia el archivo de ejemplo:
 
    ```bash
    cp .env.example .env
    ```
 
    En PowerShell: `Copy-Item .env.example .env`
+
+   Para probar activación y recuperación por correo, completa el usuario y la
+   contraseña de prueba de [Mailpit](#leer-el-correo-pendiente).
 
 3. Arranca todo con un solo comando:
 
@@ -987,8 +990,9 @@ contiene valores reales.
 La conexión, la URL pública, el puerto interno, las siete claves de imágenes
 y el tamaño máximo de documento son obligatorios para la API. Ante un dato
 ausente o inválido, el mensaje de arranque indica qué función debes revisar.
-Las seis SMTP son opcionales: sin ellas la aplicación y el alta de usuarios funcionan igual, pero
-el enviador no podrá entregar emails reales. Para omitir la creación del primer
+Para entregar correo, completa los seis ajustes SMTP. Si el grupo está incompleto
+o es inválido, la aplicación sigue encolando y el trabajador indica que el envío
+está deshabilitado. Para omitir la creación del primer
 administrador, deja vacío el grupo completo. Si eliges crear la cuenta inicial,
 completa los tres campos antes de arrancar (ADR 002).
 
@@ -1466,9 +1470,15 @@ documento sigue listado y se descarga.
 
 #### Leer el correo pendiente
 
-La activación y la recuperación de contraseña envían correo a la bandeja de la
-composición, que **no** publica un puerto (ADR 019). Se lee desde dentro de la
-red:
+Para probar la activación y la recuperación en Compose, escribe un usuario y
+una contraseña exclusivos de prueba en `PIRRY_LEDGER_MAILPIT_USER` y
+`PIRRY_LEDGER_MAILPIT_PASSWORD` dentro de tu `.env`. Usa valores sin espacios
+ni dos puntos. Conserva las referencias de la plantilla en
+`PIRRY_LEDGER_SMTP_USER` y `PIRRY_LEDGER_SMTP_PASSWORD` para que el trabajador
+use ese mismo par. Si Compose ya está en marcha, recrea Mailpit y el trabajador
+con `docker compose up -d --force-recreate mailpit mailer`.
+
+La bandeja escucha dentro de la composición y se lee con:
 
 ```bash
 docker compose exec mailpit wget -qO- http://localhost:8025/api/v1/messages
@@ -1480,6 +1490,8 @@ dirección pública) y el código de recuperación que viaja en el cuerpo.
 El trabajador corre `--process-notifications`: revisa atrasos, procesa correo y
 espera 30 segundos tras finalizar antes de repetir. Después de crear un usuario
 o pedir recuperación, hay que esperar la siguiente pasada y la aceptación SMTP.
+Cuando el envío está deshabilitado, el trabajador conserva los mensajes
+pendientes sin consumir intentos y sigue revisando los avisos internos.
 
 #### Ejemplo de la respuesta
 

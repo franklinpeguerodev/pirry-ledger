@@ -25,7 +25,26 @@ La Práctica 4 añade tres condiciones que ese diseño no resolvía:
 Hoy nadie ejecuta `--send-mail` dentro de la composición: el correo queda
 encolado para siempre.
 
-## Decisión
+## Enmienda autorizada por Franklin (2026-11-29)
+
+Para entregar correo se requieren servidor, puerto, seguridad, usuario,
+contraseña y remitente. La API sigue encolando cuando faltan datos o alguno
+es inválido. El trabajador revisa los avisos internos y, antes de tomar algún
+correo, indica que el envío está deshabilitado. Los correos pendientes conservan
+sus intentos. Los flujos públicos de activación y recuperación mantienen sus
+respuestas.
+
+Mailpit autentica con un par exclusivo de prueba, aportado con
+`PIRRY_LEDGER_MAILPIT_USER` y `PIRRY_LEDGER_MAILPIT_PASSWORD`. La plantilla
+permite que los ajustes del cliente SMTP reutilicen ese par. Con ambos campos
+vacíos, el SMTP de Mailpit queda en la interfaz local de su contenedor. La API
+de la bandeja permanece disponible desde el contenedor. Esta enmienda conserva
+la red interna y exige completar el par de prueba para verificar entregas.
+Las credenciales de un proveedor SMTP externo se configuran en los ajustes
+del cliente. Que Mailpit admita autenticación sin TLS se limita a la red de
+ensayo de Compose.
+
+## Decisión original
 
 ### 1. Un servicio `mailpit` como destino SMTP, sin puerto publicado
 
