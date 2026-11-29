@@ -1,3 +1,4 @@
+using PirryLedger.Core.Contracts.Auth;
 using System.Net;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -200,11 +201,11 @@ public sealed class PruebasDeLimiteDeSolicitudes
             return reader.ReadToEnd();
         }
 
-        private static Endpoint CrearEndpoint(string path, RequestRateLimit? limit)
+        private static Endpoint CrearEndpoint(string path, RequestRateLimitMetadata? limit)
         {
             var metadata = limit is null
                 ? new EndpointMetadataCollection()
-                : new EndpointMetadataCollection(new RequestRateLimitMetadata(limit));
+                : new EndpointMetadataCollection(limit);
 
             return new Endpoint(_ => Task.CompletedTask, metadata, path);
         }

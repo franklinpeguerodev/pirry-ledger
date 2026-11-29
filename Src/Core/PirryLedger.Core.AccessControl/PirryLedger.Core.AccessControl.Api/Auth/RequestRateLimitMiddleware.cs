@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using PirryLedger.Core.Contracts.Auth;
 using PirryLedger.Core.Contracts.Time;
 
 namespace PirryLedger.Core.AccessControl.Api;
@@ -44,7 +45,7 @@ public sealed class RequestRateLimitMiddleware
     public async Task InvokeAsync(HttpContext context)
     {
         var endpoint = context.GetEndpoint();
-        var limit = endpoint?.Metadata.GetMetadata<RequestRateLimitMetadata>()?.Limit;
+        var limit = endpoint?.Metadata.GetMetadata<RequestRateLimitMetadata>();
 
         // Ruta sin limite declarado: no se toca nada. La mayoria de las rutas
         // caen aqui, y por eso el middleware no tiene una lista de rutas.

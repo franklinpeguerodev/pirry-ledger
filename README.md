@@ -1,5 +1,23 @@
 # Pirry Ledger
 
+## Desacoplamiento de Facturación
+
+Los proyectos de producción de Facturación usan sus propios proyectos y
+Core.Contracts (RD-03). Cada ruta declara su operación con OperationMetadata.
+El Host registra Facturación en el grupo de AccessControl. Las ocho rutas que
+necesitan la identidad del usuario revalidan su operación mediante
+ICurrentOperationAuthorization (RD-06, RF-CA-05, RF-CA-06 y RF-NEG-06).
+La sincronización de imágenes declara su límite de 20 solicitudes por IP en
+diez minutos mediante RequestRateLimitMetadata.
+
+Para verificar las 33 rutas y la revocación durante una emisión, ejecuta la
+suite Release indicada en la sección de pruebas. En Docker, usa los recorridos
+de Facturación de este README con un Administrador y dos usuarios Estándar de
+distintas sucursales. Comprueba la emisión, la consulta por sucursal y el
+historial de pagos de deuda, que el Administrador puede ver en la factura.
+El detalle de la ejecución está en la
+[bitácora de Facturación](docs/bitacoras/bitacora-desacoplamiento-facturacion.md).
+
 ## Desacoplamiento del Core verificado
 
 Los PR 128 a 131 quedaron integrados en `develop`. Notificaciones, Reportes,
@@ -3088,7 +3106,7 @@ código; esta corrección documental requiere una nueva ejecución HTTP para
 renovar su evidencia. Las rutas viven en
 `Src/Business/PirryLedger.Business/PirryLedger.Business.Api/` (RD-01) y solo
 traducen HTTP a un caso de uso (RD-02). El acceso no se decide en el endpoint:
-cada ruta declara **qué operación es** con `WithAccess(Operation.X)` y el filtro
+cada ruta declara **qué operación es** con `OperationMetadata` y el filtro
 consulta la tabla única de `RoleRequirements` (RF-CA-05), la misma de las
 secciones 3.4 y 3.8.
 
@@ -3350,7 +3368,7 @@ dotnet test Tests\PirryLedger.Core.AccessControl.Tests\PirryLedger.Core.AccessCo
 `CancelInvoice` (deja `var consumed = true;`) y vuelve a correr Business: las tres
 pruebas de anulación se ponen rojas, porque una factura pagada se anularía sin
 permiso. Es la verificación del defecto 4 del enunciado. Restaura la línea y
-vuelve a verde. Lo mismo con una ruta: quita el `.WithAccess(Operation.X)` de un
+vuelve a verde. Lo mismo con una ruta: quita el metadato de operación de un
 endpoint de `MapBusiness()` y `TodaRutaDeclaraSuOperacion` se pone roja nombrando
 la ruta, por ejemplo `/api/billing/invoices/{id:guid}/not-delivered`.
 

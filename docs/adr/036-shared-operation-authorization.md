@@ -56,3 +56,10 @@ Las diez rutas GET de Reports.Api declaran su operación con OperationMetadata.
 El proyecto consume Core.Contracts y Reports.Application. El grupo del Host
 aplica el mismo control de acceso, y Reportes conserva sus reglas de
 agregación, fechas y alcance de sucursal.
+
+## Aplicación a Facturación
+
+Las 33 rutas de Facturación declaran su operación con OperationMetadata.
+La sincronización de imágenes declara el límite que ya aplica el middleware
+de AccessControl con RequestRateLimitMetadata de Core.Contracts. La política
+de esa ruta sigue siendo de 20 solicitudes por IP en diez minutos.
