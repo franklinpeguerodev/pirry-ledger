@@ -1629,9 +1629,9 @@ de negocio, con su tabla y su suite de pruebas:
    volumen con nombre y el proyecto entero levantando con un solo comando de
    Docker.
 
-La iteración actual es la **Práctica 4**: el Manejador de documentos, la
-composición de Docker con PostgreSQL y SeaweedFS, y la API externa cuya clave
-vive fuera del repositorio.
+La Práctica 5 añadió Notificaciones y Reportes. La iteración actual introduce
+el filtro de autorización común y migra las seis rutas de Notificaciones.
+[Alcance de la iteración](docs/current-iteration.md)
 
 ### Arquitectura: monolito modular
 
@@ -1664,28 +1664,26 @@ flowchart TD
     BUS --> CON
     PERM --> AC
     DOC --> AC
-    NOT --> AC
     REP --> AC
     BUS --> AC
 ```
 
 Reglas que se ven en ese diagrama:
 
-- **RD-01**: cada pieza expone sus propios endpoints; el Host no tiene
-  controllers (`Program.cs` solo hace `app.MapAccessControl()`,
-  `app.MapNotifications()`, `app.MapPermissions()`, `app.MapReports()`,
-  `app.MapBusiness()` y `app.MapDocuments()`). Notifications expone bandeja,
-  lectura, preferencias e inspección de cola. El envío SMTP se procesa por CLI.
+- **RD-01**. Cada pieza expone sus propios endpoints. El Host obtiene un grupo
+  con `app.MapAuthorizedRoutes()` y registra AccessControl, Notifications,
+  Permissions, Reports, Business y Documents sobre ese grupo. AccessControl
+  instala el filtro común. Notificaciones declara sus seis operaciones con
+  `OperationMetadata` de `Core.Contracts` (ADR 036).
 - **RD-02**: la lógica de negocio vive en Domain y Application, nunca en los
   endpoints. En la capa Api solo se traduce HTTP a una llamada de caso de uso.
 - **RD-03**: Business.Application usa Core.Contracts para sus contratos externos.
   Business.Api también referencia AccessControl.Api para proteger sus rutas.
   Los proyectos del Core conservan la dependencia hacia sus contratos públicos.
-- **Dependencias de acceso entre módulos**: Permissions, Documents,
-  Notifications y Reports referencian AccessControl para autenticar al llamador
-  o integrar el filtro de acceso en sus capas correspondientes. Se mantiene
-  hasta que exista un `IAuthenticator` en `Core.Contracts`; el razonamiento
-  está en `docs/bitacoras/bitacora-asignacion-2.md`.
+- **Dependencias de acceso entre módulos**. Notifications.Api usa el contrato de
+  operación y puede compilar sin AccessControl.Api. Permissions, Documents,
+  Reports y Business conservan referencias a AccessControl en las capas que
+  todavía consumen sus tipos.
 - **RD-12**: cada pieza tiene su proyecto de pruebas en `Tests/` y corre sin
   levantar la API.
 - Un solo reloj inyectable `IClock` para todo el sistema (RD-11); ninguna clase
@@ -1696,6 +1694,18 @@ de uso), `Infrastructure` (PostgreSQL, migraciones, SMTP) y `Api` (endpoints).
 `PirryLedger.Host` es composición y nada más: arranca la aplicación, registra
 los módulos, lee la configuración obligatoria, fija la dirección de escucha con
 `PORT` y despacha los comandos de correo, atrasos y migración.
+
+La compilación aislada de Notificaciones se comprueba desde la raíz del
+repositorio.
+
+```powershell
+dotnet build Src/Core/PirryLedger.Core.Notifications/PirryLedger.Core.Notifications.Api/PirryLedger.Core.Notifications.Api.csproj --configuration Release --verbosity quiet
+```
+
+El grafo de proyectos restaurado contiene Core.Contracts, Notifications.Application
+y Notifications.Domain. La suite Release cubre los rechazos de acceso, la
+bandeja propia y los códigos de enrutamiento de las rutas protegidas.
+[ADR 036](docs/adr/036-shared-operation-authorization.md)
 
 ### Estructura del repositorio
 
@@ -2461,8 +2471,8 @@ no como número (ADR 010). Nunca contiene hashes, tokens ni `credentialVersion`.
 
 Sin `Authorization`, las rutas administrativas responden `401`. La exigencia de
 acceso se declara en un único punto en `RoleRequirements.cs`; cada ruta usa
-`ConAcceso(...)` y el servidor rechaza una ruta de negocio que no declare su
-operación.
+un metadato para identificar su operación. El servidor exige que cada ruta de
+aplicación declare su operación y pertenezca al grupo protegido.
 
 #### RF-CA-04 — todo usuario tiene exactamente un role
 

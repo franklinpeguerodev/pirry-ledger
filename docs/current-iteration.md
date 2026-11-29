@@ -1,6 +1,25 @@
-# Current iteration — Assignment 3: Audit and delegation
+# Current iteration — Operation metadata authorization
 
 ## Current work
+
+Franklin approved the alternative 2 plan on 2026-11-29, with one PR per
+feature and approval before starting the next feature. This branch starts from
+develop aab5fd1. PR 127 was closed without merging.
+
+- Branch: feature/operation-metadata-authorization.
+- Scope: group authorization in AccessControl, shared OperationMetadata,
+  Host and test composition, and the six Notifications API routes.
+- Sources: design-rules.md, access-control.md and notifications.md. Preserve
+  RD-01, RD-06 through RD-08, RD-12, RF-CA-05 and RF-CA-06.
+- Decision: ADR 036. Logbook: docs/bitacoras/bitacora-autorizacion-por-metadatos.md.
+- Acceptance: independent Notifications.Api build and dependency graph,
+  unchanged route operation and HTTP behavior, one session lookup for a
+  notification inbox read, rejection of ungrouped or undeclared application
+  routes, full Release suite and Docker acceptance evidence.
+- Later phases: Reports, Permissions and Documents. Each starts after
+  Franklin's approval. Billing participates in the common route registration.
+
+## Assignment 3 closure baseline
 
 Franklin authorized documentation corrections and atomic commits after the
 static comparison of c8cc3fa with production code. Current work on
