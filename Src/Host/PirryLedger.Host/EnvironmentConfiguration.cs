@@ -33,6 +33,8 @@ internal static class EnvironmentConfiguration
     public const string PortVariable = "PORT";
     public const string BaseUrlVariable = "PIRRY_LEDGER_PUBLIC_BASE_URL";
     public const string SessionHoursVariable = "PIRRY_LEDGER_SESSION_HOURS";
+    public const string ActivationTokenHoursVariable = "PIRRY_LEDGER_ACTIVATION_TOKEN_HOURS";
+    public const string RecoveryCodeHoursVariable = "PIRRY_LEDGER_RECOVERY_CODE_HOURS";
 
     // Primer administrador (ADR 002). El grupo se configura completo o se omite.
     public const string FirstAdminEmailVariable = "PIRRY_LEDGER_FIRST_ADMIN_EMAIL";

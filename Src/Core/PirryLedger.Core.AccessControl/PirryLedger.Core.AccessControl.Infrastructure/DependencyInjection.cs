@@ -19,7 +19,8 @@ public static class DependencyInjection
         this IServiceCollection services,
         string connectionString,
         string baseUrl,
-        TimeSpan sessionLifetime)
+        TimeSpan sessionLifetime,
+        TimeSpan recoveryLifetime)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
         ArgumentException.ThrowIfNullOrWhiteSpace(baseUrl);
@@ -108,9 +109,7 @@ public static class DependencyInjection
             provider.GetRequiredService<IRecoveryCodeRepository>(),
             provider.GetRequiredService<IEmailQueue>(),
             provider.GetRequiredService<IClock>(),
-            // ADR 014: la duracion vive en la capa Application para que el texto
-            // del correo y la fecha de vencimiento salgan del mismo valor.
-            RecoveryCodePolicy.Validity));
+            recoveryLifetime));
 
         // ADR 014: el contrato que consume la pieza de Permissions al aprobar un
         // ResetPassword. La implementacion es de esta pieza; Permissions solo ve

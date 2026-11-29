@@ -68,9 +68,14 @@ var baseUrl = ReadRequiredBaseUrl(builder.Configuration);
 var port = ReadRequiredPort(builder.Configuration);
 builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
 
+var nowUtc = clock.UtcNow;
 var sessionLifetime = ReadRequiredLifetime(
-    builder.Configuration, EnvironmentConfiguration.SessionHoursVariable, "la sesión", clock.UtcNow);
-builder.Services.AddAccessControl(connection, baseUrl, sessionLifetime);
+    builder.Configuration, EnvironmentConfiguration.SessionHoursVariable, "la sesión", nowUtc);
+var activationLifetime = ReadRequiredLifetime(
+    builder.Configuration, EnvironmentConfiguration.ActivationTokenHoursVariable, "el enlace de activación", nowUtc);
+var recoveryLifetime = ReadRequiredLifetime(
+    builder.Configuration, EnvironmentConfiguration.RecoveryCodeHoursVariable, "el código de recuperación", nowUtc);
+builder.Services.AddAccessControl(connection, baseUrl, sessionLifetime, recoveryLifetime);
 builder.Services.AddOperationRevalidation();
 builder.Services.AddNotifications(
     connection,
@@ -297,7 +302,7 @@ app.Use(AccessFilter.RequireDeclaredOperationAsync);
 app.UseMiddleware<PirryLedger.Core.AccessControl.Api.RequestRateLimitMiddleware>();
 
 var routes = app.MapAuthorizedRoutes();
-routes.MapAccessControl();
+routes.MapAccessControl(activationLifetime);
 routes.MapNotifications();
 routes.MapPermissions();
 routes.MapReports();
