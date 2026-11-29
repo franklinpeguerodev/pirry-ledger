@@ -17,9 +17,11 @@ internal sealed class MailKitEmailTransporter : IEmailTransporter
         _configuration = configuration;
     }
 
+    public bool IsConfigured => _configuration.IsConfigured;
+
     public async Task SendAsync(string recipient, string subject, string body, CancellationToken cancellationToken = default)
     {
-        if (!_configuration.IsConfigured)
+        if (!IsConfigured)
         {
             throw new EmailDeliveryException(
                 EmailQueueErrors.Configuration);
@@ -36,13 +38,7 @@ internal sealed class MailKitEmailTransporter : IEmailTransporter
                 TranslateSslMode(_configuration.SecurityMode),
                 cancellationToken);
 
-            // ADR 019: un servidor local sin credenciales no autentica. Antes
-            // se autenticaba siempre, y con Mailpit (usuario y contrasena
-            // vacios) el intento fallaba y el correo no salia nunca.
-            if (_configuration.HasCredentials)
-            {
-                await client.AuthenticateAsync(_configuration.User, _configuration.Password, cancellationToken);
-            }
+            await client.AuthenticateAsync(_configuration.User, _configuration.Password, cancellationToken);
 
             var message = new MimeMessage();
             message.From.Add(MailboxAddress.Parse(_configuration.From));

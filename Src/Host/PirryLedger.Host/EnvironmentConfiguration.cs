@@ -155,53 +155,29 @@ internal static class EnvironmentConfiguration
             limit);
     }
 
-    // Devuelve null y no lanza si no hay ninguna variable de Email definida. El
-    // emisor decide entonces que avisar, y las demas operaciones ni se enteran:
-    // encolar un Email no necesita servidor de Email (RF-NOT-08).
-    public static SmtpConfiguration? ReadSmtp(IConfiguration configuration)
+    // La API puede encolar con el envío deshabilitado (RF-NOT-08).
+    public static SmtpConfiguration ReadSmtp(IConfiguration configuration)
     {
-        var server = configuration[SmtpServerVariable];
-        var port = configuration[SmtpPortVariable];
-        var security = configuration[SmtpSecurityVariable];
-        var user = configuration[SmtpUserVariable];
-        var password = configuration[SmtpPasswordVariable];
-        var from = configuration[FromEmailVariable];
-
-        var anyDefined = !string.IsNullOrWhiteSpace(server) ||
-                        !string.IsNullOrWhiteSpace(user) ||
-                        !string.IsNullOrWhiteSpace(password) ||
-                        !string.IsNullOrWhiteSpace(from);
-
-        if (!anyDefined)
+        if (!int.TryParse(configuration[SmtpPortVariable], out var port) ||
+            ReadSecurityMode(configuration[SmtpSecurityVariable]) is not { } security)
         {
-            return null;
+            return SmtpConfiguration.Empty;
         }
 
         return new SmtpConfiguration(
-            server ?? string.Empty,
-            ReadPort(port),
-            ReadSecurityMode(security),
-            user ?? string.Empty,
-            password ?? string.Empty,
-            from ?? string.Empty);
+            configuration[SmtpServerVariable]?.Trim() ?? string.Empty,
+            port,
+            security,
+            configuration[SmtpUserVariable] ?? string.Empty,
+            configuration[SmtpPasswordVariable] ?? string.Empty,
+            configuration[FromEmailVariable]?.Trim() ?? string.Empty);
     }
 
-    private static int ReadPort(string? text)
-    {
-        var defaultPort = 587;
-
-        if (!int.TryParse(text, out var port) || port is < 1 or > 65535)
-        {
-            return defaultPort;
-        }
-
-        return port;
-    }
-
-    private static SslMode ReadSecurityMode(string? text) => text?.Trim().ToLowerInvariant() switch
+    private static SslMode? ReadSecurityMode(string? text) => text?.Trim().ToLowerInvariant() switch
     {
         "ninguno" or "none" => SslMode.None,
+        "starttls" => SslMode.StartTls,
         "ssl" or "sslsobretls" or "ssl_on_connect" => SslMode.Ssl,
-        _ => SslMode.StartTls,
+        _ => null,
     };
 }

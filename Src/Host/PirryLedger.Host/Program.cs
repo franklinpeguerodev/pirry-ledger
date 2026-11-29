@@ -71,7 +71,7 @@ builder.Services.AddAccessControl(connection, baseUrl);
 builder.Services.AddOperationRevalidation();
 builder.Services.AddNotifications(
     connection,
-    EnvironmentConfiguration.ReadSmtp(builder.Configuration) ?? SmtpConfiguration.Empty);
+    EnvironmentConfiguration.ReadSmtp(builder.Configuration));
 builder.Services.AddPermissions(connection);
 builder.Services.AddReports();
 
@@ -157,7 +157,7 @@ if (args.Any(argument => string.Equals(argument, ProcessNotificationsCommand, St
         var result = await scope.ServiceProvider.GetRequiredService<ProcessNotifications>().ExecuteAsync();
         PrintOverdueResult(result.Overdue);
         PrintEmailResult(result.Email);
-        if (result.Overdue.Failures > 0) Environment.ExitCode = 1;
+        if (result.Overdue.Failures > 0 || result.Email.SendingDisabled) Environment.ExitCode = 1;
     }
     catch (Exception)
     {
@@ -202,6 +202,7 @@ if (args.Any(argument => string.Equals(argument, SendMailCommand, StringComparis
     }
 
     PrintEmailResult(result);
+    if (result.SendingDisabled) Environment.ExitCode = 1;
     return;
 }
 
@@ -214,6 +215,12 @@ static void PrintOverdueResult(OverdueProcessingResult result)
 
 static void PrintEmailResult(ProcessingResult result)
 {
+    if (result.SendingDisabled)
+    {
+        Console.Error.WriteLine("El envío de correos está deshabilitado. Pide al administrador que revise el servicio de correo.");
+        return;
+    }
+
     if (result.AlreadyRunning)
     {
         Console.WriteLine("Ya hay un enviador de correos activo; esta ejecución no tomó mensajes.");

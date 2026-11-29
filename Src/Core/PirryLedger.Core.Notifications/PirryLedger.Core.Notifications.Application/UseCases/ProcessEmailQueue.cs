@@ -47,6 +47,11 @@ public sealed class ProcessEmailQueue
             throw new ArgumentOutOfRangeException(nameof(batch), "El lote debe ser mayor que cero.");
         }
 
+        if (!_transporter.IsConfigured)
+        {
+            return new ProcessingResult(0, 0, [], SendingDisabled: true);
+        }
+
         await using var lease = await _processingLock.TryAcquireAsync(cancellationToken);
         if (lease is null) return new ProcessingResult(0, 0, [], AlreadyRunning: true);
         await lease.VerifyAsync(cancellationToken);
