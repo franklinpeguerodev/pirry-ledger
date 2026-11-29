@@ -20,7 +20,8 @@ namespace PirryLedger.Business.Api;
 // tabla de RoleRequirements.
 public static class EndpointRegistration
 {
-    public static IEndpointRouteBuilder MapBusiness(this IEndpointRouteBuilder endpoints)
+    public static IEndpointRouteBuilder MapBusiness(
+        this IEndpointRouteBuilder endpoints, RequestRateLimitMetadata imageSyncRateLimit)
     {
         endpoints.MapBusinessDays();
         endpoints.MapDebts();
@@ -177,7 +178,7 @@ public static class EndpointRegistration
                 return Results.Ok(ProductImageSyncResponse.From(result));
             }))
         .WithMetadata(new OperationMetadata(Operation.SyncProductImages))
-        .WithMetadata(new RequestRateLimitMetadata(20, TimeSpan.FromMinutes(10)));
+        .WithMetadata(imageSyncRateLimit);
 
         // RF-NEG-02: emitir una factura. El borrador vive solo en el cliente, asi
         // que se guarda ya emitida. Responde 201 con la factura creada.

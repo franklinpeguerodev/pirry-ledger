@@ -40,7 +40,9 @@ internal sealed class ServidorDePruebasHttp : IAsyncDisposable
 
     private readonly WebApplication _app;
 
-    public ServidorDePruebasHttp(Action<IServiceCollection>? configure = null)
+    public ServidorDePruebasHttp(
+        Action<IServiceCollection>? configure = null,
+        RequestRateLimitMetadata? imageSyncRateLimit = null)
     {
         Clock = new RelojAvanzable(Instante);
 
@@ -118,7 +120,7 @@ internal sealed class ServidorDePruebasHttp : IAsyncDisposable
         _app.UseMiddleware<RequestRateLimitMiddleware>();
 
         var routes = _app.MapAuthorizedRoutes();
-        routes.MapBusiness();
+        routes.MapBusiness(imageSyncRateLimit ?? new RequestRateLimitMetadata(20, TimeSpan.FromMinutes(10)));
         PirryLedger.Core.Reports.Api.EndpointRegistration.MapReports(routes);
         PirryLedger.Core.Notifications.Api.EndpointRegistration.MapNotifications(routes);
 

@@ -35,6 +35,10 @@ internal static class EnvironmentConfiguration
     public const string SessionHoursVariable = "PIRRY_LEDGER_SESSION_HOURS";
     public const string ActivationTokenHoursVariable = "PIRRY_LEDGER_ACTIVATION_TOKEN_HOURS";
     public const string RecoveryCodeHoursVariable = "PIRRY_LEDGER_RECOVERY_CODE_HOURS";
+    public const string AuthEmailMaxRequestsVariable = "PIRRY_LEDGER_AUTH_EMAIL_MAX_REQUESTS";
+    public const string AuthEmailWindowMinutesVariable = "PIRRY_LEDGER_AUTH_EMAIL_WINDOW_MINUTES";
+    public const string ImageSyncMaxRequestsVariable = "PIRRY_LEDGER_IMAGE_SYNC_MAX_REQUESTS";
+    public const string ImageSyncWindowMinutesVariable = "PIRRY_LEDGER_IMAGE_SYNC_WINDOW_MINUTES";
 
     // Primer administrador (ADR 002). El grupo se configura completo o se omite.
     public const string FirstAdminEmailVariable = "PIRRY_LEDGER_FIRST_ADMIN_EMAIL";

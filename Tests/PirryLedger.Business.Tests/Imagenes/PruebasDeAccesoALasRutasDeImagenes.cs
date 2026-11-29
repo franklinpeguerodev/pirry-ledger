@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using PirryLedger.Business.Tests.Operaciones;
+using PirryLedger.Core.Contracts.Auth;
 
 namespace PirryLedger.Business.Tests.Imagenes;
 
@@ -190,6 +191,32 @@ public sealed class PruebasDeAccesoALasRutasDeImagenes
 
         var firmado = Assert.Single(servidor.Store.Signed);
         Assert.Equal("image/jpeg", firmado.ContentType);
+    }
+
+    [Fact]
+    public async Task ElLimiteConfiguradoImpideFirmarOtraImagenHastaElFinalDeLaVentana()
+    {
+        var ventana = TimeSpan.FromMinutes(2);
+        await using var servidor = new ServidorDePruebasHttp(imageSyncRateLimit: new RequestRateLimitMetadata(1, ventana));
+        var producto = servidor.CrearProducto();
+        using var subida = await servidor.Cliente.SendAsync(
+            PeticionDeSubida(producto.Id, FormularioConJpeg(), servidor.TokenDeAdministrator()));
+        Assert.Equal(HttpStatusCode.OK, subida.StatusCode);
+        var token = servidor.TokenDeStandard();
+        using var primera = await servidor.Cliente.SendAsync(PeticionDeSincronizacion(token));
+        Assert.Equal(HttpStatusCode.OK, primera.StatusCode);
+        var firmasAceptadas = servidor.Store.Signed.Count;
+
+        using var rechazo = await servidor.Cliente.SendAsync(PeticionDeSincronizacion(token));
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, rechazo.StatusCode);
+        Assert.Equal(ventana, rechazo.Headers.RetryAfter?.Delta);
+        Assert.Equal(firmasAceptadas, servidor.Store.Signed.Count);
+
+        servidor.Clock.Advance(ventana);
+        using var siguiente = await servidor.Cliente.SendAsync(PeticionDeSincronizacion(token));
+        Assert.Equal(HttpStatusCode.OK, siguiente.StatusCode);
+        Assert.Equal(firmasAceptadas + 1, servidor.Store.Signed.Count);
     }
 
     [Fact]

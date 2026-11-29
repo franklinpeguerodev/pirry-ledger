@@ -15,7 +15,10 @@ namespace PirryLedger.Core.AccessControl.Api;
 // esta capa (RD-02).
 public static class EndpointRegistration
 {
-    public static IEndpointRouteBuilder MapAccessControl(this IEndpointRouteBuilder endpoints, TimeSpan activationLifetime)
+    public static IEndpointRouteBuilder MapAccessControl(
+        this IEndpointRouteBuilder endpoints,
+        TimeSpan activationLifetime,
+        RequestRateLimitMetadata authEmailRateLimit)
     {
         // RF-CA-16: abrir el enlace activa la cuenta.
         endpoints.MapGet("/activate", async (
@@ -64,7 +67,7 @@ public static class EndpointRegistration
         .WithAccess(Operation.ResendActivation)
         // RF-CA-09: este endpoint manda un correo a una direccion que elige el
         // cliente. Sin limite, se puede usar para inundar un buzon.
-        .RequireRequestRateLimit(RequestRateLimit.ActivationResend);
+        .RequireRequestRateLimit(authEmailRateLimit);
 
         endpoints.MapPost("/api/auth/recovery", async (
             PasswordRecoveryRequest request,
@@ -77,7 +80,7 @@ public static class EndpointRegistration
         .WithAccess(Operation.RequestRecovery)
         // RF-CA-09: mismo motivo que el reenvio, y ademas cada solicitud de un
         // Standard crea una solicitud de permiso pendiente.
-        .RequireRequestRateLimit(RequestRateLimit.PasswordRecovery);
+        .RequireRequestRateLimit(authEmailRateLimit);
 
         endpoints.MapPost("/api/auth/reset-password", async (
             ResetPasswordRequest request,

@@ -220,9 +220,9 @@ public class PruebasDelPuntoUnicoDeAcceso
         var routes = app.MapAuthorizedRoutes();
 
         PirryLedger.Core.Reports.Api.EndpointRegistration.MapReports(routes);
-        routes.MapAccessControl(TimeSpan.FromHours(24));
+        routes.MapAccessControl(TimeSpan.FromHours(24), new RequestRateLimitMetadata(5, TimeSpan.FromMinutes(10)));
         routes.MapPermissions();
-        routes.MapBusiness();
+        routes.MapBusiness(new RequestRateLimitMetadata(20, TimeSpan.FromMinutes(10)));
         routes.MapDocuments();
         PirryLedger.Core.Notifications.Api.EndpointRegistration.MapNotifications(routes);
 
