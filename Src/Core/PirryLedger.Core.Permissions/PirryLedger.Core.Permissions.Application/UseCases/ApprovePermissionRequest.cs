@@ -1,7 +1,6 @@
 using PirryLedger.Core.Contracts.Notifications;
 using PirryLedger.Core.Contracts.Persistence;
 using System.Transactions;
-using PirryLedger.Core.AccessControl.Application;
 using PirryLedger.Core.Contracts.Auth;
 using PirryLedger.Core.Contracts.Permissions;
 using PirryLedger.Core.Contracts.Time;
@@ -29,7 +28,7 @@ public sealed class ApprovePermissionRequest
 
     private readonly IPermissionRequestRepository _requests;
     private readonly IPermissionGrantRepository _grants;
-    private readonly Authenticate _authenticate;
+    private readonly ICurrentOperationAuthorization _authorization;
     private readonly IPasswordResetIssuer _passwordResetIssuer;
     private readonly IClock _clock;
     private readonly IApprovedInvoiceCancellation? _invoiceCancellation;
@@ -37,7 +36,7 @@ public sealed class ApprovePermissionRequest
     public ApprovePermissionRequest(
         IPermissionRequestRepository requests,
         IPermissionGrantRepository grants,
-        Authenticate authenticate,
+        ICurrentOperationAuthorization authorization,
         IPasswordResetIssuer passwordResetIssuer,
         IClock clock,
         IApprovedInvoiceCancellation? invoiceCancellation = null,
@@ -45,7 +44,7 @@ public sealed class ApprovePermissionRequest
     {
         _requests = requests;
         _grants = grants;
-        _authenticate = authenticate;
+        _authorization = authorization;
         _passwordResetIssuer = passwordResetIssuer;
         _clock = clock;
         _notifications = notifications;
@@ -54,18 +53,17 @@ public sealed class ApprovePermissionRequest
     }
 
     public async Task ExecuteAsync(
-        string plainToken,
         Guid requestId,
         CancellationToken cancellationToken = default)
     {
         if (_transaction is null)
         {
-            await ExecuteCoreAsync(plainToken, requestId, cancellationToken);
+            await ExecuteCoreAsync(requestId, cancellationToken);
             return;
         }
         var resolved = await _transaction.ExecuteAsync(async () =>
         {
-            await ExecuteCoreAsync(plainToken, requestId, cancellationToken);
+            await ExecuteCoreAsync(requestId, cancellationToken);
             return await _requests.FindByIdAsync(requestId, cancellationToken);
         }, cancellationToken);
         // ADR 014: emisión de recuperación conserva su flujo posterior a aprobación.
@@ -74,17 +72,10 @@ public sealed class ApprovePermissionRequest
     }
 
     private async Task ExecuteCoreAsync(
-        string plainToken,
         Guid requestId,
         CancellationToken cancellationToken = default)
     {
-        // La authorization de role la aplica el filtro antes de llegar aqui.
-        // Aun asi, Authenticate es quien resuelve el token: nos da el caller
-        // y garantiza que la sesion es valida.
-        var caller = await _authenticate.ExecuteWithRoleAsync(
-            plainToken,
-            RoleRequirements.RequiredRole(Operation.ApprovePermissionRequest),
-            cancellationToken);
+        var caller = await _authorization.RevalidateAsync(Operation.ApprovePermissionRequest, cancellationToken);
 
         using var transaction = _transaction is null ? new TransactionScope(TransactionScopeAsyncFlowOption.Enabled) : null;
         var request = await _requests.FindByIdAsync(requestId, cancellationToken);

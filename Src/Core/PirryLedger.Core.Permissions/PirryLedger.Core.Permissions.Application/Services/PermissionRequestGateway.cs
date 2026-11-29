@@ -1,4 +1,5 @@
 using PirryLedger.Core.Contracts.Notifications;
+using PirryLedger.Core.Contracts.Auth;
 using PirryLedger.Core.Contracts.Persistence;
 using PirryLedger.Core.Contracts.Permissions;
 using PirryLedger.Core.Contracts.Time;
@@ -21,15 +22,18 @@ public sealed class PermissionRequestGateway : IPermissionRequestGateway
     private readonly IPermissionRequestRepository _requests;
     private readonly IPermissionAuthority _permissions;
     private readonly IClock _clock;
+    private readonly IBranchDirectory _branches;
 
     public PermissionRequestGateway(
         IPermissionRequestRepository requests,
         IPermissionAuthority permissions,
+        IBranchDirectory branches,
         IClock clock,
         INotificationPublisher? notifications = null, IApplicationTransaction? transaction = null, INotificationRecipientDirectory? directory = null)
     {
         _requests = requests;
         _permissions = permissions;
+        _branches = branches;
         _clock = clock;
         _notifications = notifications;
         _transaction = transaction;
@@ -77,10 +81,11 @@ public sealed class PermissionRequestGateway : IPermissionRequestGateway
         if (requester is null)
             throw new ArgumentException("El solicitante no está activo.", nameof(requesterId));
 
+        var branchId = await PermissionRequestBranch.ResolveAsync(_branches, requester.IsAdministrator, requester.BranchId, cancellationToken);
         var request = PermissionRequest.Create(
             requesterId,
             permissionName,
-            _clock.UtcNow, PermissionRequestBranch.Resolve(requester.IsAdministrator, requester.BranchId));
+            _clock.UtcNow, branchId);
 
         await _requests.SaveAsync(request, cancellationToken);
         if (_notifications is not null)

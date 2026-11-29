@@ -1,5 +1,6 @@
 using PirryLedger.Core.AccessControl.Domain.Entities;
 using PirryLedger.Core.AccessControl.Domain.Enums;
+using PirryLedger.Core.Contracts.Auth;
 using PirryLedger.Core.Contracts.Permissions;
 using PirryLedger.Core.Contracts.Time;
 
@@ -120,8 +121,43 @@ public sealed class Authenticate
         return new AuthenticatedUser(user.Id, user.Name, user.Email, user.Role, user.BranchId);
     }
 
+    public Task<OperationCaller> AuthorizeOperationAsync(
+        string plainToken, Operation operation, CancellationToken cancellationToken = default) =>
+        AuthorizeOperationAsync(plainToken, operation, cancellationToken, readCurrent: false);
+
+    public Task<OperationCaller> RevalidateOperationAsync(
+        string plainToken, Operation operation, CancellationToken cancellationToken = default) =>
+        AuthorizeOperationAsync(plainToken, operation, cancellationToken, readCurrent: true);
+
+    private async Task<OperationCaller> AuthorizeOperationAsync(
+        string plainToken,
+        Operation operation,
+        CancellationToken cancellationToken,
+        bool readCurrent)
+    {
+        var user = await ValidateAsync(plainToken, cancellationToken, readCurrent);
+        switch (RoleRequirements.RequiredLevel(operation))
+        {
+            case AccessLevel.AnySession:
+                break;
+            case AccessLevel.Standard:
+            case AccessLevel.Administrator:
+                if (user.Role != RoleRequirements.RequiredRole(operation))
+                    throw new InsufficientRoleException();
+                break;
+            case AccessLevel.Permission:
+                if (!await _permissions.UserHasPermissionAsync(user.Id, RoleRequirements.RequiredPermission(operation), cancellationToken))
+                    throw new InsufficientPermissionException();
+                break;
+            default:
+                throw new InsufficientRoleException();
+        }
+
+        return new OperationCaller(user.Id, user.Name, user.BranchId, user.Role == Role.Administrator);
+    }
+
     // El nucleo: las cinco condiciones, en un solo metodo. Todo lo demas lo llama.
-    private async Task<User> ValidateAsync(string plainToken, CancellationToken cancellationToken)
+    private async Task<User> ValidateAsync(string plainToken, CancellationToken cancellationToken, bool readCurrent = false)
     {
         // RD-07: una cabecera vacia o corrupta es un 401, no una excepcion sin
         // manejar.
@@ -132,14 +168,18 @@ public sealed class Authenticate
 
         var hash = SessionTokenGenerator.CalculateHash(plainToken.Trim());
 
-        var session = await _sessions.FindByHashAsync(hash, cancellationToken);
+        var session = readCurrent
+            ? await _sessions.FindCurrentByHashAsync(hash, cancellationToken)
+            : await _sessions.FindByHashAsync(hash, cancellationToken);
 
         if (session is null)
         {
             throw new InvalidSessionException();
         }
 
-        var user = await _users.FindByIdAsync(session.UserId, cancellationToken);
+        var user = readCurrent
+            ? await _users.FindCurrentByIdAsync(session.UserId, cancellationToken)
+            : await _users.FindByIdAsync(session.UserId, cancellationToken);
 
         if (user is null)
         {

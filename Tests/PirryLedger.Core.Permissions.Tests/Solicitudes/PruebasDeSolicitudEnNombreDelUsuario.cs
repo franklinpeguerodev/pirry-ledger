@@ -17,7 +17,7 @@ public sealed class PruebasDeSolicitudEnNombreDelUsuario
         out FakePermissionAuthority authority)
     {
         authority = new FakePermissionAuthority(PermissionCatalogKnown());
-        return new PermissionRequestGateway(requests, authority, new FakeClock(Ahora), directory: new Directorio());
+        return new PermissionRequestGateway(requests, authority, new DirectorioDePermisos(), new FakeClock(Ahora), directory: new Directorio());
     }
 
     private sealed class Directorio(Guid? branch = null, bool asignada = true) : INotificationRecipientDirectory
@@ -37,7 +37,7 @@ public sealed class PruebasDeSolicitudEnNombreDelUsuario
         var requests = new FakePermissionRequestRepository();
         var directory = new Directorio(value is null ? null : Guid.Parse(value), value is not null);
         var gateway = new PermissionRequestGateway(requests, new FakePermissionAuthority(PermissionCatalogKnown()),
-            new FakeClock(Ahora), directory: directory);
+            new DirectorioDePermisos(), new FakeClock(Ahora), directory: directory);
 
         await Assert.ThrowsAsync<PirryLedger.Core.Permissions.Application.Exceptions.PermissionRequestRejectedException>(
             () => gateway.RequestAsync(Guid.NewGuid(), "ViewSalesSummary"));

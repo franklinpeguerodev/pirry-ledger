@@ -23,10 +23,8 @@ namespace PirryLedger.Core.AccessControl.Api;
 // sin traza de pila, sin ruta de fichero, sin consulta SQL y sin la cabecera
 // Authorization del cliente (RD-07, RD-08).
 //
-// Vive en la pieza de AccessControl porque es la pieza que ya define el
-// formato de error (ErrorResponse) y el filtro de acceso (AccessFilter), y
-// porque Permissions usa las dos. El Host solo lo registra: el Host es
-// composicion y no decide reglas.
+// AccessControl define el formato de error y los rechazos de autorización.
+// El Host registra el middleware como parte de la composición.
 public static class ApiErrorHandling
 {
     // Los mensajes no dicen nada del interior: ni el tipo que se esperaba, ni
@@ -74,6 +72,10 @@ public static class ApiErrorHandling
             // Fallo de programacion: una operacion en la tabla sin nivel de
             // acceso valido.
             await WriteErrorAsync(context, StatusCodes.Status500InternalServerError, UnexpectedMessage);
+        }
+        catch (OperationRevalidationDeniedException error)
+        {
+            await WriteErrorAsync(context, error.StatusCode, error.Message);
         }
         catch (Exception error)
         {

@@ -1,6 +1,21 @@
-# Current iteration — Reports API decoupling
+# Current iteration — Permissions decoupling
 
 ## Current work
+
+Franklin authorized the Permissions phase after PR 129. The branch
+feature/decouple-permissions starts from develop f0dbc7e.
+
+- Scope: Permissions API, Application and composition, request-bound
+  revalidation and branch directory lookup. ADR 037 records Franklin's choice.
+- Sources: design-rules.md, access-control.md and permissions.md.
+- Acceptance: six routes keep their declared operations and authorization.
+  Revalidation rejects revoked sessions and different operations before writes.
+  Keep self-resolution, permission grants and the Billing gateway behavior.
+  Verify independent projects, the Release suite and Docker.
+- Logbook: docs/bitacoras/bitacora-desacoplamiento-permisos.md.
+- Next phase: Documents requires Franklin's authorization after this PR.
+
+## Reports API decoupling baseline
 
 Franklin approved continuing the plan after PR 128. The Reports branch
 feature/decouple-reports-api starts from develop b1be57e, which includes PR 128.
