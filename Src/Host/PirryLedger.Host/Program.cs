@@ -13,6 +13,8 @@ using PirryLedger.Core.Documents.Infrastructure;
 using PirryLedger.Core.Documents.Infrastructure.Storage;
 using PirryLedger.Business.Infrastructure;
 using PirryLedger.Business.Api;
+using PirryLedger.Business.Application;
+using System.Globalization;
 // Host: composicion y arranque. Sin logica de negocio (RD-02) y sin controllers:
 // cada pieza expone los suyos (RD-01).
 using DotNetEnv;
@@ -82,13 +84,15 @@ var authEmailRateLimit = ReadRequiredRateLimit(
 var imageSyncRateLimit = ReadRequiredRateLimit(
     builder.Configuration, EnvironmentConfiguration.ImageSyncMaxRequestsVariable,
     EnvironmentConfiguration.ImageSyncWindowMinutesVariable, "la sincronización de imágenes");
+var businessZone = ReadRequiredBusinessZone(builder.Configuration);
+var businessDayCalendar = new BusinessDayCalendar(businessZone, ReadRequiredBusinessDayCutoff(builder.Configuration));
 builder.Services.AddAccessControl(connection, baseUrl, sessionLifetime, recoveryLifetime);
 builder.Services.AddOperationRevalidation();
 builder.Services.AddNotifications(
     connection,
     EnvironmentConfiguration.ReadSmtp(builder.Configuration));
 builder.Services.AddPermissions(connection);
-builder.Services.AddReports();
+builder.Services.AddReports(businessZone);
 
 // Almacenamiento de imagenes (ADR 015). Las siete variables son obligatorias:
 // si falta una, la aplicacion indica que hay que revisar las imagenes. Se lee antes de
@@ -124,7 +128,7 @@ builder.Services.Configure<FormOptions>(options =>
     options.MultipartBodyLengthLimit = Math.Max(imageStorage.MaxBytes, documentUpload.MaxBytes) + (64 * 1024);
 });
 
-builder.Services.AddBusiness(connection, imageStorage);
+builder.Services.AddBusiness(connection, imageStorage, businessDayCalendar);
 
 // Manejador de documentos (RF-DOC-01..04, ADR 017). La configuracion del
 // almacenamiento es opcional: si falta, la aplicacion arranca y las operaciones
@@ -443,6 +447,31 @@ static RequestRateLimitMetadata ReadRequiredRateLimit(
     }
 
     return new RequestRateLimitMetadata(maximum, TimeSpan.FromMinutes(minutes));
+}
+
+static TimeZoneInfo ReadRequiredBusinessZone(IConfiguration configuration)
+{
+    var id = configuration[EnvironmentConfiguration.BusinessTimeZoneVariable]?.Trim() ?? string.Empty;
+    if (!TimeZoneInfo.TryFindSystemTimeZoneById(id, out var zone) ||
+        !zone.HasIanaId)
+    {
+        Console.Error.WriteLine("Para iniciar el servicio, indica una zona horaria IANA válida para el negocio.");
+        Environment.Exit(1);
+    }
+
+    return zone;
+}
+
+static TimeOnly ReadRequiredBusinessDayCutoff(IConfiguration configuration)
+{
+    if (!TimeOnly.TryParseExact(configuration[EnvironmentConfiguration.BusinessDayCutoffVariable],
+            "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var cutoff))
+    {
+        Console.Error.WriteLine("Para iniciar el servicio, indica la hora local de corte de la jornada en formato HH:mm de 24 horas.");
+        Environment.Exit(1);
+    }
+
+    return cutoff;
 }
 
 static int ReadRequiredPort(IConfiguration configuration)

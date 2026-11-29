@@ -6,11 +6,19 @@
 - **Decide:** Franklin, alternativas 1A, 2A, 3A, 5A y 6A.
   La decisión 4A fue sustituida por sucursal obligatoria en PR 112.
 
+## Enmienda autorizada por Franklin (2026-11-29)
+
+Reports interpreta las fechas de solicitudes con la zona del negocio vigente
+en el Host al momento de la consulta. Una nueva zona puede mover al día
+contiguo un evento cercano a medianoche. Los reportes que agrupan por jornada
+usan su fecha comercial guardada. Cada límite del período se convierte a UTC
+antes de consultar a Permissions.
+
 ## Contexto
 
 El Administrador consulta solicitudes creadas en un período según su estado
 actual. Se requieren cuatro estados con cero, desglose por sucursal y total
-general. La fecha calendario de solicitud se interpreta en hora de RD.
+general. La fecha calendario de solicitud se interpreta en la zona del negocio.
 
 ## Decisión
 

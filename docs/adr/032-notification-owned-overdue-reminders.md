@@ -5,6 +5,13 @@
 - **Requisitos:** RF-NOT-03, RF-NOT-07, RF-NOT-08, RF-NOT-09, RF-NOT-12, RD-03, RD-09, RD-11
 - **Decide:** Franklin. **Redacta:** el agente, con autorización expresa.
 
+## Enmienda autorizada por Franklin (2026-11-29)
+
+Billing consulta las jornadas abiertas cuyo corte UTC persistido ya llegó.
+El candidato usa ese corte como fecha de vencimiento y la revalidación
+vuelve a comparar el mismo dato antes de publicar o enviar. Notifications
+mantiene la clave única por tipo y origen.
+
 ## Contexto
 
 Transferencias pendientes durante más de cuatro días y jornadas abiertas al
@@ -40,8 +47,8 @@ ni la cola SMTP. Cancelación de ejecución sí se propaga.
 
 Transferencias: estrictamente más de 96 horas desde registro, tanto venta como
 abono, todavía pendientes y factura no anulada. Una solicitud de anulación
-pendiente no las excluye. Jornadas: abiertas desde el límite de las 16:00 RD
-del día siguiente a su fecha inicial. El reloj se captura por revisión en UTC.
+pendiente no las excluye. Jornadas abiertas entran en la revisión cuando
+llega su corte guardado. El reloj se captura por revisión en UTC.
 No se modifican estados, importes, emisión, jornada, ni cierre del negocio.
 
 Antes de reclamar un correo notificable de atraso se revalida su caso por el

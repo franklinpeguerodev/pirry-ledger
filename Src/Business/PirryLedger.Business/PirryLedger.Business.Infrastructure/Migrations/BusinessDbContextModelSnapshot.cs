@@ -40,6 +40,10 @@ namespace PirryLedger.Business.Infrastructure.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_open");
 
+                    b.Property<DateTime>("IssueDeadlineUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("issue_deadline_utc");
+
                     b.Property<DateTime?>("LastClosedAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_closed_at_utc");

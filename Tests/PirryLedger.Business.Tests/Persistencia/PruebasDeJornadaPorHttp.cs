@@ -32,6 +32,7 @@ public sealed class PruebasDeJornadaPorHttp
             services.AddScoped<IInvoiceRepository, InvoiceRepository>();
             services.AddSingleton<IBusinessDayRepository>(days);
             services.AddSingleton<IPendingInvoiceCancellations>(new PruebasDeCasosDeJornada.Pendientes());
+            services.AddSingleton(CalendarioDePrueba.Predeterminado);
             services.AddScoped<ManageBusinessDays>();
             services.AddScoped<IssueInvoice>();
             services.AddScoped<CollectInvoicePayment>();

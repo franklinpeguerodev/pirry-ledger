@@ -10,7 +10,8 @@ using PirryLedger.Core.Contracts.Notifications;
 namespace PirryLedger.Business.Application.UseCases;
 
 public sealed class ManageBusinessDays(IBusinessDayRepository days, IBranchScopeAccessor scope,
-    IPendingInvoiceCancellations cancellations, IClock clock, INotificationPublisher? notifications = null)
+    IPendingInvoiceCancellations cancellations, IClock clock, BusinessDayCalendar calendar,
+    INotificationPublisher? notifications = null)
 {
     public Task<BusinessDay?> CurrentAsync(Guid branch, CancellationToken ct = default)
     {
@@ -25,7 +26,7 @@ public sealed class ManageBusinessDays(IBusinessDayRepository days, IBranchScope
             var now = clock.UtcNow;
             if (day is null || (!day.IsOpen && now >= day.IssueDeadlineUtc))
             {
-                day = BusinessDay.Open(branch, now);
+                day = calendar.OpenDay(branch, now);
                 await days.AddAsync(day, ct);
             }
             day.EnsureCanIssue(now);
