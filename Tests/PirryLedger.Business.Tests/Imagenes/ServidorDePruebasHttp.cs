@@ -116,9 +116,10 @@ internal sealed class ServidorDePruebasHttp : IAsyncDisposable
         _app.Use(AccessFilter.RequireDeclaredOperationAsync);
         _app.UseMiddleware<RequestRateLimitMiddleware>();
 
-        _app.MapBusiness();
-        PirryLedger.Core.Reports.Api.EndpointRegistration.MapReports(_app);
-        PirryLedger.Core.Notifications.Api.EndpointRegistration.MapNotifications(_app);
+        var routes = _app.MapAuthorizedRoutes();
+        routes.MapBusiness();
+        PirryLedger.Core.Reports.Api.EndpointRegistration.MapReports(routes);
+        PirryLedger.Core.Notifications.Api.EndpointRegistration.MapNotifications(routes);
 
         _app.StartAsync().GetAwaiter().GetResult();
 

@@ -245,7 +245,7 @@ static void PrintEmailResult(ProcessingResult result)
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    app.MapOpenApi().AllowInfrastructureRoute();
 }
 
 // El proxy de Render termina TLS y reenvía por HTTP a Kestrel.
@@ -262,9 +262,8 @@ if (app.Environment.IsDevelopment())
 app.UseRouting();
 app.Use(ApiErrorHandling.HandleErrorsAsync);
 
-// RF-CA-05: una ruta de negocio sin ConAcceso no se ejecuta. Va despues del
-// enrutado (para que endpoint ya este resuelto) y antes de los endpoints.
-app.Use(PirryLedger.Core.AccessControl.Api.AccessFilter.RequireDeclaredOperationAsync);
+// RF-CA-05: toda ruta de negocio declara su operación y pertenece al grupo protegido.
+app.Use(AccessFilter.RequireDeclaredOperationAsync);
 
 // RF-CA-09: limite de solicitudes por IP en los flujos que mandan correo. Va
 // despues del enrutado porque lee el RequestRateLimitMetadata del endpoint
@@ -272,12 +271,13 @@ app.Use(PirryLedger.Core.AccessControl.Api.AccessFilter.RequireDeclaredOperation
 // se sabe que la peticion se rechaza.
 app.UseMiddleware<PirryLedger.Core.AccessControl.Api.RequestRateLimitMiddleware>();
 
-app.MapAccessControl();
-app.MapNotifications();
-app.MapPermissions();
-app.MapReports();
-app.MapBusiness();
-app.MapDocuments();
+var routes = app.MapAuthorizedRoutes();
+routes.MapAccessControl();
+routes.MapNotifications();
+routes.MapPermissions();
+routes.MapReports();
+routes.MapBusiness();
+routes.MapDocuments();
 
 app.Run();
 

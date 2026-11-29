@@ -11,27 +11,25 @@ namespace PirryLedger.Core.AccessControl.Api;
 
 // RF-CA-05: lo que hace que la tabla sea la fuente de verdad.
 //
-// El endpoint se registra diciendo QUE operacion es (WithAccess) y no quien puede
-// usarla. El filtro es quien va a la tabla a averiguarlo. Asi el endpoint no
-// repite la exigencia, y una ruta sin declarar no se abre.
-//
-// Por que un filtro y no un if en cada endpoint: un if obligaria a repetir el
-// mismo esquema en cada ruta y bastaria con olvidar uno. Ademas, el filtro se
-// anade DENTRO de WithAccess, asi que es imposible declarar una operacion y no
-// pasar por el filtro.
+// Cada endpoint declara su operación. El filtro del grupo consulta la tabla
+// y aplica la política antes de ejecutar el manejador.
 public static class AccessFilter
 {
-    // Registra la ruta declarando que operacion es. El endpoint no dice nada mas
-    // sobre acceso: eso sale de RoleRequirements.
+    public static RouteGroupBuilder MapAuthorizedRoutes(this IEndpointRouteBuilder endpoints)
+    {
+        var group = endpoints.MapGroup(string.Empty);
+        group.WithMetadata(new AuthorizedRouteMetadata());
+        group.AddEndpointFilter(ApplyAsync);
+        return group;
+    }
+
+    public static void AllowInfrastructureRoute(this IEndpointConventionBuilder builder) =>
+        builder.WithMetadata(new InfrastructureRouteMetadata());
+
+    // Conserva la declaración de los módulos que todavía llaman a WithAccess.
     public static RouteHandlerBuilder WithAccess(
         this RouteHandlerBuilder builder,
-        Operation operation)
-    {
-        builder.Add(b => b.Metadata.Add(new OperationMetadata(operation)));
-        builder.AddEndpointFilter(ApplyAsync);
-
-        return builder;
-    }
+        Operation operation) => builder.WithMetadata(new OperationMetadata(operation));
 
     // El filtro. Se ejecuta antes que el codigo del endpoint, de modo que un
     // rechazo de role ocurre en el SERVIDOR (RD-06) sin llegar a la logica.
@@ -194,9 +192,8 @@ public static class AccessFilter
     // El middleware que convierte "una ruta sin declarar no se abre" en algo que
     // se cumple en cada peticion, y no solo en una prueba.
     //
-    // El filtro protege las rutas que se declararon. Este cubre el otro lado: si
-    // alguien anade un MapGet y olvida el WithAccess, el filtro no esta y la ruta
-    // se abriria sin comprobar nada. Aqui se rechaza antes de ejecutar la logica.
+    // La ruta debe declarar una operación y pertenecer al grupo protegido.
+    // El rechazo ocurre antes de ejecutar el manejador.
     //
     // Por que lanza y no devuelve 403: es un fallo de programacion, no una
     // peticion invalida. Un 403 diria al cliente que su credencial es la que no
@@ -205,16 +202,6 @@ public static class AccessFilter
         HttpContext context,
         RequestDelegate next)
     {
-        var endpoint = context.GetEndpoint();
-
-        // Sin endpoint resuelto no hay ruta que ejecutar. Y las que no son de
-        // negocio (OpenApi) se dejan pasar: no tienen operacion de negocio.
-        if (endpoint is null || !IsBusinessRoute(context.Request.Path))
-        {
-            await next(context);
-            return;
-        }
-
         // Un endpoint sin OperationMetadata puede ser una respuesta del propio
         // framework y no una ruta nuestra: cuando el Content-Type de la
         // peticion no es el que la ruta admite, el enrutador selecciona un
@@ -224,28 +211,29 @@ public static class AccessFilter
         // y no declaran operacion porque no la tienen: se dejan pasar para que
         // el framework conteste con su status. Antes esto devolvia un 500 con
         // un mensaje que culpaba al cliente de algo que no habia hecho.
-        if (endpoint is not RouteEndpoint)
+        if (context.GetEndpoint() is not RouteEndpoint endpoint)
         {
             await next(context);
             return;
         }
 
-        if (endpoint.Metadata.GetMetadata<OperationMetadata>() is null)
+        var operation = endpoint.Metadata.GetMetadata<OperationMetadata>();
+        var belongsToGroup = endpoint.Metadata.GetMetadata<AuthorizedRouteMetadata>() is not null;
+
+        // La excepción de infraestructura se declara al registrar OpenAPI.
+        var isInfrastructure = endpoint.Metadata.GetMetadata<InfrastructureRouteMetadata>() is not null;
+        if (!isInfrastructure || belongsToGroup || operation is not null)
         {
-            throw new OperationNotDeclaredException(
-                endpoint.DisplayName ?? "(ruta sin nombre)");
+            var route = endpoint.DisplayName ?? "(ruta sin nombre)";
+            if (operation is null)
+                throw new OperationNotDeclaredException(route);
+
+            if (!belongsToGroup)
+                throw new InvalidOperationException($"La ruta {route} está fuera del grupo de autorización.");
         }
 
         await next(context);
     }
-
-    // Heuristica explicita: las rutas de negocio son las que expone este modulo.
-    // Se escribe aqui en vez de inventar un marcador en cada ruta para que el
-    // nucleo no dependa de las rutas de OpenApi.
-    private static bool IsBusinessRoute(PathString path) =>
-        path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase)
-        || path.Equals("/me", StringComparison.OrdinalIgnoreCase)
-        || path.StartsWithSegments("/activate", StringComparison.OrdinalIgnoreCase);
 
     private static string? ReadToken(HttpContext context)
     {
@@ -281,13 +269,8 @@ public static class AccessFilter
                 ? StatusCodes.Status403Forbidden
                 : StatusCodes.Status401Unauthorized);
 
-    // Metadato: dice que operacion es la ruta. Vive en la lista de metadatos del
-    // endpoint para que la prueba que recorre las rutas reales del Host lo pueda
-    // leer y compararlo con la tabla.
-    public sealed class OperationMetadata(Operation operation)
-    {
-        public Operation Operation { get; } = operation;
-    }
+    private sealed class AuthorizedRouteMetadata { }
+    private sealed class InfrastructureRouteMetadata { }
 }
 
 // Distinta de OperationWithoutRoleRequirementException a proposito: una es "esta

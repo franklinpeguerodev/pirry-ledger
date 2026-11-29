@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Runtime.CompilerServices;
+using System.Text;
 using Microsoft.Extensions.DependencyInjection;
 using PirryLedger.Business.Tests.Imagenes;
 using PirryLedger.Core.Notifications.Application;
@@ -19,19 +21,31 @@ public sealed class PruebasDeAccesoANotificaciones
     [InlineData("POST", "/api/notifications/00000000-0000-0000-0000-000000000001/read")]
     public async Task CadaRutaSinSesionResponde401(string method, string path)
     {
-        await using var server = new ServidorDePruebasHttp(services =>
-        {
-            // El rechazo debe ocurrir antes de usar estas instancias.
-            services.AddSingleton((InspectEmailQueue)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(InspectEmailQueue)));
-            services.AddSingleton((ManageNotificationInbox)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(ManageNotificationInbox)));
-            services.AddSingleton((ManageNotificationPreference)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(ManageNotificationPreference)));
-        });
+        await using var server = new ServidorDePruebasHttp(RegistrarCasosSinEjecutar);
         using var request = new HttpRequestMessage(new HttpMethod(method), path);
         if (method == "PUT") request.Content = JsonContent.Create(new { emailEnabled = false });
 
         using var response = await server.Cliente.SendAsync(request);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("PUT", "application/json", "{", HttpStatusCode.BadRequest)]
+    [InlineData("PUT", "text/plain", "texto", HttpStatusCode.UnsupportedMediaType)]
+    [InlineData("DELETE", "application/json", "{}", HttpStatusCode.MethodNotAllowed)]
+    public async Task ElEnrutamientoYElEnlaceConservanSusRechazosSinSesion(
+        string method, string mediaType, string body, HttpStatusCode status)
+    {
+        await using var server = new ServidorDePruebasHttp(RegistrarCasosSinEjecutar);
+        using var request = new HttpRequestMessage(new HttpMethod(method), "/api/notifications/email-preference")
+        {
+            Content = new StringContent(body, Encoding.UTF8, mediaType),
+        };
+
+        using var response = await server.Cliente.SendAsync(request);
+
+        Assert.Equal(status, response.StatusCode);
     }
 
     [Fact]
@@ -82,6 +96,13 @@ public sealed class PruebasDeAccesoANotificaciones
         Assert.Equal(own.Id, Assert.Single(items!).Id);
         Assert.Equal(HttpStatusCode.NotFound, rejected.StatusCode);
         Assert.All(inbox.Items, item => Assert.Null(item.ReadAtUtc));
+    }
+
+    private static void RegistrarCasosSinEjecutar(IServiceCollection services)
+    {
+        services.AddSingleton((InspectEmailQueue)RuntimeHelpers.GetUninitializedObject(typeof(InspectEmailQueue)));
+        services.AddSingleton((ManageNotificationInbox)RuntimeHelpers.GetUninitializedObject(typeof(ManageNotificationInbox)));
+        services.AddSingleton((ManageNotificationPreference)RuntimeHelpers.GetUninitializedObject(typeof(ManageNotificationPreference)));
     }
 
     private sealed class ConsultaDeCola : IEmailQueueInspection

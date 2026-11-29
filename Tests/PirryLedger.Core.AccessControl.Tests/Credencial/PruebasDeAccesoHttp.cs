@@ -94,7 +94,7 @@ public sealed class PruebasDeAccesoHttp
             : $"Bearer {token}";
         context.SetEndpoint(new Endpoint(
             _ => Task.CompletedTask,
-            new EndpointMetadataCollection(new AccessFilter.OperationMetadata(operation)),
+            new EndpointMetadataCollection(new OperationMetadata(operation)),
             "prueba"));
 
         return context;
