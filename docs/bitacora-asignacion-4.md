@@ -83,3 +83,23 @@ bajar y volver a levantar los servicios. La consulta para el día del salto
 de medianoche devolvió 200 y el segundo restablecimiento registró
 `pending` como estado anterior. Franklin pidió las correcciones. La revisión
 personal de esta ejecución queda pendiente.
+
+## 30 de noviembre de 2026 — Cierre técnico
+
+Franklin integró el [PR #144](https://github.com/franklinpeguerodev/pirry-ledger/pull/144)
+en `develop` como `94e5463` y pidió un PR de documentación para registrar el
+cierre. Codex comparó el árbol integrado con `4e88bf5` mediante
+`git diff --exit-code 4e88bf5 94e5463`. Git devolvió 0 y el diff quedó vacío.
+Codex ejecutó `dotnet test pirry-ledger.slnx --configuration Release` sobre
+`94e5463` y obtuvo 859 pruebas aprobadas, con cero fallos y cero omitidas.
+
+En el clon limpio de `4e88bf5` pasaron 859 pruebas Release. En ese mismo
+commit, el agente comprobó por HTTP los diez eventos, los filtros, la
+paginación, el rechazo al Estándar y la reversión al fallar el registro.
+Compose recuperó las mismas diez entradas después de bajar y volver a
+levantar los servicios. Franklin realizó el merge y esas ejecuciones
+corresponden al agente.
+
+Con esto quedó integrado y verificado el alcance técnico de RF-AUD-01 a
+RF-AUD-07. La entrega académica se registra aparte, con el tag
+`asignacion-4` y el envío en Moodle.
