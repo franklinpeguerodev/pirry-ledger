@@ -2,6 +2,11 @@
 
 ## Auditoría — Asignación 4
 
+La implementación de la sexta pieza del Core quedó integrada en `develop` el
+30 de noviembre de 2026 mediante el [PR #144](https://github.com/franklinpeguerodev/pirry-ledger/pull/144)
+(`94e5463`). El cierre técnico incluye RF-AUD-01 a RF-AUD-07. La creación del tag
+`asignacion-4` y la entrega en Moodle corresponden a Franklin.
+
 El historial guarda los cambios confirmados. La consulta `GET /api/audit` exige un
 Administrador; el servidor obtiene el actor de la sesión y nunca del cuerpo del
 cliente. Cada entrada devuelve `id`, `actorId`, `action`, `entity`, `entityId`,
@@ -49,13 +54,14 @@ entradas. En el entorno de prueba ejecuta `docker compose down` y vuelve a
 levantar con `docker compose up --build`. Consulta las mismas entradas y
 compara los registros. La sección **Pruebas** incluye el comando de la suite.
 
-La aceptación de `a7c196b` verificó 855 pruebas en Release. En Docker Compose se
-recuperaron las mismas diez entradas después de bajar y volver a levantar la
-aplicación. Se comprobó también que un fallo de inserción revierte la
-desactivación que lo provocó. La verificación posterior a la revisión del
-PR 143 pasó 859 pruebas y confirmó por HTTP que el segundo restablecimiento
-registra el código pendiente y que se puede consultar un día con salto de
-medianoche. La bitácora registra los pasos y los resultados.
+La aceptación de `4e88bf5` pasó 859 pruebas Release desde un clon limpio.
+Docker Compose verificó los diez registros, los filtros, el rechazo al
+Estándar, la reversión de una desactivación al fallar su registro y la
+persistencia tras recrear los contenedores. También se comprobaron la
+paginación, el segundo restablecimiento con un código vigente y la consulta
+de un día con salto de medianoche. El árbol integrado en `94e5463` coincide
+con el verificado. Los pasos y resultados están en la
+[bitácora de la Asignación 4](docs/bitacora-asignacion-4.md).
 
 ## Desacoplamiento de Facturación
 
@@ -2282,9 +2288,9 @@ La fecha del último cambio de contraseña se conserva en
 `password_changed_at_utc`. Es `NULL` para una cuenta que todavía usa la
 contraseña inicial y se actualiza en UTC al cambiarla por recuperación, cambio
 autenticado o restablecimiento forzado. Este campo ofrece trazabilidad mínima
-sin guardar la contraseña ni sustituir la auditoría completa, que queda fuera
-del alcance de esta práctica. La decisión y sus alternativas están en
-`docs/adr/003-password-change-traceability.md`.
+sin guardar la contraseña. Esta marca se incorporó en la práctica inicial.
+El historial de restablecimientos llegó con la Asignación 4. La decisión sobre
+la marca está en [ADR 003](docs/adr/003-password-change-traceability.md).
 
 #### RF-CA-14 — la contraseña tiene al menos 8 caracteres, con letras y números
 
@@ -4202,10 +4208,8 @@ limita intentos y expone metadatos solo al Administrador (ADR 031).
   `docs/adr/001-session-credential.md`.
 - **Reenvío manual de fallidos o inciertos.** La cola de Práctica 5 permite
   consultar esos estados, sin volver a enviar mensajes terminales.
-- **Registros de auditoría** de las operaciones administrativas (RF-CA-08, 13,
-  20). Quedan para la semana 14; la protección de último Administrador active de
-  RF-CA-20 es una regla de negocio de esta iteración, no un sustituto de la
-  auditoría.
+- **Registros de auditoría** de las operaciones administrativas (RF-CA-08,
+  RF-CA-13 y RF-CA-20). Se incorporaron posteriormente en la Asignación 4.
 - **Frontend.** El frontend es la aplicación Flutter, en los repositorios
   `pirry-ledger-mobile` (fuera de este repositorio). La API sigue siendo el
   contrato.
@@ -4216,8 +4220,8 @@ limita intentos y expone metadatos solo al Administrador (ADR 031).
   imagen. Se guarda el archivo tal cual, con los metadatos quitados.
 - **La caché del cliente** de las imágenes: es trabajo del teléfono, que es la
   siguiente iteración.
-- **La auditoría de subidas y eliminaciones de documentos** (RF-DOC-06). Llega
-  con la Pieza 6, en la semana 12; esta práctica no la califica.
+- **Auditoría de subidas y eliminaciones de documentos** (RF-DOC-06). Se
+  incorporó posteriormente con la Pieza 6 en la Asignación 4.
 - **Documentos adjuntos a una entidad del negocio** (RF-NEG-10): es opcional y
   hoy no está en uso.
 - **Firmas de descarga y acceso directo del cliente a SeaweedFS.** La descarga
