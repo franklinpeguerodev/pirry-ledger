@@ -61,3 +61,25 @@ commit `a7c196b` de esta rama.
 
 Un registro de auditoría distingue al actor de la cuenta afectada. Un commit
 conserva un árbol de archivos y las referencias a sus padres.
+
+## Seguimiento de los hallazgos del PR 143
+
+Franklin pidió corregir los hallazgos de la auditoría del PR. En el commit
+`06bbb80`, la prueba del segundo restablecimiento forzado esperaba `pending`
+y recibió `not-pending`. Otra prueba rechazó el 6 de septiembre de 2026
+en `America/Santiago` por el salto de medianoche.
+
+Codex cambió la captura del antes para consultar si existe un código vigente
+mientras la cuenta está bloqueada. La entrada registra la versión y la fecha
+de cambio de la credencial sin guardar su valor. Para las fechas, reutilizó
+`LocalTimeBoundary`. También añadió una petición Estándar que recibe 403
+sin ejecutar la consulta y completó las aserciones de ambos eventos del
+restablecimiento forzado.
+
+`dotnet test pirry-ledger.slnx --configuration Release` pasó en la rama local
+con 859 pruebas aprobadas. En un clon aislado de `06bbb80` con los cambios
+locales aplicados, Compose recuperó las mismas diez entradas después de
+bajar y volver a levantar los servicios. La consulta para el día del salto
+de medianoche devolvió 200 y el segundo restablecimiento registró
+`pending` como estado anterior. Franklin pidió las correcciones. La revisión
+personal de esta ejecución queda pendiente.
