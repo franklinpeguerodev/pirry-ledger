@@ -5,12 +5,12 @@ namespace PirryLedger.Business.Domain.Rules;
 public static class OverdueBillingRules
 {
     public static bool IsTransferDue(PaymentMethod method, PaymentStatus status, InvoiceState invoiceState,
-        DateTime registeredAtUtc, DateTime nowUtc)
+        DateTime verificationDueAtUtc, DateTime nowUtc)
     {
         UtcTime.Ensure(nowUtc);
-        UtcTime.Ensure(registeredAtUtc);
+        UtcTime.Ensure(verificationDueAtUtc);
         return method == PaymentMethod.Transfer && status == PaymentStatus.Registered
-            && invoiceState != InvoiceState.Cancelled && nowUtc - registeredAtUtc > TimeSpan.FromDays(4);
+            && invoiceState != InvoiceState.Cancelled && nowUtc > verificationDueAtUtc;
     }
 
     public static bool IsBusinessDayDue(bool isOpen, DateTime issueDeadlineUtc, DateTime nowUtc)

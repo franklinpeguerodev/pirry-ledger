@@ -56,6 +56,32 @@ public sealed class PruebasDeOrigenDeAtrasos
     }
 
     [Fact]
+    public async Task LaMismaRevisionUsaElVencimientoGuardadoDeUnaVentaYUnAbono()
+    {
+        await using var context = CrearContexto();
+        var day = CalendarioDePrueba.Predeterminado.OpenDay(Guid.NewGuid(), Ahora.AddDays(-5));
+        var sale = Factura(day);
+        sale.Collect([InvoicePayment.Transfer(100m, Ahora.AddDays(-4), Guid.NewGuid(), Ahora)]);
+        var debt = Factura(day);
+        debt.LeaveAsDebt("Cliente", null);
+        debt.RegisterDebtPayment(50m, Ahora.AddDays(-2), Guid.NewGuid(), PaymentMethod.Transfer, Ahora);
+        context.AddRange(day, sale, debt);
+        await context.SaveChangesAsync();
+        context.ChangeTracker.Clear();
+        var source = new BillingOverdueNotificationSource(new OverdueBillingRepository(context));
+
+        var atDeadline = await source.FindCandidatesAsync(Ahora);
+        var afterDeadline = await source.FindCandidatesAsync(Ahora.AddTicks(1));
+        var transfers = afterDeadline.Where(candidate => candidate.Kind == NotificationEventKind.TransferOverdue).ToArray();
+
+        Assert.DoesNotContain(atDeadline, candidate => candidate.Kind == NotificationEventKind.TransferOverdue);
+        Assert.Equal(2, transfers.Length);
+        Assert.Contains(transfers, candidate => candidate.SourceId == sale.Payments.Single().Id);
+        Assert.Contains(transfers, candidate => candidate.SourceId == debt.Payments.Single().Id);
+        Assert.All(transfers, candidate => Assert.Equal(Ahora, candidate.DueAtUtc));
+    }
+
+    [Fact]
     public async Task SeleccionaVentaAbonoYJornadaVencidosSinConfundirFechaDeFacturaConRegistro()
     {
         await using var context = CrearContexto();
