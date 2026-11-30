@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using PirryLedger.Business.Application.UseCases;
+using PirryLedger.Business.Application;
 using PirryLedger.Business.Domain.Entities;
 using PirryLedger.Business.Domain.Enums;
 using PirryLedger.Business.Infrastructure.Persistence;
@@ -106,7 +107,7 @@ internal sealed class EscenarioDeIntegracion
             new[] { new InvoiceItemInput("Combo", total, 1) },
             isDelivery: false);
 
-        await new CollectInvoicePayment(facturas, Clock).ExecuteAsync(
+        await new CollectInvoicePayment(facturas, Clock, new TransferVerificationWindow(TimeSpan.FromDays(4))).ExecuteAsync(
             emitida.Id,
             new[] { new InvoicePaymentInput(PaymentMethod.Cash, total, total) },
             Cajero.Id);

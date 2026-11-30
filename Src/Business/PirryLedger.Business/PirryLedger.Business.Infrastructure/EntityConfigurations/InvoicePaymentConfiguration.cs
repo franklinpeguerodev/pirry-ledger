@@ -9,7 +9,11 @@ public sealed class InvoicePaymentConfiguration : IEntityTypeConfiguration<Invoi
 {
     public void Configure(EntityTypeBuilder<InvoicePayment> builder)
     {
-        builder.ToTable("bil_invoice_payments");
+        var transfer = (int)PaymentMethod.Transfer;
+        builder.ToTable("bil_invoice_payments", table => table.HasCheckConstraint(
+            "ck_bil_invoice_payments_verification_deadline",
+            $"(method = {transfer} AND verification_due_at_utc IS NOT NULL AND verification_due_at_utc > registered_at_utc) OR " +
+            $"(method <> {transfer} AND verification_due_at_utc IS NULL)"));
 
         builder.HasKey(payment => payment.Id);
 
@@ -32,6 +36,7 @@ public sealed class InvoicePaymentConfiguration : IEntityTypeConfiguration<Invoi
         builder.Property(payment => payment.ChangeAmount).HasColumnName("change_amount").HasColumnType("numeric(12,2)");
 
         builder.Property(payment => payment.RegisteredAtUtc).HasColumnName("registered_at_utc");
+        builder.Property(payment => payment.VerificationDueAtUtc).HasColumnName("verification_due_at_utc");
 
         builder.Property(payment => payment.RegisteredByUserId).HasColumnName("registered_by_user_id");
         builder.Property(payment => payment.ResolvedAtUtc).HasColumnName("resolved_at_utc");

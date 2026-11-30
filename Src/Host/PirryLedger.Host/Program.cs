@@ -128,7 +128,8 @@ builder.Services.Configure<FormOptions>(options =>
     options.MultipartBodyLengthLimit = Math.Max(imageStorage.MaxBytes, documentUpload.MaxBytes) + (64 * 1024);
 });
 
-builder.Services.AddBusiness(connection, imageStorage, businessDayCalendar);
+builder.Services.AddBusiness(connection, imageStorage, businessDayCalendar,
+    new TransferVerificationWindow(TimeSpan.FromDays(4)));
 
 // Manejador de documentos (RF-DOC-01..04, ADR 017). La configuracion del
 // almacenamiento es opcional: si falta, la aplicacion arranca y las operaciones

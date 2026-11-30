@@ -13,7 +13,7 @@ public sealed class PruebasDeAbonosPorTransferencia
     public void TransferenciaRegistradaNoReduceSaldoYBloqueaMasAbonos()
     {
         var invoice = Deuda();
-        invoice.RegisterDebtPayment(500m, Registro, Usuario, PaymentMethod.Transfer);
+        invoice.RegisterDebtPayment(500m, Registro, Usuario, PaymentMethod.Transfer, Registro.AddDays(4));
 
         Assert.Equal(0m, invoice.PaidAmount);
         Assert.Equal(InvoiceState.InDebt, invoice.State);
@@ -25,7 +25,7 @@ public sealed class PruebasDeAbonosPorTransferencia
     public void ConfirmarElAbonoQueSaldaUsaFechaDeRegistroYNoDeConfirmacion()
     {
         var invoice = Deuda();
-        invoice.RegisterDebtPayment(1000m, Registro, Usuario, PaymentMethod.Transfer);
+        invoice.RegisterDebtPayment(1000m, Registro, Usuario, PaymentMethod.Transfer, Registro.AddDays(4));
         var payment = Assert.Single(invoice.Payments);
 
         invoice.ConfirmDebtTransfer(payment.Id, Registro.AddDays(2), Usuario);
@@ -42,7 +42,7 @@ public sealed class PruebasDeAbonosPorTransferencia
     public void RechazarConMotivoMantieneSaldoYPermiteNuevoAbono()
     {
         var invoice = Deuda();
-        invoice.RegisterDebtPayment(500m, Registro, Usuario, PaymentMethod.Transfer);
+        invoice.RegisterDebtPayment(500m, Registro, Usuario, PaymentMethod.Transfer, Registro.AddDays(4));
         var payment = Assert.Single(invoice.Payments);
 
         invoice.RejectDebtTransfer(payment.Id, Registro.AddDays(1), Usuario, "No llegó");
@@ -58,7 +58,7 @@ public sealed class PruebasDeAbonosPorTransferencia
     public void RechazoSinMotivoNoCambiaElPagoNiElSaldo()
     {
         var invoice = Deuda();
-        invoice.RegisterDebtPayment(500m, Registro, Usuario, PaymentMethod.Transfer);
+        invoice.RegisterDebtPayment(500m, Registro, Usuario, PaymentMethod.Transfer, Registro.AddDays(4));
         var payment = Assert.Single(invoice.Payments);
 
         Assert.Throws<InvoiceRuleViolationException>(() => invoice.RejectDebtTransfer(payment.Id, Registro, Usuario, " "));
@@ -88,7 +88,7 @@ public sealed class PruebasDeAbonosPorTransferencia
     {
         var invoice = Invoice.Create();
         invoice.Issue([InvoiceItem.Create("Producto", 1000m, 1)], true, Registro);
-        var transfer = InvoicePayment.Transfer(300m, Registro, Usuario);
+        var transfer = InvoicePayment.Transfer(300m, Registro, Usuario, Registro.AddDays(4));
         invoice.LeaveAsDebt("Cliente", [InvoicePayment.Cash(200m, null, Registro, Usuario), transfer]);
 
         Assert.Equal(200m, invoice.ConfirmedPaidAmount);
@@ -105,8 +105,8 @@ public sealed class PruebasDeAbonosPorTransferencia
     {
         var first = Deuda();
         var second = Deuda();
-        first.RegisterDebtPayment(500m, Registro, Usuario, PaymentMethod.Transfer);
-        second.RegisterDebtPayment(500m, Registro, Usuario, PaymentMethod.Transfer);
+        first.RegisterDebtPayment(500m, Registro, Usuario, PaymentMethod.Transfer, Registro.AddDays(4));
+        second.RegisterDebtPayment(500m, Registro, Usuario, PaymentMethod.Transfer, Registro.AddDays(4));
         var foreign = Assert.Single(second.Payments);
 
         Assert.Throws<InvoiceRuleViolationException>(() => first.ConfirmDebtTransfer(foreign.Id, Registro, Usuario));

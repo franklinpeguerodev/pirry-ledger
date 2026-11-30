@@ -286,7 +286,7 @@ public sealed class Invoice
 
     // InDebt -> Paid solo al completar lo confirmado. Una transferencia espera resolución.
     public void RegisterDebtPayment(decimal amount, DateTime registeredAtUtc, Guid registeredByUserId,
-        PaymentMethod method = PaymentMethod.Cash)
+        PaymentMethod method = PaymentMethod.Cash, DateTime? verificationDueAtUtc = null)
     {
         if (State != InvoiceState.InDebt)
         {
@@ -313,7 +313,7 @@ public sealed class Invoice
                 "El abono no puede ser mayor que lo que se debe.");
         }
 
-        var payment = InvoicePayment.Debt(amount, registeredAtUtc, registeredByUserId, method);
+        var payment = InvoicePayment.Debt(amount, registeredAtUtc, registeredByUserId, method, verificationDueAtUtc);
 
         var newPaidAmount = PaidAmount + (payment.Status == PaymentStatus.Confirmed ? amount : 0m);
 

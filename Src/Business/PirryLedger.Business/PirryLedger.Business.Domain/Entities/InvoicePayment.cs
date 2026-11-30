@@ -26,7 +26,8 @@ public sealed class InvoicePayment
         decimal amount,
         decimal? receivedAmount,
         DateTime registeredAtUtc,
-        Guid registeredByUserId)
+        Guid registeredByUserId,
+        DateTime? verificationDueAtUtc = null)
     {
         Id = id;
         Kind = kind;
@@ -37,6 +38,7 @@ public sealed class InvoicePayment
         ChangeAmount = receivedAmount - amount;
         RegisteredAtUtc = registeredAtUtc;
         RegisteredByUserId = registeredByUserId;
+        VerificationDueAtUtc = verificationDueAtUtc;
     }
 
     public Guid Id { get; private set; }
@@ -59,6 +61,7 @@ public sealed class InvoicePayment
     public DateTime RegisteredAtUtc { get; private set; }
 
     public Guid RegisteredByUserId { get; private set; }
+    public DateTime? VerificationDueAtUtc { get; private set; }
 
     public DateTime? ResolvedAtUtc { get; private set; }
 
@@ -104,9 +107,11 @@ public sealed class InvoicePayment
     public static InvoicePayment Transfer(
         decimal amount,
         DateTime registeredAtUtc,
-        Guid registeredByUserId)
+        Guid registeredByUserId,
+        DateTime verificationDueAtUtc)
     {
         EnsureAmountIsValid(amount);
+        EnsureVerificationDeadline(PaymentMethod.Transfer, registeredAtUtc, verificationDueAtUtc);
 
         return new InvoicePayment(
             Guid.NewGuid(),
@@ -116,7 +121,8 @@ public sealed class InvoicePayment
             amount,
             receivedAmount: null,
             registeredAtUtc,
-            registeredByUserId);
+            registeredByUserId,
+            verificationDueAtUtc);
     }
 
     // Abono con método explícito. Efectivo confirmado; transferencia pendiente.
@@ -125,7 +131,8 @@ public sealed class InvoicePayment
         decimal amount,
         DateTime registeredAtUtc,
         Guid registeredByUserId,
-        PaymentMethod method = PaymentMethod.Cash)
+        PaymentMethod method = PaymentMethod.Cash,
+        DateTime? verificationDueAtUtc = null)
     {
         EnsureAmountIsValid(amount);
 
@@ -134,6 +141,7 @@ public sealed class InvoicePayment
             throw new InvoiceRuleViolationException("El abono debe ser en efectivo o transferencia.");
         }
 
+        EnsureVerificationDeadline(method, registeredAtUtc, verificationDueAtUtc);
         return new InvoicePayment(
             Guid.NewGuid(),
             PaymentKind.Debt,
@@ -142,7 +150,24 @@ public sealed class InvoicePayment
             amount,
             receivedAmount: null,
             registeredAtUtc,
-            registeredByUserId);
+            registeredByUserId,
+            verificationDueAtUtc);
+    }
+
+    private static void EnsureVerificationDeadline(PaymentMethod method, DateTime registeredAtUtc, DateTime? dueAtUtc)
+    {
+        if (method == PaymentMethod.Transfer)
+        {
+            if (registeredAtUtc.Kind != DateTimeKind.Utc || dueAtUtc is not { Kind: DateTimeKind.Utc }
+                || dueAtUtc <= registeredAtUtc)
+            {
+                throw new InvoiceRuleViolationException("El plazo de verificación debe terminar después del registro de la transferencia.");
+            }
+        }
+        else if (dueAtUtc is not null)
+        {
+            throw new InvoiceRuleViolationException("El efectivo no tiene plazo de verificación.");
+        }
     }
 
     // La factura es la unica que asigna el duenio del pago.

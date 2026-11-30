@@ -6,21 +6,24 @@ using PirryLedger.Core.Contracts.Time;
 namespace PirryLedger.Business.Application.UseCases;
 
 // RF-NEG-02: abono protegido por sucursal y transacción en producción.
-// La sobrecarga de dos dependencias mantiene las pruebas aisladas existentes.
+// La sobrecarga sin gestor mantiene las pruebas aisladas existentes.
 public sealed class RegisterDebtPayment
 {
     private readonly IInvoiceRepository _invoices;
     private readonly IClock _clock;
+    private readonly TransferVerificationWindow _transferWindow;
     private readonly ManageDebtPayments? _manager;
 
-    public RegisterDebtPayment(IInvoiceRepository invoices, IClock clock)
+    public RegisterDebtPayment(IInvoiceRepository invoices, IClock clock, TransferVerificationWindow transferWindow)
     {
         _invoices = invoices;
         _clock = clock;
+        _transferWindow = transferWindow;
     }
 
-    public RegisterDebtPayment(IInvoiceRepository invoices, IClock clock, ManageDebtPayments manager)
-        : this(invoices, clock)
+    public RegisterDebtPayment(IInvoiceRepository invoices, IClock clock, TransferVerificationWindow transferWindow,
+        ManageDebtPayments manager)
+        : this(invoices, clock, transferWindow)
     {
         _manager = manager;
     }
@@ -39,7 +42,9 @@ public sealed class RegisterDebtPayment
 
         var invoice = await _invoices.GetRequiredAsync(invoiceId, cancellationToken);
 
-        invoice.RegisterDebtPayment(amount, _clock.UtcNow, registeredByUserId, method);
+        var registeredAtUtc = _clock.UtcNow;
+        var deadline = method == PaymentMethod.Transfer ? _transferWindow.DeadlineFor(registeredAtUtc) : (DateTime?)null;
+        invoice.RegisterDebtPayment(amount, registeredAtUtc, registeredByUserId, method, deadline);
 
         await _invoices.SaveChangesAsync(cancellationToken);
 

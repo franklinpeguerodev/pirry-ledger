@@ -84,7 +84,7 @@ public sealed class PruebasDeCobro
         var factura = FacturaEmitida();
 
         // Act
-        factura.Collect(new[] { InvoicePayment.Transfer(500m, Ahora, Cajero) });
+        factura.Collect(new[] { InvoicePayment.Transfer(500m, Ahora, Cajero, Ahora.AddDays(4)) });
 
         // Assert
         Assert.Equal(InvoiceState.PendingVerification, factura.State);
@@ -100,7 +100,7 @@ public sealed class PruebasDeCobro
         var pagos = new[]
         {
             InvoicePayment.Cash(200m, 200m, Ahora, Cajero),
-            InvoicePayment.Transfer(300m, Ahora, Cajero),
+            InvoicePayment.Transfer(300m, Ahora, Cajero, Ahora.AddDays(4)),
         };
 
         // Act
