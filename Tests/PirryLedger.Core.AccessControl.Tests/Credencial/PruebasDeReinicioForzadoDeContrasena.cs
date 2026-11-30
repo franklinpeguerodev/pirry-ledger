@@ -47,10 +47,13 @@ public sealed class PruebasDeReinicioForzadoDeContrasena
             permissions,
             issuer,
             scenario.Clock,
-            scenario.Hasher);
+            scenario.Hasher,
+            scenario.AuditWriter,
+            scenario.Transaction);
 
         var recuperacion = new PasswordRecovery(
-            scenario.Users, codes, issuer, permissions, requests, scenario.Clock, scenario.Hasher);
+            scenario.Users, codes, issuer, permissions, requests, scenario.Clock, scenario.Hasher,
+            scenario.AuditWriter, scenario.Transaction);
 
         return new Escenario(
             scenario, tokenAdmin, codes, queue, permissions, requests, caso, recuperacion);
@@ -82,6 +85,15 @@ public sealed class PruebasDeReinicioForzadoDeContrasena
 
         var codigo = Assert.Single(escenario.Codes.Saved);
         Assert.Equal(utcNow.Add(TimeSpan.FromHours(4)), codigo.ExpiresAtUtc);
+        Assert.Equal(PasswordResetOrigin.Administrator, codigo.Origin);
+        Assert.Equal(escenario.Scenario.User.Id, codigo.UserId);
+        var forcedAudit = Assert.Single(escenario.Scenario.AuditWriter.Events);
+        var administrator = await escenario.Scenario.Users.FindByEmailAsync(AdminEmail);
+        Assert.Equal(administrator!.Id, forcedAudit.ActorId);
+        Assert.Equal("PasswordResetForced", forcedAudit.Action);
+        Assert.Equal(escenario.Scenario.User.Id, forcedAudit.EntityId);
+        Assert.Equal("Administrator", forcedAudit.AfterValue.GetProperty("origin").GetString());
+        Assert.Equal(forcedAudit.ActorId, forcedAudit.AfterValue.GetProperty("initiatedByUserId").GetGuid());
     }
 
     [Fact]
@@ -101,6 +113,14 @@ public sealed class PruebasDeReinicioForzadoDeContrasena
         // Y la concesion se consumio en el camino.
         Assert.False(await escenario.Permissions.UserHasPermissionAsync(
             escenario.Scenario.User.Id, PermissionNames.ResetPassword));
+        Assert.Equal(2, escenario.Scenario.AuditWriter.Events.Count);
+        var completedAudit = escenario.Scenario.AuditWriter.Events[1];
+        var administrator = await escenario.Scenario.Users.FindByEmailAsync(AdminEmail);
+        Assert.Equal(escenario.Scenario.User.Id, completedAudit.ActorId);
+        Assert.Equal("PasswordResetCompleted", completedAudit.Action);
+        Assert.Equal(escenario.Scenario.User.Id, completedAudit.EntityId);
+        Assert.Equal("Administrator", completedAudit.BeforeValue.GetProperty("origin").GetString());
+        Assert.Equal(administrator!.Id, completedAudit.BeforeValue.GetProperty("initiatedByUserId").GetGuid());
     }
 
     [Fact]

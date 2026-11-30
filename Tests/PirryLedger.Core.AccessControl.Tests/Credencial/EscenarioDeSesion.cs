@@ -21,6 +21,8 @@ internal sealed class SessionScenario
         var start = now ?? new DateTime(2026, 10, 1, 12, 0, 0, DateTimeKind.Utc);
 
         Clock = new FakeClock(start);
+        AuditWriter = new RecordingAuditWriter();
+        Transaction = new ImmediateApplicationTransaction();
         Users = new FakeUserRepository();
         Sessions = new FakeSessionRepository();
 
@@ -41,6 +43,9 @@ internal sealed class SessionScenario
     }
 
     public FakeClock Clock { get; }
+    public RecordingAuditWriter AuditWriter { get; }
+
+    public ImmediateApplicationTransaction Transaction { get; }
 
     public FakeUserRepository Users { get; }
 

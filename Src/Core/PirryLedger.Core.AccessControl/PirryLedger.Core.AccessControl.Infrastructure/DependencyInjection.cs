@@ -5,6 +5,7 @@ using PirryLedger.Core.AccessControl.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using PirryLedger.Core.Contracts.Auth;
+using PirryLedger.Core.Contracts.Audit;
 using PirryLedger.Core.Contracts.Notifications;
 using PirryLedger.Core.Contracts.Permissions;
 using PirryLedger.Core.Contracts.Time;
@@ -124,7 +125,9 @@ public static class DependencyInjection
             provider.GetRequiredService<IPermissionAuthority>(),
             provider.GetRequiredService<IPermissionRequestGateway>(),
             provider.GetRequiredService<IClock>(),
-            provider.GetRequiredService<IPasswordHasher>()));
+            provider.GetRequiredService<IPasswordHasher>(),
+            provider.GetRequiredService<IAuditWriter>(),
+            provider.GetRequiredService<IApplicationTransaction>()));
 
         services.AddScoped<ForcePasswordReset>(provider => new ForcePasswordReset(
             provider.GetRequiredService<IUserRepository>(),
@@ -132,7 +135,9 @@ public static class DependencyInjection
             provider.GetRequiredService<IPermissionAuthority>(),
             provider.GetRequiredService<IPasswordResetIssuer>(),
             provider.GetRequiredService<IClock>(),
-            provider.GetRequiredService<IPasswordHasher>()));
+            provider.GetRequiredService<IPasswordHasher>(),
+            provider.GetRequiredService<IAuditWriter>(),
+            provider.GetRequiredService<IApplicationTransaction>()));
 
         services.AddScoped<ChangeOwnPassword>();
 

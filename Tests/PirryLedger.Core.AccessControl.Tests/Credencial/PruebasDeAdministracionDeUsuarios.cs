@@ -64,7 +64,7 @@ public sealed class PruebasDeAdministracionDeUsuarios
     }
 
     [Fact]
-    public void LasSeisOperacionesDeAdministracionExigenAdministrador()
+    public void LasOperacionesDeAdministracionExigenAdministrador()
     {
         Assert.Equal(Role.Administrator, RoleRequirements.RequiredRole(Operation.CreateUserByAdministrator));
         Assert.Equal(Role.Administrator, RoleRequirements.RequiredRole(Operation.ListUsers));
@@ -87,8 +87,10 @@ public sealed class PruebasDeAdministracionDeUsuarios
         var (scenario, _, tokenEstandar) = await EscenarioConAmbosAsync();
 
         var listar = new ListUsers(scenario.Users, scenario.Authenticate);
-        var ChangeRole = new ChangeUserRole(scenario.Users, scenario.Authenticate);
-        var Deactivate = new DeactivateUser(scenario.Users, scenario.Authenticate);
+        var ChangeRole = new ChangeUserRole(
+            scenario.Users, scenario.Authenticate, scenario.AuditWriter, scenario.Transaction, scenario.Clock);
+        var Deactivate = new DeactivateUser(
+            scenario.Users, scenario.Authenticate, scenario.AuditWriter, scenario.Transaction, scenario.Clock);
         var unlock = new UnlockUser(scenario.Users, scenario.Authenticate);
         var branch = Branch.Create("Sucursal Centro", "Calle Principal 1");
         var crear = new CreateUserByAdministrator(
@@ -167,7 +169,8 @@ public sealed class PruebasDeAdministracionDeUsuarios
     {
         var (scenario, _, tokenEstandar) = await EscenarioConAmbosAsync();
 
-        var ChangeRole = new ChangeUserRole(scenario.Users, scenario.Authenticate);
+        var ChangeRole = new ChangeUserRole(
+            scenario.Users, scenario.Authenticate, scenario.AuditWriter, scenario.Transaction, scenario.Clock);
 
         // Su propio Role. El rechazo es 403 por falta de permisos, no 400 por
         // Operation invalida: lo primero dice "tu Role no alcanza", que es lo que
@@ -231,7 +234,8 @@ public sealed class PruebasDeAdministracionDeUsuarios
     {
         var (scenario, tokenAdmin, _) = await EscenarioConAmbosAsync();
 
-        var ChangeRole = new ChangeUserRole(scenario.Users, scenario.Authenticate);
+        var ChangeRole = new ChangeUserRole(
+            scenario.Users, scenario.Authenticate, scenario.AuditWriter, scenario.Transaction, scenario.Clock);
         var objetivo = scenario.User;
 
         Assert.Equal(Role.Standard, objetivo.Role);
@@ -239,6 +243,31 @@ public sealed class PruebasDeAdministracionDeUsuarios
         await ChangeRole.ExecuteAsync(tokenAdmin, objetivo.Id, "Administrator");
 
         Assert.Equal(Role.Administrator, objetivo.Role);
+        var audit = Assert.Single(scenario.AuditWriter.Events);
+        Assert.Equal((await scenario.Users.FindByEmailAsync("admin@ejemplo.com"))!.Id, audit.ActorId);
+        Assert.Equal("UserRoleChanged", audit.Action);
+        Assert.Equal("User", audit.Entity);
+        Assert.Equal(objetivo.Id, audit.EntityId);
+        Assert.Equal(utcNow, audit.OccurredAtUtc);
+        Assert.Equal("Standard", audit.BeforeValue.GetProperty("role").GetString());
+        Assert.Equal("Administrator", audit.AfterValue.GetProperty("role").GetString());
+    }
+
+    [Fact]
+    public async Task RepetirElMismoRolNoCreaEventoDeAuditoria()
+    {
+        var (scenario, tokenAdmin, _) = await EscenarioConAmbosAsync();
+        var objetivo = scenario.Users.Create(
+            "Segundo Admin", "segundo-admin@ejemplo.com", scenario.Hasher.Hash("abc12345"),
+            utcNow, active: true, role: Role.Administrator);
+        var version = objetivo.CredentialVersion;
+        var caso = new ChangeUserRole(
+            scenario.Users, scenario.Authenticate, scenario.AuditWriter, scenario.Transaction, scenario.Clock);
+
+        await caso.ExecuteAsync(tokenAdmin, objetivo.Id, "Administrator");
+
+        Assert.Equal(version, objetivo.CredentialVersion);
+        Assert.Empty(scenario.AuditWriter.Events);
     }
 
     [Fact]
@@ -246,7 +275,8 @@ public sealed class PruebasDeAdministracionDeUsuarios
     {
         var (scenario, tokenAdmin, _) = await EscenarioConAmbosAsync();
 
-        var ChangeRole = new ChangeUserRole(scenario.Users, scenario.Authenticate);
+        var ChangeRole = new ChangeUserRole(
+            scenario.Users, scenario.Authenticate, scenario.AuditWriter, scenario.Transaction, scenario.Clock);
         var objetivo = scenario.User;
 
         await ChangeRole.ExecuteAsync(tokenAdmin, objetivo.Id, "Administrator");
@@ -259,7 +289,8 @@ public sealed class PruebasDeAdministracionDeUsuarios
     {
         var (scenario, tokenAdmin, _) = await EscenarioConAmbosAsync();
 
-        var ChangeRole = new ChangeUserRole(scenario.Users, scenario.Authenticate);
+        var ChangeRole = new ChangeUserRole(
+            scenario.Users, scenario.Authenticate, scenario.AuditWriter, scenario.Transaction, scenario.Clock);
 
         // RD-07: un JSON con un Role inventado es un dato malo del cliente, no un
         // failure del servidor. TryParse evita que Enum.Parse lance dentro de la
@@ -279,7 +310,8 @@ public sealed class PruebasDeAdministracionDeUsuarios
     {
         var (scenario, tokenAdmin, _) = await EscenarioConAmbosAsync();
 
-        var ChangeRole = new ChangeUserRole(scenario.Users, scenario.Authenticate);
+        var ChangeRole = new ChangeUserRole(
+            scenario.Users, scenario.Authenticate, scenario.AuditWriter, scenario.Transaction, scenario.Clock);
         var admin = await scenario.Users.FindByEmailAsync("admin@ejemplo.com");
 
         // Es Operation invalida, no falta de permisos: por eso es
@@ -317,7 +349,8 @@ public sealed class PruebasDeAdministracionDeUsuarios
     {
         var (scenario, tokenAdmin, _) = await EscenarioConAmbosAsync();
 
-        var Deactivate = new DeactivateUser(scenario.Users, scenario.Authenticate);
+        var Deactivate = new DeactivateUser(
+            scenario.Users, scenario.Authenticate, scenario.AuditWriter, scenario.Transaction, scenario.Clock);
         var objetivo = scenario.User;
 
         // El Standard abre Session ANTES de que se le desactive. El token se guarda, para
@@ -329,6 +362,14 @@ public sealed class PruebasDeAdministracionDeUsuarios
         await Deactivate.ExecuteAsync(tokenAdmin, objetivo.Id);
 
         Assert.False(objetivo.Active);
+        var audit = Assert.Single(scenario.AuditWriter.Events);
+        Assert.Equal((await scenario.Users.FindByEmailAsync("admin@ejemplo.com"))!.Id, audit.ActorId);
+        Assert.Equal("UserDeactivated", audit.Action);
+        Assert.Equal("User", audit.Entity);
+        Assert.Equal(objetivo.Id, audit.EntityId);
+        Assert.Equal(utcNow, audit.OccurredAtUtc);
+        Assert.True(audit.BeforeValue.GetProperty("active").GetBoolean());
+        Assert.False(audit.AfterValue.GetProperty("active").GetBoolean());
 
         // Y esa Session deja de servir. No se borro ninguna fila de Session: lo
         // que cambio fue CredentialVersion, y el punto de validacion la compara.
@@ -341,7 +382,8 @@ public sealed class PruebasDeAdministracionDeUsuarios
     {
         var (scenario, tokenAdmin, _) = await EscenarioConAmbosAsync();
 
-        var Deactivate = new DeactivateUser(scenario.Users, scenario.Authenticate);
+        var Deactivate = new DeactivateUser(
+            scenario.Users, scenario.Authenticate, scenario.AuditWriter, scenario.Transaction, scenario.Clock);
         var objetivo = scenario.User;
 
         await Deactivate.ExecuteAsync(tokenAdmin, objetivo.Id);
@@ -356,7 +398,8 @@ public sealed class PruebasDeAdministracionDeUsuarios
     {
         var (scenario, tokenAdmin, _) = await EscenarioConAmbosAsync();
 
-        var Deactivate = new DeactivateUser(scenario.Users, scenario.Authenticate);
+        var Deactivate = new DeactivateUser(
+            scenario.Users, scenario.Authenticate, scenario.AuditWriter, scenario.Transaction, scenario.Clock);
         var admin = await scenario.Users.FindByEmailAsync("admin@ejemplo.com");
 
         await Assert.ThrowsAsync<AdministrationOperationRejectedException>(
@@ -370,7 +413,8 @@ public sealed class PruebasDeAdministracionDeUsuarios
     {
         var (scenario, tokenAdmin, _) = await EscenarioConAmbosAsync();
 
-        var Deactivate = new DeactivateUser(scenario.Users, scenario.Authenticate);
+        var Deactivate = new DeactivateUser(
+            scenario.Users, scenario.Authenticate, scenario.AuditWriter, scenario.Transaction, scenario.Clock);
         var admin = await scenario.Users.FindByEmailAsync("admin@ejemplo.com");
 
         // Este es el UNICO Administrator Active de la base. Desactivarlo dejaria
@@ -394,7 +438,8 @@ public sealed class PruebasDeAdministracionDeUsuarios
 
         Assert.Equal(2, await scenario.Users.CountActiveAdministratorsAsync());
 
-        var Deactivate = new DeactivateUser(scenario.Users, scenario.Authenticate);
+        var Deactivate = new DeactivateUser(
+            scenario.Users, scenario.Authenticate, scenario.AuditWriter, scenario.Transaction, scenario.Clock);
         var primero = await scenario.Users.FindByEmailAsync("admin@ejemplo.com");
 
         // Quien llama (tokenAdmin) es "primero", asi que no puede desactivarse a si
@@ -415,7 +460,8 @@ public sealed class PruebasDeAdministracionDeUsuarios
     {
         var (scenario, tokenAdmin, _) = await EscenarioConAmbosAsync();
 
-        var Deactivate = new DeactivateUser(scenario.Users, scenario.Authenticate);
+        var Deactivate = new DeactivateUser(
+            scenario.Users, scenario.Authenticate, scenario.AuditWriter, scenario.Transaction, scenario.Clock);
         var admin = await scenario.Users.FindByEmailAsync("admin@ejemplo.com");
 
         // Deactivate a un Standard no toca el conteo.
@@ -437,7 +483,8 @@ public sealed class PruebasDeAdministracionDeUsuarios
     {
         var (scenario, tokenAdmin, _) = await EscenarioConAmbosAsync();
 
-        var Deactivate = new DeactivateUser(scenario.Users, scenario.Authenticate);
+        var Deactivate = new DeactivateUser(
+            scenario.Users, scenario.Authenticate, scenario.AuditWriter, scenario.Transaction, scenario.Clock);
 
         await Deactivate.ExecuteAsync(tokenAdmin, scenario.User.Id);
 
@@ -455,7 +502,8 @@ public sealed class PruebasDeAdministracionDeUsuarios
     {
         var (scenario, tokenAdmin, _) = await EscenarioConAmbosAsync();
 
-        var Deactivate = new DeactivateUser(scenario.Users, scenario.Authenticate);
+        var Deactivate = new DeactivateUser(
+            scenario.Users, scenario.Authenticate, scenario.AuditWriter, scenario.Transaction, scenario.Clock);
         var objetivo = await scenario.Users.FindByEmailAsync("empleado@ejemplo.com");
 
         await Deactivate.ExecuteAsync(tokenAdmin, scenario.User.Id);
@@ -473,14 +521,25 @@ public sealed class PruebasDeAdministracionDeUsuarios
     {
         var (scenario, tokenAdmin, _) = await EscenarioConAmbosAsync();
 
-        var Deactivate = new DeactivateUser(scenario.Users, scenario.Authenticate);
+        var Deactivate = new DeactivateUser(
+            scenario.Users, scenario.Authenticate, scenario.AuditWriter, scenario.Transaction, scenario.Clock);
         var objetivo = scenario.User;
 
         await Deactivate.ExecuteAsync(tokenAdmin, objetivo.Id);
         Assert.False(objetivo.Active);
 
         await Deactivate.ReactivateAsync(tokenAdmin, objetivo.Id);
+
         Assert.True(objetivo.Active);
+        Assert.Equal(2, scenario.AuditWriter.Events.Count);
+        var audit = scenario.AuditWriter.Events[1];
+        Assert.Equal((await scenario.Users.FindByEmailAsync("admin@ejemplo.com"))!.Id, audit.ActorId);
+        Assert.Equal("UserReactivated", audit.Action);
+        Assert.Equal("User", audit.Entity);
+        Assert.Equal(objetivo.Id, audit.EntityId);
+        Assert.Equal(utcNow, audit.OccurredAtUtc);
+        Assert.False(audit.BeforeValue.GetProperty("active").GetBoolean());
+        Assert.True(audit.AfterValue.GetProperty("active").GetBoolean());
 
         // Y entra con la misma Password.
         var token = await scenario.Login.ExecuteAsync("empleado@ejemplo.com", "abc12345");
@@ -494,7 +553,8 @@ public sealed class PruebasDeAdministracionDeUsuarios
     {
         var (scenario, tokenAdmin, _) = await EscenarioConAmbosAsync();
 
-        var Deactivate = new DeactivateUser(scenario.Users, scenario.Authenticate);
+        var Deactivate = new DeactivateUser(
+            scenario.Users, scenario.Authenticate, scenario.AuditWriter, scenario.Transaction, scenario.Clock);
 
         // Sin esto la primera llamada ya fallaria, porque en el scenario el
         // User esta active: Reactivate tiene que ir precedido de Deactivate.
@@ -514,7 +574,8 @@ public sealed class PruebasDeAdministracionDeUsuarios
     {
         var (scenario, tokenAdmin, _) = await EscenarioConAmbosAsync();
 
-        var Deactivate = new DeactivateUser(scenario.Users, scenario.Authenticate);
+        var Deactivate = new DeactivateUser(
+            scenario.Users, scenario.Authenticate, scenario.AuditWriter, scenario.Transaction, scenario.Clock);
 
         var error = await Assert.ThrowsAsync<AdministrationOperationRejectedException>(
             () => Deactivate.ReactivateAsync(tokenAdmin, scenario.User.Id));
@@ -527,7 +588,8 @@ public sealed class PruebasDeAdministracionDeUsuarios
     {
         var (scenario, _, tokenEstandar) = await EscenarioConAmbosAsync();
 
-        var Deactivate = new DeactivateUser(scenario.Users, scenario.Authenticate);
+        var Deactivate = new DeactivateUser(
+            scenario.Users, scenario.Authenticate, scenario.AuditWriter, scenario.Transaction, scenario.Clock);
 
         await Assert.ThrowsAsync<InsufficientRoleException>(
             () => Deactivate.ReactivateAsync(tokenEstandar, scenario.User.Id));
@@ -538,8 +600,10 @@ public sealed class PruebasDeAdministracionDeUsuarios
     {
         var (scenario, tokenAdmin, _) = await EscenarioConAmbosAsync();
 
-        var Deactivate = new DeactivateUser(scenario.Users, scenario.Authenticate);
-        var ChangeRole = new ChangeUserRole(scenario.Users, scenario.Authenticate);
+        var Deactivate = new DeactivateUser(
+            scenario.Users, scenario.Authenticate, scenario.AuditWriter, scenario.Transaction, scenario.Clock);
+        var ChangeRole = new ChangeUserRole(
+            scenario.Users, scenario.Authenticate, scenario.AuditWriter, scenario.Transaction, scenario.Clock);
         var inexistente = Guid.NewGuid();
 
         await Assert.ThrowsAsync<AdministrationOperationRejectedException>(
@@ -554,7 +618,8 @@ public sealed class PruebasDeAdministracionDeUsuarios
     {
         var (scenario, tokenAdmin, _) = await EscenarioConAmbosAsync();
 
-        var Deactivate = new DeactivateUser(scenario.Users, scenario.Authenticate);
+        var Deactivate = new DeactivateUser(
+            scenario.Users, scenario.Authenticate, scenario.AuditWriter, scenario.Transaction, scenario.Clock);
         var admin = await scenario.Users.FindByEmailAsync("admin@ejemplo.com");
 
         var error = await Assert.ThrowsAsync<AdministrationOperationRejectedException>(

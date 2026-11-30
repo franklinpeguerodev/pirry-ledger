@@ -1,6 +1,9 @@
 using PirryLedger.Core.AccessControl.Domain.Entities;
 using PirryLedger.Core.AccessControl.Domain.Enums;
+using System.Text.Json;
+using PirryLedger.Core.Contracts.Audit;
 using PirryLedger.Core.Contracts.Auth;
+using PirryLedger.Core.Contracts.Persistence;
 using PirryLedger.Core.Contracts.Permissions;
 using PirryLedger.Core.Contracts.Time;
 
@@ -40,6 +43,8 @@ public sealed class PasswordRecovery
     private readonly IPermissionRequestGateway _requests;
     private readonly IClock _clock;
     private readonly IPasswordHasher _hasher;
+    private readonly IAuditWriter _auditWriter;
+    private readonly IApplicationTransaction _transaction;
 
     public PasswordRecovery(
         IUserRepository users,
@@ -48,7 +53,9 @@ public sealed class PasswordRecovery
         IPermissionAuthority permissions,
         IPermissionRequestGateway requests,
         IClock clock,
-        IPasswordHasher hasher)
+        IPasswordHasher hasher,
+        IAuditWriter auditWriter,
+        IApplicationTransaction transaction)
     {
         _users = users;
         _codes = codes;
@@ -57,6 +64,8 @@ public sealed class PasswordRecovery
         _requests = requests;
         _clock = clock;
         _hasher = hasher;
+        _auditWriter = auditWriter;
+        _transaction = transaction;
     }
 
     public async Task RequestAsync(string? email, CancellationToken cancellationToken = default)
@@ -76,7 +85,7 @@ public sealed class PasswordRecovery
         // y se envia ahora, como antes.
         if (user.Role == Role.Administrator)
         {
-            await _issuer.IssueAsync(user.Id, cancellationToken);
+            await _issuer.IssueSelfAsync(user.Id, cancellationToken);
             return;
         }
 
@@ -97,37 +106,54 @@ public sealed class PasswordRecovery
             throw new RegistrationRejectedException(policy.Reason!);
         }
 
-        var code = await FindValidCodeAsync(plainCode, cancellationToken);
-        var user = code is null
-            ? null
-            : await _users.FindByIdAsync(code.UserId, cancellationToken);
-        if (code is null || user is null)
+        await _transaction.ExecuteAsync(async () =>
         {
-            throw new RecoveryRejectedException();
-        }
+            var now = _clock.UtcNow;
+            var code = await FindValidCodeAsync(plainCode, now, cancellationToken);
+            var user = code is null
+                ? null
+                : await _users.FindByIdForUpdateAsync(code.UserId, cancellationToken);
+            if (code is null || user is null)
+                throw new RecoveryRejectedException();
 
-        // ADR 014: el Standard consume la concesion ResetPassword. Si no la
-        // tiene, el codigo no sirve: el codigo solo se emitio porque un
-        // Administrator aprobo, asi que no tener la concesion significa que se
-        // uso ya o que algo no cuadra. El Administrator esta exento.
-        //
-        // Se consume antes de cambiar la contrasena, igual que ADR 011 con la
-        // anulacion de facturas: evita que la concesion se use dos veces, y el
-        // precio es que un fallo de escritura obliga a repetir el tramite.
-        if (user.Role == Role.Standard
-            && !await _permissions.ConsumeAsync(user.Id, PermissionNames.ResetPassword, cancellationToken))
-        {
-            throw new RecoveryRejectedException();
-        }
+            if (user.Role == Role.Standard
+                && !await _permissions.ConsumeAsync(user.Id, PermissionNames.ResetPassword, cancellationToken))
+            {
+                throw new RecoveryRejectedException();
+            }
 
-        user.ChangePassword(_hasher.Hash(newPassword!), _clock.UtcNow);
-        code.MarkUsed(_clock.UtcNow);
-        await _users.SaveAsync(user, cancellationToken);
-        await _codes.SaveAsync(code, cancellationToken);
+            var origin = code.Origin?.ToString() ?? "Unknown";
+            var initiatedByUserId = code.InitiatedByUserId;
+            var before = JsonSerializer.SerializeToElement(new
+            {
+                resetStatus = code.Origin == PasswordResetOrigin.Administrator ? "pending" : "not-completed",
+                origin,
+                initiatedByUserId,
+            });
+            user.ChangePassword(_hasher.Hash(newPassword!), now);
+            code.MarkUsed(now);
+            await _users.SaveAsync(user, cancellationToken);
+            await _codes.SaveAsync(code, cancellationToken);
+            await _auditWriter.WriteAsync(new AuditEvent(
+                user.Id,
+                "PasswordResetCompleted",
+                "User",
+                user.Id,
+                now,
+                before,
+                JsonSerializer.SerializeToElement(new
+                {
+                    resetStatus = "completed",
+                    origin,
+                    initiatedByUserId,
+                })), cancellationToken);
+            return true;
+        }, cancellationToken);
     }
 
     private async Task<RecoveryCode?> FindValidCodeAsync(
         string? plainCode,
+        DateTime now,
         CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(plainCode))
@@ -135,9 +161,9 @@ public sealed class PasswordRecovery
             return null;
         }
 
-        var code = await _codes.FindByHashAsync(
+        var code = await _codes.FindByHashForUpdateAsync(
             OneTimeCodeGenerator.CalculateHash(plainCode.Trim()),
             cancellationToken);
-        return code is null || code.IsUsed || code.HasExpired(_clock.UtcNow) ? null : code;
+        return code is null || code.IsUsed || code.HasExpired(now) ? null : code;
     }
 }

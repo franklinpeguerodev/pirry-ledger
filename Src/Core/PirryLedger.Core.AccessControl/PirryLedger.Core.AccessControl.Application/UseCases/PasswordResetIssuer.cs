@@ -38,7 +38,17 @@ public sealed class PasswordResetIssuer : IPasswordResetIssuer
         _validity = validity;
     }
 
-    public async Task IssueAsync(Guid userId, CancellationToken cancellationToken = default)
+    public Task IssueSelfAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        IssueAsync(userId, PasswordResetOrigin.Self, userId, cancellationToken);
+
+    public Task IssueForcedAsync(Guid userId, Guid administratorId, CancellationToken cancellationToken = default) =>
+        IssueAsync(userId, PasswordResetOrigin.Administrator, administratorId, cancellationToken);
+
+    private async Task IssueAsync(
+        Guid userId,
+        PasswordResetOrigin origin,
+        Guid initiatedByUserId,
+        CancellationToken cancellationToken)
     {
         // Un usuario que no existe es un error de programacion del llamante: la
         // solicitud aprobada apunta a un User real. Se responde con un rechazo
@@ -55,7 +65,9 @@ public sealed class PasswordResetIssuer : IPasswordResetIssuer
                 user.Id,
                 OneTimeCodeGenerator.CalculateHash(plainCode),
                 _clock.UtcNow,
-                _validity),
+                _validity,
+                origin,
+                initiatedByUserId),
             cancellationToken);
 
         // RF-NOT-08: se encola y la operation termina. El codigo en claro solo

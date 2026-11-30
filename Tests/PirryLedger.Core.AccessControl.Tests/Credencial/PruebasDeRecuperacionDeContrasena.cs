@@ -39,10 +39,12 @@ public sealed class PruebasDeRecuperacionDeContrasena
             PermissionNames.ResetPassword,
             PermissionNames.ChangePassword);
         var requests = new FakePermissionRequestGateway();
+        var auditWriter = new RecordingAuditWriter();
         var caso = new PasswordRecovery(
-            users, codes, issuer, permissions, requests, clock, hasher);
+            users, codes, issuer, permissions, requests, clock, hasher,
+            auditWriter, new ImmediateApplicationTransaction());
 
-        return new Escenario(clock, users, user, codes, queue, permissions, requests, issuer, caso);
+        return new Escenario(clock, users, user, codes, queue, permissions, requests, issuer, caso, auditWriter);
     }
 
     // Extrae el codigo en claro del cuerpo del correo. Solo vive ahi.
@@ -77,7 +79,9 @@ public sealed class PruebasDeRecuperacionDeContrasena
         // ADR 014, decision 6: el Administrator esta exento.
         var correo = Assert.Single(escenario.Queue.Emails);
         Assert.Equal(AdminEmail, correo.Recipient);
-        Assert.Single(escenario.Codes.Saved);
+        var code = Assert.Single(escenario.Codes.Saved);
+        Assert.Equal(PasswordResetOrigin.Self, code.Origin);
+        Assert.Equal(escenario.User.Id, code.InitiatedByUserId);
         Assert.Empty(escenario.Requests.Pending);
 
         // El texto del correo sigue la duracion real, no un numero escrito a mano.
@@ -87,6 +91,18 @@ public sealed class PruebasDeRecuperacionDeContrasena
         await escenario.Caso.CompleteAsync(CodigoDelCorreo(correo), NewPassword);
 
         Assert.Equal($"hash:{NewPassword}", escenario.User.PasswordHash);
+        var audit = Assert.Single(escenario.AuditWriter.Events);
+        Assert.Equal(escenario.User.Id, audit.ActorId);
+        Assert.Equal("PasswordResetCompleted", audit.Action);
+        Assert.Equal("User", audit.Entity);
+        Assert.Equal(escenario.User.Id, audit.EntityId);
+        Assert.Equal(escenario.Clock.UtcNow, audit.OccurredAtUtc);
+        Assert.Equal("Self", audit.BeforeValue.GetProperty("origin").GetString());
+        Assert.Equal("Self", audit.AfterValue.GetProperty("origin").GetString());
+        var values = audit.BeforeValue.ToString() + audit.AfterValue;
+        Assert.DoesNotContain("password", values, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("hash", values, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("code", values, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -127,7 +143,7 @@ public sealed class PruebasDeRecuperacionDeContrasena
         // Simula la aprobacion: el Administrator concedio ResetPassword y el
         // codigo se emitio entonces (ApprovePermissionRequest lo hace).
         escenario.Permissions.Grant(escenario.User.Id, PermissionNames.ResetPassword);
-        await escenario.Issuer.IssueAsync(escenario.User.Id);
+        await escenario.Issuer.IssueSelfAsync(escenario.User.Id);
 
         var codigo = CodigoDelCorreo(Assert.Single(escenario.Queue.Emails));
 
@@ -171,5 +187,6 @@ public sealed class PruebasDeRecuperacionDeContrasena
         FakePermissionAuthority Permissions,
         FakePermissionRequestGateway Requests,
         PasswordResetIssuer Issuer,
-        PasswordRecovery Caso);
+        PasswordRecovery Caso,
+        RecordingAuditWriter AuditWriter);
 }

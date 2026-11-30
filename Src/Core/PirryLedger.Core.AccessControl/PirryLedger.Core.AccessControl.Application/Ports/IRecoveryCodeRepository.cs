@@ -7,6 +7,8 @@ public interface IRecoveryCodeRepository
 {
     Task<RecoveryCode?> FindByHashAsync(string codeHash, CancellationToken cancellationToken = default);
 
+    Task<RecoveryCode?> FindByHashForUpdateAsync(string codeHash, CancellationToken cancellationToken = default);
+
     Task InvalidatePendingAsync(Guid userId, CancellationToken cancellationToken = default);
 
     Task SaveAsync(RecoveryCode code, CancellationToken cancellationToken = default);
