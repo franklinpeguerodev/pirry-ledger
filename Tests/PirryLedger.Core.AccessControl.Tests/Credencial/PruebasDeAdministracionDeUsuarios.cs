@@ -271,6 +271,21 @@ public sealed class PruebasDeAdministracionDeUsuarios
     }
 
     [Fact]
+    public async Task CambiarSoloLaSucursalNoCreaEventoDeCambioDeRol()
+    {
+        var (scenario, tokenAdmin, _) = await EscenarioConAmbosAsync();
+        var nuevaSucursal = Guid.NewGuid();
+        var caso = new ChangeUserRole(
+            scenario.Users, scenario.Authenticate, scenario.AuditWriter, scenario.Transaction, scenario.Clock);
+
+        await caso.ExecuteAsync(tokenAdmin, scenario.User.Id, "Standard", nuevaSucursal);
+
+        Assert.Equal(nuevaSucursal, scenario.User.BranchId);
+        Assert.Equal(Role.Standard, scenario.User.Role);
+        Assert.Empty(scenario.AuditWriter.Events);
+    }
+
+    [Fact]
     public async Task ElRolSeAceptaSinDistinguirMayusculas()
     {
         var (scenario, tokenAdmin, _) = await EscenarioConAmbosAsync();

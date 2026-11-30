@@ -91,8 +91,15 @@ public sealed class ChangeUserRole
                     "Un usuario Estándar debe tener una sucursal física.");
             }
 
-            if (user.Role == role && user.BranchId == targetBranchId)
+            if (user.Role == role)
+            {
+                if (user.BranchId != targetBranchId)
+                {
+                    user.AssignBranch(targetBranchId!.Value);
+                    await _users.SaveAsync(user, cancellationToken);
+                }
                 return true;
+            }
 
             var before = JsonSerializer.SerializeToElement(new
             {
