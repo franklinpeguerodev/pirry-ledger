@@ -72,6 +72,19 @@ public sealed class PruebasDeConsultaDeAuditoria
         Assert.Null(repository.Criteria);
     }
 
+    [Fact]
+    public async Task IncluyeElDiaLocalAunqueElRelojSalteLaMedianoche()
+    {
+        var repository = new RecordingAuditQueryRepository();
+        var query = new QueryAudit(repository, new RecordingAuthorization(),
+            TimeZoneInfo.FindSystemTimeZoneById("America/Santiago"));
+
+        await query.ExecuteAsync(null, null, "2026-09-06", "2026-09-06", null, null);
+
+        Assert.Equal(new DateTime(2026, 9, 6, 4, 0, 0, DateTimeKind.Utc), repository.Criteria!.FromUtc);
+        Assert.Equal(new DateTime(2026, 9, 7, 3, 0, 0, DateTimeKind.Utc), repository.Criteria.UntilUtc);
+    }
+
     private static QueryAudit CreateQuery(RecordingAuditQueryRepository repository) =>
         new(repository, new RecordingAuthorization(), TimeZoneInfo.Utc);
 

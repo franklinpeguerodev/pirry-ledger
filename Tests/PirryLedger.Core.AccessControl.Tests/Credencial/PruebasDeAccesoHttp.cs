@@ -30,6 +30,24 @@ public sealed class PruebasDeAccesoHttp
     }
 
     [Fact]
+    public async Task UnaSesionEstandarNoEjecutaLaConsultaDeAuditoria()
+    {
+        var scenario = new SessionScenario(utcNow);
+        var token = await scenario.OpenSessionAsync();
+        var context = CrearContexto(scenario.Authenticate, token, Operation.QueryAudit);
+        var consultado = false;
+
+        var resultado = await AccessFilter.ApplyAsync(EndpointFilterInvocationContext.Create(context), _ =>
+        {
+            consultado = true;
+            return ValueTask.FromResult<object?>(Results.Ok());
+        });
+
+        Assert.Equal(StatusCodes.Status403Forbidden, Assert.IsAssignableFrom<IStatusCodeHttpResult>(resultado).StatusCode);
+        Assert.False(consultado);
+    }
+
+    [Fact]
     public async Task PeticionSinCredencialRecibe401AntesDeComprobarElRol()
     {
         var scenario = new SessionScenario(utcNow);

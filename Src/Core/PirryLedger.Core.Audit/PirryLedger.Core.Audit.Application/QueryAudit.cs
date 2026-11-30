@@ -1,5 +1,6 @@
 using System.Globalization;
 using PirryLedger.Core.Contracts.Auth;
+using PirryLedger.Core.Contracts.Time;
 
 namespace PirryLedger.Core.Audit.Application;
 
@@ -56,8 +57,8 @@ public sealed class QueryAudit
         var criteria = new AuditQueryCriteria(
             parsedActorId,
             parsedEntity,
-            fromDate is null ? null : ToUtc(fromDate.Value),
-            toDate is null ? null : ToUtc(toDate.Value.AddDays(1)));
+            fromDate is null ? null : LocalTimeBoundary.ToUtc(fromDate.Value, TimeOnly.MinValue, _businessTimeZone),
+            toDate is null ? null : LocalTimeBoundary.ToUtc(toDate.Value.AddDays(1), TimeOnly.MinValue, _businessTimeZone));
         var fetched = await _repository.QueryAsync(
             criteria,
             parsedOffset,
@@ -105,18 +106,5 @@ public sealed class QueryAudit
             || parsed > maximum)
             throw new AuditQueryRejectedException($"El parámetro {name} no es válido.");
         return parsed;
-    }
-
-    private DateTime ToUtc(DateOnly date)
-    {
-        try
-        {
-            var localMidnight = DateTime.SpecifyKind(date.ToDateTime(TimeOnly.MinValue), DateTimeKind.Unspecified);
-            return TimeZoneInfo.ConvertTimeToUtc(localMidnight, _businessTimeZone);
-        }
-        catch (ArgumentException)
-        {
-            throw new AuditQueryRejectedException("No se pudo interpretar el límite de fecha en la zona horaria del negocio.");
-        }
     }
 }
