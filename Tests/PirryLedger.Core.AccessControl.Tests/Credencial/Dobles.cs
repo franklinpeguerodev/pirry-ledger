@@ -283,6 +283,9 @@ internal sealed class InMemoryRecoveryCodeRepository : IRecoveryCodeRepository
         return Task.CompletedTask;
     }
 
+    public Task<bool> HasPendingAsync(Guid userId, DateTime utcNow, CancellationToken cancellationToken = default) =>
+        Task.FromResult(_codes.Any(code => code.UserId == userId && !code.IsUsed && !code.HasExpired(utcNow)));
+
     public Task SaveAsync(RecoveryCode code, CancellationToken cancellationToken = default)
     {
         _codes.RemoveAll(existing => existing.Id == code.Id);

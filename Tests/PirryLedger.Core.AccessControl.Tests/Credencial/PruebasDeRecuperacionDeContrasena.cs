@@ -99,6 +99,10 @@ public sealed class PruebasDeRecuperacionDeContrasena
         Assert.Equal(escenario.Clock.UtcNow, audit.OccurredAtUtc);
         Assert.Equal("Self", audit.BeforeValue.GetProperty("origin").GetString());
         Assert.Equal("Self", audit.AfterValue.GetProperty("origin").GetString());
+        Assert.Equal("not-completed", audit.BeforeValue.GetProperty("resetStatus").GetString());
+        Assert.Equal("completed", audit.AfterValue.GetProperty("resetStatus").GetString());
+        Assert.Equal(escenario.User.Id, audit.BeforeValue.GetProperty("initiatedByUserId").GetGuid());
+        Assert.Equal(escenario.User.Id, audit.AfterValue.GetProperty("initiatedByUserId").GetGuid());
         var values = audit.BeforeValue.ToString() + audit.AfterValue;
         Assert.DoesNotContain("password", values, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("hash", values, StringComparison.OrdinalIgnoreCase);

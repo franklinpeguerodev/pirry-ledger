@@ -49,6 +49,10 @@ internal sealed class RecoveryCodeRepository : IRecoveryCodeRepository
             """).FirstOrDefaultAsync(cancellationToken);
     }
 
+    public Task<bool> HasPendingAsync(Guid userId, DateTime utcNow, CancellationToken cancellationToken = default) =>
+        _context.RecoveryCodes.AnyAsync(code =>
+            code.UserId == userId && code.UsedAtUtc == null && code.ExpiresAtUtc > utcNow, cancellationToken);
+
     public async Task InvalidatePendingAsync(Guid userId, CancellationToken cancellationToken = default)
     {
         await _context.RecoveryCodes

@@ -22,6 +22,7 @@ namespace PirryLedger.Core.AccessControl.Application;
 public sealed class ForcePasswordReset
 {
     private readonly IUserRepository _users;
+    private readonly IRecoveryCodeRepository _codes;
     private readonly Authenticate _auth;
     private readonly IPermissionAuthority _permissions;
     private readonly IPasswordResetIssuer _issuer;
@@ -32,6 +33,7 @@ public sealed class ForcePasswordReset
 
     public ForcePasswordReset(
         IUserRepository users,
+        IRecoveryCodeRepository codes,
         Authenticate auth,
         IPermissionAuthority permissions,
         IPasswordResetIssuer issuer,
@@ -41,6 +43,7 @@ public sealed class ForcePasswordReset
         IApplicationTransaction transaction)
     {
         _users = users;
+        _codes = codes;
         _auth = auth;
         _permissions = permissions;
         _issuer = issuer;
@@ -62,12 +65,14 @@ public sealed class ForcePasswordReset
             var user = await _users.FindByIdForUpdateAsync(userId, cancellationToken)
                 ?? throw new AdministrationOperationRejectedException("No existe ese usuario.");
 
+            var now = _clock.UtcNow;
+            var hasPendingReset = await _codes.HasPendingAsync(user.Id, now, cancellationToken);
             var before = JsonSerializer.SerializeToElement(new
             {
-                credential = "valid",
-                resetStatus = "not-pending",
+                credentialVersion = user.CredentialVersion,
+                passwordChangedAtUtc = user.PasswordChangedAtUtc,
+                resetStatus = hasPendingReset ? "pending" : "not-pending",
             });
-            var now = _clock.UtcNow;
             user.ChangePassword(_hasher.Hash(OneTimeCodeGenerator.Generate()), now);
             await _users.SaveAsync(user, cancellationToken);
             await _permissions.GrantAsync(user.Id, PermissionNames.ResetPassword, caller.Id, cancellationToken);
@@ -81,7 +86,8 @@ public sealed class ForcePasswordReset
                 before,
                 JsonSerializer.SerializeToElement(new
                 {
-                    credential = "invalidated",
+                    credentialVersion = user.CredentialVersion,
+                    passwordChangedAtUtc = user.PasswordChangedAtUtc,
                     resetStatus = "pending",
                     origin = PasswordResetOrigin.Administrator.ToString(),
                     initiatedByUserId = caller.Id,

@@ -132,6 +132,7 @@ public static class DependencyInjection
 
         services.AddScoped<ForcePasswordReset>(provider => new ForcePasswordReset(
             provider.GetRequiredService<IUserRepository>(),
+            provider.GetRequiredService<IRecoveryCodeRepository>(),
             provider.GetRequiredService<Authenticate>(),
             provider.GetRequiredService<IPermissionAuthority>(),
             provider.GetRequiredService<IPasswordResetIssuer>(),
