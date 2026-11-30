@@ -10,6 +10,8 @@ public interface IPermissionRequestRepository
 {
     Task<PermissionRequest?> FindByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
+    Task<PermissionRequest?> FindByIdForUpdateAsync(Guid id, CancellationToken cancellationToken = default);
+
     Task SaveAsync(PermissionRequest request, CancellationToken cancellationToken = default);
 
     // RF-GP-02: las solicitudes pendientes para que el Administrator las liste.

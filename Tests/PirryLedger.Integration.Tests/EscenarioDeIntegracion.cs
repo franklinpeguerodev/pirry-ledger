@@ -159,6 +159,8 @@ internal sealed class EscenarioDeIntegracion
             // escenario no necesita un emisor real.
             new SinEmisorDeCodigos(),
             Clock,
+            new RecordingAuditWriter(),
+            new ImmediateApplicationTransaction(),
             CrearAnulacion(negocio, permisos));
 
         await aprobacion.ExecuteAsync(solicitud.Id);
@@ -191,7 +193,8 @@ internal sealed class EscenarioDeIntegracion
         var solicitud = await SolicitudPendienteAsync(permisos, facturaId)
             ?? throw new InvalidOperationException("No hay una solicitud pendiente.");
         var rechazo = new RejectPermissionRequest(new PermissionRequestRepository(permisos),
-            await AutorizarAsync(permisos, token, Operation.RejectPermissionRequest), Clock);
+            await AutorizarAsync(permisos, token, Operation.RejectPermissionRequest), Clock,
+            new RecordingAuditWriter(), new ImmediateApplicationTransaction());
         await rechazo.ExecuteAsync(solicitud.Id, "La venta sí se realizó.");
     }
 
@@ -283,6 +286,9 @@ internal sealed class EscenarioDeIntegracion
 // suficiente y deja claro que la emision es exclusiva de ResetPassword.
 internal sealed class SinEmisorDeCodigos : IPasswordResetIssuer
 {
-    public Task IssueAsync(Guid userId, CancellationToken cancellationToken = default) =>
+    public Task IssueSelfAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        Task.CompletedTask;
+
+    public Task IssueForcedAsync(Guid userId, Guid administratorId, CancellationToken cancellationToken = default) =>
         Task.CompletedTask;
 }

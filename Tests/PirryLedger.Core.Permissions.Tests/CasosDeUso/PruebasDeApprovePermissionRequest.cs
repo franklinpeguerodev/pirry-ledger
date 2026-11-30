@@ -51,7 +51,8 @@ public sealed class PruebasDeApprovePermissionRequest
         var grants = new FakePermissionGrantRepository();
         var issuer = new FakePasswordResetIssuer();
         var caso = new ApprovePermissionRequest(
-            requests, grants, escenario.Authorization, issuer, escenario.Clock);
+            requests, grants, escenario.Authorization, issuer, escenario.Clock,
+            escenario.AuditWriter, escenario.Transaction);
         return (escenario, requests, grants, issuer, caso, standardToken, adminToken);
     }
 
@@ -86,6 +87,15 @@ public sealed class PruebasDeApprovePermissionRequest
         // RF-GP-05 + ADR 008: la fila en per_permission_grants existe.
         Assert.True(await grants.ExistsAsync(escenario.Standard.Id, PermissionName));
         Assert.Equal(1, grants.SavedCount);
+
+        var audit = Assert.Single(escenario.AuditWriter.Events);
+        Assert.Equal(escenario.Admin.Id, audit.ActorId);
+        Assert.Equal("PermissionApproved", audit.Action);
+        Assert.Equal("PermissionRequest", audit.Entity);
+        Assert.Equal(requestId, audit.EntityId);
+        Assert.Equal(escenario.Clock.UtcNow, audit.OccurredAtUtc);
+        Assert.Equal("Pending", audit.BeforeValue.GetProperty("state").GetString());
+        Assert.Equal("Applied", audit.AfterValue.GetProperty("state").GetString());
     }
 
     [Fact]
@@ -154,7 +164,8 @@ public sealed class PruebasDeApprovePermissionRequest
         var requests = new FakePermissionRequestRepository();
         var grants = new FakePermissionGrantRepository();
         var caso = new ApprovePermissionRequest(
-            requests, grants, escenario.Authorization, new FakePasswordResetIssuer(), escenario.Clock);
+            requests, grants, escenario.Authorization, new FakePasswordResetIssuer(), escenario.Clock,
+            escenario.AuditWriter, escenario.Transaction);
 
         // El Standard crea la solicitud.
         var crear = new CreatePermissionRequest(requests, escenario.Authority, escenario.Authorization, escenario.Branches, escenario.Clock);

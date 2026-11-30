@@ -4,6 +4,7 @@ using PirryLedger.Core.Contracts.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using PirryLedger.Core.Contracts.Auth;
+using PirryLedger.Core.Contracts.Audit;
 using PirryLedger.Core.Contracts.Permissions;
 using PirryLedger.Core.Contracts.Time;
 using PirryLedger.Core.Permissions.Application.Ports;
@@ -77,16 +78,18 @@ public static class DependencyInjection
             // Permissions solo lo pide; no conoce PasswordResetIssuer.
             provider.GetRequiredService<IPasswordResetIssuer>(),
             provider.GetRequiredService<IClock>(),
+            provider.GetRequiredService<IAuditWriter>(),
+            provider.GetRequiredService<IApplicationTransaction>(),
             provider.GetService<IApprovedInvoiceCancellation>(),
-            provider.GetRequiredService<INotificationPublisher>(),
-            provider.GetRequiredService<IApplicationTransaction>()));
+            provider.GetRequiredService<INotificationPublisher>()));
 
         services.AddScoped<RejectPermissionRequest>(provider => new RejectPermissionRequest(
             provider.GetRequiredService<IPermissionRequestRepository>(),
             provider.GetRequiredService<ICurrentOperationAuthorization>(),
             provider.GetRequiredService<IClock>(),
-            provider.GetRequiredService<INotificationPublisher>(),
-            provider.GetRequiredService<IApplicationTransaction>()));
+            provider.GetRequiredService<IAuditWriter>(),
+            provider.GetRequiredService<IApplicationTransaction>(),
+            provider.GetRequiredService<INotificationPublisher>()));
 
         return services;
     }

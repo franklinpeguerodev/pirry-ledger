@@ -21,7 +21,8 @@ public sealed class PruebasDeRejectPermissionRequest
         var requests = new FakePermissionRequestRepository();
         var grants = new FakePermissionGrantRepository();
         var crear = new CreatePermissionRequest(requests, escenario.Authority, escenario.Authorization, escenario.Branches, escenario.Clock);
-        var rechazar = new RejectPermissionRequest(requests, escenario.Authorization, escenario.Clock);
+        var rechazar = new RejectPermissionRequest(
+            requests, escenario.Authorization, escenario.Clock, escenario.AuditWriter, escenario.Transaction);
 
         var requestId = await escenario.EjecutarAsync(crear, standardToken, PermissionName, CancellationToken.None);
 
@@ -35,6 +36,14 @@ public sealed class PruebasDeRejectPermissionRequest
         Assert.Equal(escenario.Admin.Id, rechazada.ApproverId);
         Assert.Equal("No cumple los requisitos.", rechazada.RejectionReason);
         Assert.NotNull(rechazada.RejectedAtUtc);
+        var audit = Assert.Single(escenario.AuditWriter.Events);
+        Assert.Equal(escenario.Admin.Id, audit.ActorId);
+        Assert.Equal("PermissionRejected", audit.Action);
+        Assert.Equal("PermissionRequest", audit.Entity);
+        Assert.Equal(requestId, audit.EntityId);
+        Assert.Equal(escenario.Clock.UtcNow, audit.OccurredAtUtc);
+        Assert.Equal("Pending", audit.BeforeValue.GetProperty("state").GetString());
+        Assert.Equal("Rejected", audit.AfterValue.GetProperty("state").GetString());
 
         // Rechazar NO crea una fila en per_permission_grants (a diferencia
         // de aprobar, que si la crea por RF-GP-05 + ADR 008).
@@ -51,7 +60,8 @@ public sealed class PruebasDeRejectPermissionRequest
         var requests = new FakePermissionRequestRepository();
         var grants = new FakePermissionGrantRepository();
         var crear = new CreatePermissionRequest(requests, escenario.Authority, escenario.Authorization, escenario.Branches, escenario.Clock);
-        var rechazar = new RejectPermissionRequest(requests, escenario.Authorization, escenario.Clock);
+        var rechazar = new RejectPermissionRequest(
+            requests, escenario.Authorization, escenario.Clock, escenario.AuditWriter, escenario.Transaction);
 
         var requestId = await escenario.EjecutarAsync(crear, standardToken, PermissionName, CancellationToken.None);
 
@@ -75,7 +85,8 @@ public sealed class PruebasDeRejectPermissionRequest
         var requests = new FakePermissionRequestRepository();
         var grants = new FakePermissionGrantRepository();
         var crear = new CreatePermissionRequest(requests, escenario.Authority, escenario.Authorization, escenario.Branches, escenario.Clock);
-        var rechazar = new RejectPermissionRequest(requests, escenario.Authorization, escenario.Clock);
+        var rechazar = new RejectPermissionRequest(
+            requests, escenario.Authorization, escenario.Clock, escenario.AuditWriter, escenario.Transaction);
 
         var requestId = await escenario.EjecutarAsync(crear, adminToken, PermissionName, CancellationToken.None);
 

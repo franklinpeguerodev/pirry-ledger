@@ -94,6 +94,7 @@ public sealed class PruebasDeSolicitudYNotificacionAtomicas
             return Task.CompletedTask;
         }
         public Task<PermissionRequest?> FindByIdAsync(Guid id, CancellationToken cancellationToken = default) => Task.FromResult(Rows.GetValueOrDefault(id));
+        public Task<PermissionRequest?> FindByIdForUpdateAsync(Guid id, CancellationToken cancellationToken = default) => FindByIdAsync(id, cancellationToken);
         public Task<IReadOnlyList<PermissionRequest>> ListByStateAsync(PermissionRequestState state, CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<PermissionRequest>>(Rows.Values.Where(request => request.State == state).ToArray());
         public Task<IReadOnlyList<PermissionRequest>> ListByRequesterAsync(Guid id, CancellationToken cancellationToken = default) =>

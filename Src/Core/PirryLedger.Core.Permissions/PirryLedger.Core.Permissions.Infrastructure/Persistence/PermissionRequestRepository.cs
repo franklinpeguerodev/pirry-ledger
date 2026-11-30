@@ -41,6 +41,9 @@ internal sealed class PermissionRequestRepository : IPermissionRequestRepository
             .FirstOrDefaultAsync(request => request.Id == id, cancellationToken);
     }
 
+    public Task<PermissionRequest?> FindByIdForUpdateAsync(Guid id, CancellationToken cancellationToken = default) =>
+        FindByIdAsync(id, cancellationToken);
+
     public async Task<IReadOnlyList<PermissionRequest>> ListByStateAsync(
         PermissionRequestState state,
         CancellationToken cancellationToken = default)
