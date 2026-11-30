@@ -1,4 +1,22 @@
-# Current iteration — Environment configuration
+# Current iteration — Assignment 4: audit history
+
+- Base: `origin/develop` `483a0732c4f4f84828761b06fb948b7e1e1f03a3` (PR 141 integrated).
+- Branch: `feature/core-audit-module`, created from that base; PR 142 remains closed and is not part of this branch.
+- Brief: [Assignment 4](assignments/asignacion-4.md).
+- Scope: independent Core Audit module; transactional audit producers in Permissions, Documents and AccessControl; administrator-only query.
+- Requirements: RF-AUD-01 through RF-AUD-07 and RD-03, RD-06, RD-07, RD-09, RD-11 and RD-12.
+- Requirement sources: `audit.md`, `design-rules.md`, `access-control.md`, and the Assignment 4 brief.
+- Definition of done: each required event has its actor, action, entity, entity ID, UTC instant and safe before/after values; rejected operations preserve state and history; writes roll back together; invalid queries and Standard access are rejected; history is append-only and survives Compose recreation; the documented Release suite passes.
+- Out of scope: frontend work, general Billing/read auditing, historical backfill, exports, retention policies, new packages and deployable services.
+- Verification at `a7c196b`: 855 Release tests passed. An isolated Compose run
+  verified ten audit entries, three filters, HTTP 400/403/405, rollback on audit
+  insertion failure, and persistence after down/up. Concurrent reset and a code
+  with legacy origin data were also exercised.
+- Logbook: `docs/bitacora-asignacion-4.md`.
+- Design: [ADR 038](adr/038-transactional-audit-history.md).
+- Delivery boundary: one PR to `develop` for Franklin's review. No merge, Moodle submission or `asignacion-4` tag is authorized.
+
+## Environment configuration closure
 
 - Base: develop `7c69696`. Plan: [environment configuration](hitos/configuracion/plan-configuracion-entorno.md).
 - Planning PR 134 integrated into develop as `80466ea`.

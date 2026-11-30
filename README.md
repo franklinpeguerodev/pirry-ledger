@@ -1,5 +1,58 @@
 # Pirry Ledger
 
+## Auditoría — Asignación 4
+
+El historial guarda los cambios confirmados. La consulta `GET /api/audit` exige un
+Administrador; el servidor obtiene el actor de la sesión y nunca del cuerpo del
+cliente. Cada entrada devuelve `id`, `actorId`, `action`, `entity`, `entityId`,
+`occurredAtUtc`, `beforeValue` y `afterValue`. Los dos últimos son valores JSON
+acotados al evento: no incluyen contraseñas, hashes, códigos de recuperación ni
+claves de almacenamiento.
+
+### Provocar eventos
+
+Usa las rutas existentes con los roles indicados. Obtén los tokens con
+`POST /api/auth/login` y crea un usuario Estándar con `POST /api/admin/users`;
+la guía de autenticación y creación de usuarios está más abajo en este README.
+
+| Evento | Quién y cómo |
+|---|---|
+| Aprobar o rechazar solicitud | Un Estándar crea `POST /api/permissions/requests` con `{"requestedPermission":"ViewSalesSummary"}`. El Administrador llama `POST /api/permissions/requests/{id}/approve` o `/reject`; para rechazar envía `{"reason":"motivo"}`. La aprobación registra el estado final real, normalmente `Applied`. |
+| Aprobar anulación de factura | Un Estándar solicita la anulación con `POST /api/billing/invoices/{id}/cancel`; el Administrador aprueba la solicitud correspondiente. La entrada identifica la solicitud y registra la transición confirmada. |
+| Subir y eliminar documento | El usuario autenticado sube un archivo con `POST /api/documents`, como `multipart/form-data` en el campo `file`; luego el propietario o un Administrador ejecuta `DELETE /api/documents/{id}`. |
+| Cambiar rol | El Administrador llama `POST /api/admin/users/{id}/role` con `{"role":"Administrator"}` o `{"role":"Standard","branchId":"<id-de-sucursal-física>"}`. El evento de cambio de rol se emite cuando cambia el rol. |
+| Desactivar y reactivar | El Administrador llama `POST /api/admin/users/{id}/deactivate` y después `/reactivate`. |
+| Recuperación propia | Un usuario llama `POST /api/auth/recovery` con `{"email":"<correo>"}`. Para un Estándar, el Administrador aprueba la solicitud `ResetPassword`; el titular completa `POST /api/auth/reset-password` con `{"code":"<codigo recibido>","password":"<nueva contraseña>"}`. El actor de la finalización es el titular. |
+| Restablecimiento forzado | El Administrador llama `POST /api/admin/users/{id}/force-reset`; el titular completa `/api/auth/reset-password`. La primera entrada atribuye la invalidación al Administrador y la segunda atribuye la finalización al titular, conservando el iniciador. |
+
+### Consultar y verificar
+
+`GET /api/audit` admite filtros independientes o combinados: `actorId`
+(identidad del actor), `entity` (`User`, `Document` o `PermissionRequest`),
+`from` y `to` (`AAAA-MM-DD`), además de `offset` y `pageSize`. Las fechas son
+días civiles de `PIRRY_LEDGER_BUSINESS_TIME_ZONE`; ambos extremos son inclusivos
+y se comparan como instantes UTC. El orden es estable y `nextOffset` indica si
+hay otra página. Ejemplo:
+
+```powershell
+$auditUrl = 'http://localhost:8090/api/audit?actorId=<uuid-del-actor>&entity=User&from=<AAAA-MM-DD>&to=<AAAA-MM-DD>&offset=0&pageSize=50'
+Invoke-RestMethod -Uri $auditUrl -Headers $adminHeaders
+```
+
+Repite la misma consulta con un token Estándar: debe recibir `403`. Un rango
+invertido, entidad, UUID o fecha inválidos reciben `400`. La aplicación solo
+declara `GET /api/audit`; no hay rutas de modificación ni borrado del historial.
+
+Para comprobar persistencia, guarda los identificadores y los valores de las
+entradas. En el entorno de prueba ejecuta `docker compose down` y vuelve a
+levantar con `docker compose up --build`. Consulta las mismas entradas y
+compara los registros. La sección **Pruebas** incluye el comando de la suite.
+
+La aceptación de `a7c196b` verificó 855 pruebas en Release. En Docker Compose se
+recuperaron las mismas diez entradas después de bajar y volver a levantar la
+aplicación. Se comprobó también que un fallo de inserción revierte la
+desactivación que lo provocó. La bitácora registra los pasos y el resultado.
+
 ## Desacoplamiento de Facturación
 
 Los proyectos de producción de Facturación usan sus propios proyectos y
@@ -3785,6 +3838,12 @@ ni bucket, ni red.
 | `POST` | `/api/auth/reset-password` | Consume el código y establece una contraseña nueva. El plazo depende de la configuración que había al emitirlo. |
 | `POST` | `/api/auth/change-password` | Cambia la contraseña propia y exige la contraseña actual. Un Estándar necesita la concesión `ChangePassword` (`403` al pedirla, `409` si ya hay una pendiente). |
 | `GET` | `/me` | Nombre, email y role del usuario autenticado. Exige `Authorization: Bearer <token>`. |
+
+### Endpoint de auditoría
+
+| Método | Ruta | Qué hace |
+|---|---|---|
+| `GET` | `/api/audit` | Consulta administrativa del historial, filtrable por `actorId`, `entity`, `from` y `to`; paginación con `offset` y `pageSize`. No expone operaciones de escritura. |
 
 ### Endpoints de la Asignación 2 (gestión de permisos)
 
