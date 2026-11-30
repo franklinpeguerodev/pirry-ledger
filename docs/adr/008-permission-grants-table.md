@@ -175,7 +175,7 @@ una concesión, su identificador y los sellos del último reotorgamiento.
 
 Esto se corrigió después de detectar un `23505` (violación del índice único)
 que se traducía en un `500` sin explicación al cliente; el detalle está en
-`docs/bitacora-asignacion-2.md`, entrada 7.
+`docs/bitacoras/bitacora-asignacion-2.md`, entrada 7.
 
 - Sin renombre de columnas o tablas existentes. Las tablas `ac_*` y `not_*`
   no se tocan.

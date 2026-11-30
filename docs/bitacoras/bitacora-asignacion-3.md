@@ -7,7 +7,7 @@ Después confirmó que la política de canales de ADR 023/024 está aprobada y p
 preparar el plan con las decisiones resueltas.
 
 El agente leyó las cuatro páginas de la consigna, los criterios y requisitos de
-Práctica 5 y los documentos de estado. Preparó `plan-ejecucion-asignacion-3.md`,
+Práctica 5 y los documentos de estado. Preparó [plan-ejecucion-asignacion-3.md](../hitos/asignacion-3/plan-ejecucion-asignacion-3.md),
 la fuente académica transcrita y el contexto de esta iteración. Comprobó con Git
 que `main` en `1fa48d2` y `develop` en `860d0fd` tienen el mismo contenido.
 La rama de preparación parte de `develop` en
@@ -26,7 +26,7 @@ registrarán al ejecutarse en la auditoría. Esta entrada documenta la preparaci
 ## Hallazgos
 
 El agente ejecutó la auditoría el 2026-11-28, sobre `62cfc86` en el Codespace
-autorizado. Compilación, suite y sondeos se detallan en `auditoria-asignacion-3.md`.
+autorizado. Compilación, suite y sondeos se detallan en [auditoria-asignacion-3.md](../hitos/asignacion-3/auditoria-asignacion-3.md).
 La suite local y la del Codespace pasaron 709 pruebas. Las verificaciones descritas
 en estas entradas fueron realizadas por el agente. Franklin confirmó al cerrar
 la revisión: «Revisé los PR y los resultados del agente; no ejecuté comandos».
@@ -34,7 +34,7 @@ la revisión: «Revisé los PR y los resultados del agente; no ejecuté comandos
 ### H-01 — Entidades HTML visibles en correo de texto plano
 
 - **Hallazgo.** Gravedad media, contenido alterado en avisos de RF-NOT-01/03.
-- **Qué se pidió.** La matriz de `criterios-notificaciones-reportes.md` en
+- **Qué se pidió.** La matriz de [criterios-notificaciones-reportes.md](../hitos/practica-5/criterios-notificaciones-reportes.md) en
   `62cfc86` pide verificar destinatarios y canales conforme a la política de negocio.
 - **Qué entregó el agente.** `NotificationDeliveryStore` codifica el cuerpo como
   HTML y el transporte lo envía como texto plano. El script versionado mostró
@@ -57,7 +57,7 @@ la revisión: «Revisé los PR y los resultados del agente; no ejecuté comandos
 ### H-02 — Formatos ambiguos de fechas aceptados por reportes
 
 - **Hallazgo.** Gravedad media, RF-REP-05 y RD-07, formato ajeno al contrato aceptado.
-- **Qué se pidió.** `business-report-contract.md` exige `yyyy-MM-dd`. Los criterios
+- **Qué se pidió.** [business-report-contract.md](../hitos/practica-5/business-report-contract.md) exige `yyyy-MM-dd`. Los criterios
   RF-REP-05 de `62cfc86` piden rechazar rangos inválidos y respetar sus extremos.
 - **Qué entregó el agente.** Enlace automático a `DateOnly`. Las dos peticiones
   del script con `02/11/2026` y `02/12/2026` respondieron `200` y consultaron
@@ -122,7 +122,7 @@ diseño y decisiones se atribuye a Franklin. No se le atribuyen ejecuciones.
 | Qué cambias | Cambio aplicado al contexto o criterios, ruta y commit donde se comprueba. |
 
 Los seis campos de cada hallazgo y las ampliaciones H-01/02/03 de
-`criterios-notificaciones-reportes.md` conservan las fuentes originales.
+[criterios-notificaciones-reportes.md](../hitos/practica-5/criterios-notificaciones-reportes.md) conservan las fuentes originales.
 Cada corrección y su bitácora acompañaron el mismo PR en commits separados.
 
 ## Verificación conjunta de las correcciones
@@ -136,7 +136,7 @@ en el Codespace, 742 aprobadas, cero fallidas y omitidas. Reconstruyó con
 `docker compose --env-file .env.example up --build -d` y repitió los tres casos
 mediante `python3 scripts/audit/assignment-3.py --case all`.
 Se comprobaron los seis frentes y la persistencia después de recrear contenedores,
-con evidencia detallada en `auditoria-asignacion-3.md`. Windows emitió NU1900.
+con evidencia detallada en [auditoria-asignacion-3.md](../hitos/asignacion-3/auditoria-asignacion-3.md). Windows emitió NU1900.
 Franklin autorizó y dirigió estas correcciones, pero aún no comunicó sus pruebas
 personales ni su reflexión sobre la revisión inicial. Esos campos conservan
 esa atribución pendiente. Franklin aprobó crear los commits y el agente
@@ -300,7 +300,7 @@ El agente preparó el cierre de README, contexto, plan, auditoría y estado de
 ADR 035 en la rama H-03 existente, cuyo árbol previo coincide con el integrado.
 Esta bitácora se registra como commit separado en el mismo PR de cierre. No se
 modificó producción ni pruebas. Los cambios preventivos H-01/02/03 ya están
-visibles en `criterios-notificaciones-reportes.md`. Se conserva la política
+visibles en [criterios-notificaciones-reportes.md](../hitos/practica-5/criterios-notificaciones-reportes.md). Se conserva la política
 aprobada ADR 023/024. Franklin autorizó los dos commits de cierre, su publicación
 y la apertura del PR con «haz el pr». Su revisión final del PR queda pendiente;
 no se creó etiqueta ni se entregó en Moodle.
@@ -309,3 +309,103 @@ El cierre documental quedó registrado en `0d17f6d`,
 `Record final acceptance for H-01, H-02 and H-03 (RD-12)`. Antes de registrar
 ambos commits se revisaron estado y diff preparado; `git diff --staged --check`
 terminó sin errores. Este segundo commit conserva la bitácora separada.
+
+## Organización de las bitácoras después de la entrega
+
+Franklin pidió reunir las once bitácoras y actualizar los documentos que las citan.
+Al revisar los enunciados, el agente detectó que el profesor exigió una ruta
+concreta en los tags de las asignaciones 2 y 3. Franklin aprobó conservar esa
+indicación y agrupar las copias de trabajo por organización y legibilidad.
+El agente verificó con `git ls-tree` que ambos tags locales contienen el archivo
+exigido y trasladó las nueve bitácoras que aún estaban directamente en `docs/`.
+
+## Organización de los documentos por hito
+
+Franklin pidió usar `docs/hitos/` para agrupar los planes, criterios y evidencias
+de Práctica 5 y Asignación 3, y actualizar las referencias necesarias. El agente
+trasladó los siete documentos a las subcarpetas de cada hito y ajustó las rutas
+desde el README, la iteración, los requisitos y las bitácoras. Los enunciados
+conservan la ruta original de los criterios que indicó el profesor y añaden una
+nota con su ubicación actual por organización y legibilidad.
+
+El agente comprobó los siete traslados y la resolución de 38 enlaces locales y
+31 referencias a hitos con un verificador temporal en Python. Comparó el cuerpo
+original de los dos enunciados con HEAD y revisó las cinco menciones de la ruta
+anterior de los criterios, presentes en las consignas y sus notas de ubicación.
+`git diff --check` terminó sin errores. Franklin autorizó el alcance de esta
+organización; las comprobaciones descritas corresponden al agente.
+
+Franklin amplió después el traslado para incluir las reglas operativas de
+Práctica 5. El agente las ubicó en
+[docs/hitos/practica-5/reglas-operativas-practica-5.md](../hitos/practica-5/reglas-operativas-practica-5.md)
+y actualizó las referencias del README, la iteración, los requisitos, el plan y
+los criterios, además de los enlaces desde las propias reglas al contexto y al
+contrato de reportes. Este octavo documento completa el alcance ampliado.
+
+Franklin solicitó incluir también el contrato de reportes del negocio en el hito
+de Práctica 5. El agente trasladó `business-report-contract.md` a esa carpeta y
+actualizó las referencias del README, la iteración, las reglas, los criterios,
+el plan, la auditoría y las bitácoras. El conjunto pasa a nueve documentos.
+
+Franklin pidió una última revisión de referencias y autorizó registrar los
+commits si quedaba limpia. El agente revisó 605 archivos de texto y comprobó
+46 enlaces locales. Las once menciones de rutas anteriores corresponden a los
+enunciados originales y sus notas de ubicación. Comprobó también la presencia de
+los nueve documentos en hitos, las once bitácoras en su carpeta, los encabezados
+de los documentos trasladados y el cuerpo original de ambos enunciados.
+`git diff --check` terminó sin errores. Las verificaciones fueron ejecutadas por
+el agente. El traslado y sus referencias se registran juntos, y esta entrada
+de bitácora lleva su propio commit, conforme a las instrucciones del repositorio.
+
+## Corrección documental contrastada con el código
+
+**Qué pidió Franklin.** Contrastar documentos e implementación, considerar las
+enmiendas de los ADR y corregir la documentación con el código como referencia.
+Después de recibir la lista de inconsistencias autorizó las correcciones y sus
+commits atómicos. El agente aplicó esa autorización en `docs/organize-logbooks`.
+
+**Qué devolvió el agente.** Corrigió los ejemplos de alta, emisión y edición
+para usar sucursal y productos del catálogo; actualizó el inventario de 22 tablas,
+las diez variables obligatorias, Reports y las dependencias de acceso. Ajustó las
+tablas de estados, el estado de las funcionalidades integradas y el metadato de
+implementación del ADR 024 con referencia al ADR 032. La edición de facturas
+queda descrita como invocación de un puerto cuyo adaptador de producción es vacío.
+
+**Qué se corrigió de la revisión.** El agente había interpretado la rama del
+manejador de emisión para Administrador como una operación accesible por ese rol.
+Al contrastarla con `RoleRequirements`, comprobó que `IssueInvoice` exige
+`Standard`. La documentación refleja ese acceso efectivo. También encontró otro
+ejemplo antiguo en la edición de ítems y lo convirtió a `productId` y `quantity`.
+
+**Verificación del agente.** Contrastó 22 nombres de tabla con `ToTable`, los
+contratos de petición con los modelos y la autorización con la tabla central.
+El analizador de PowerShell aceptó los tres bloques de ejemplos corregidos.
+Un verificador temporal comprobó 46 enlaces locales, el texto académico y la
+decisión de canales del ADR 024 frente a `c8cc3fa`. Los controles de Git
+`git diff --check` y `git diff --staged --check` terminaron sin errores antes
+de registrar los cambios. La evidencia de esta corrección es estática; los
+ejemplos HTTP ajustados requieren una nueva ejecución para renovar sus resultados.
+
+**Participación de Franklin.** Solicitó la revisión, recibió las inconsistencias
+y autorizó su corrección y registro. Las comprobaciones técnicas descritas en
+esta entrada fueron realizadas por el agente.
+
+**Commits de corrección.** `d70491d` corrige los contratos de petición;
+`6093099`, arquitectura, configuración y tablas; `a3fe0a9`, transiciones;
+`64470f2`, estado de funcionalidades y avisos; `3238191`, el ejemplo de edición.
+Esta entrada se registra en un commit propio. Las correcciones documentales
+quedan resueltas y las reglas reflejadas corresponden al código y a los ADR vigentes.
+
+### Revisión final de los guiones HTTP
+
+Franklin pidió una última revisión y la apertura del PR hacia `develop`.
+El agente corrigió el puerto local de las tres colecciones (`b861802`) y
+las cinco peticiones de alta administrativa de Host y Permisos (`80086a4`,
+RF-CA-01). Ambas colecciones permiten listar las sucursales para elegir una
+física activa. El guion de Práctica 2 identifica su contrato histórico,
+comprobado en la etiqueta `practica-2`.
+
+El agente revisó los cuerpos HTTP contra el código sin enviar las peticiones.
+Ejecutó `dotnet test pirry-ledger.slnx --configuration Release --no-restore`.
+Pasaron 753 pruebas, con cero fallos y cero omitidas. NuGet emitió avisos
+NU1900 al consultar los datos de vulnerabilidades. `git diff --check` pasó.

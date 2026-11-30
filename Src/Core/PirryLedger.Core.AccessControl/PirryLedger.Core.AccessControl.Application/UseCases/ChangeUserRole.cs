@@ -1,6 +1,10 @@
 using PirryLedger.Core.AccessControl.Domain.Entities;
 using PirryLedger.Core.AccessControl.Domain.Enums;
+using System.Text.Json;
+using PirryLedger.Core.Contracts.Audit;
 using PirryLedger.Core.Contracts.Auth;
+using PirryLedger.Core.Contracts.Persistence;
+using PirryLedger.Core.Contracts.Time;
 
 namespace PirryLedger.Core.AccessControl.Application;
 
@@ -23,11 +27,22 @@ public sealed class ChangeUserRole
 {
     private readonly IUserRepository _users;
     private readonly Authenticate _authenticate;
+    private readonly IAuditWriter _auditWriter;
+    private readonly IApplicationTransaction _transaction;
+    private readonly IClock _clock;
 
-    public ChangeUserRole(IUserRepository users, Authenticate authenticate)
+    public ChangeUserRole(
+        IUserRepository users,
+        Authenticate authenticate,
+        IAuditWriter auditWriter,
+        IApplicationTransaction transaction,
+        IClock clock)
     {
         _users = users;
         _authenticate = authenticate;
+        _auditWriter = auditWriter;
+        _transaction = transaction;
+        _clock = clock;
     }
 
     public async Task ExecuteAsync(
@@ -62,30 +77,61 @@ public sealed class ChangeUserRole
                 "Un Administrator no puede cambiar su propio role.");
         }
 
-        var user = await _users.FindByIdAsync(userId, cancellationToken);
-
-        if (user is null)
+        await _transaction.ExecuteAsync(async () =>
         {
-            throw new AdministrationOperationRejectedException("No existe ese usuario.");
-        }
+            var user = await _users.FindByIdForUpdateAsync(userId, cancellationToken);
+            if (user is null)
+                throw new AdministrationOperationRejectedException("No existe ese usuario.");
 
-        if (role == Role.Standard)
-        {
-            if (branchId is null || branchId == Guid.Empty || branchId == Branch.AllId)
+            var targetBranchId = role == Role.Standard ? branchId : Branch.AllId;
+            if (role == Role.Standard
+                && (branchId is null || branchId == Guid.Empty || branchId == Branch.AllId))
             {
                 throw new AdministrationOperationRejectedException(
                     "Un usuario Estándar debe tener una sucursal física.");
             }
 
-            user.AssignBranch(branchId.Value);
-            user.ChangeRole(role);
-        }
-        else
-        {
-            user.ChangeRole(role);
-            user.AssignBranch(Branch.AllId);
-        }
+            if (user.Role == role)
+            {
+                if (user.BranchId != targetBranchId)
+                {
+                    user.AssignBranch(targetBranchId!.Value);
+                    await _users.SaveAsync(user, cancellationToken);
+                }
+                return true;
+            }
 
-        await _users.SaveAsync(user, cancellationToken);
+            var before = JsonSerializer.SerializeToElement(new
+            {
+                role = user.Role.ToString(),
+                branchId = user.BranchId,
+            });
+            var now = _clock.UtcNow;
+            if (role == Role.Standard)
+            {
+                user.AssignBranch(targetBranchId!.Value);
+                user.ChangeRole(role);
+            }
+            else
+            {
+                user.ChangeRole(role);
+                user.AssignBranch(Branch.AllId);
+            }
+
+            await _users.SaveAsync(user, cancellationToken);
+            await _auditWriter.WriteAsync(new AuditEvent(
+                caller.Id,
+                "UserRoleChanged",
+                "User",
+                user.Id,
+                now,
+                before,
+                JsonSerializer.SerializeToElement(new
+                {
+                    role = user.Role.ToString(),
+                    branchId = user.BranchId,
+                })), cancellationToken);
+            return true;
+        }, cancellationToken);
     }
 }

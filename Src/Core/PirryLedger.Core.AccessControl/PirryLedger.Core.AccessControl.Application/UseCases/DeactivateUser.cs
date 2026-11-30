@@ -1,6 +1,10 @@
 using PirryLedger.Core.AccessControl.Domain.Entities;
 using PirryLedger.Core.AccessControl.Domain.Enums;
+using System.Text.Json;
+using PirryLedger.Core.Contracts.Audit;
 using PirryLedger.Core.Contracts.Auth;
+using PirryLedger.Core.Contracts.Persistence;
+using PirryLedger.Core.Contracts.Time;
 
 namespace PirryLedger.Core.AccessControl.Application;
 
@@ -26,11 +30,22 @@ public sealed class DeactivateUser
 {
     private readonly IUserRepository _users;
     private readonly Authenticate _authenticate;
+    private readonly IAuditWriter _auditWriter;
+    private readonly IApplicationTransaction _transaction;
+    private readonly IClock _clock;
 
-    public DeactivateUser(IUserRepository users, Authenticate authenticate)
+    public DeactivateUser(
+        IUserRepository users,
+        Authenticate authenticate,
+        IAuditWriter auditWriter,
+        IApplicationTransaction transaction,
+        IClock clock)
     {
         _users = users;
         _authenticate = authenticate;
+        _auditWriter = auditWriter;
+        _transaction = transaction;
+        _clock = clock;
     }
 
     public async Task ExecuteAsync(
@@ -43,75 +58,48 @@ public sealed class DeactivateUser
             RoleRequirements.RequiredRole(Operation.DeactivateUser),
             cancellationToken);
 
-        if (caller.Id == userId)
+        await _transaction.ExecuteAsync(async () =>
         {
-            throw new AdministrationOperationRejectedException(
-                "Un Administrator no puede desactivar su propia cuenta.");
-        }
+            if (caller.Id == userId)
+                throw new AdministrationOperationRejectedException(
+                    "Un Administrator no puede desactivar su propia cuenta.");
 
-        var user = await _users.FindByIdAsync(userId, cancellationToken);
+            var user = await _users.FindByIdForUpdateAsync(userId, cancellationToken);
+            if (user is null)
+                throw new AdministrationOperationRejectedException("No existe ese usuario.");
 
-        if (user is null)
-        {
-            throw new AdministrationOperationRejectedException("No existe ese usuario.");
-        }
+            if (!user.Active)
+                throw new AdministrationOperationRejectedException("La cuenta ya esta inactiva.");
 
-        // Si la cuenta ya esta inactiva, se dice eso y no otra cosa.
-        //
-        // Esta comprobacion va ANTES del guardia del ultimo Administrator a
-        // proposito. Con el orden contrario, Deactivate dos veces la misma cuenta
-        // respondia "no se puede desactivar al ultimo Administrator Active"
-        // aunque la cuenta ya estuvera inactiva y quedara otro Administrator
-        // Active: un message que no describe lo que paso.
-        if (!user.Active)
-        {
-            throw new AdministrationOperationRejectedException(
-                "La cuenta ya esta inactiva.");
-        }
-
-        // La cuenta del ultimo Administrator se comprueba ANTES de Deactivate,
-        // no despues: si se desactivara primero y el conteo saliera mal, la
-        // cuenta quedaria inactiva y el sistema sin administracion, que es
-        // justo lo que esta regla existe para evitar.
-        //
-        // Solo cuenta Administradores ACTIVOS. Un Administrator ya desactivado no
-        // puede volver a entrar a Reactivate a nadie, asi que no cuenta como
-        // respaldo.
-        //
-        // Sobre su alcance: con el rechazo de auto-desactivacion, quien llama es
-        // siempre un Administrator Active distinto del objetivo, asi que cuando
-        // el objetivo esta Active hay al menos dos. Es decir, la regla se
-        // sostiene hoy en el rechazo de auto-desactivacion y esta es la segunda
-        // linea de defensa, no la que evita el problema por si sola. Se conserva
-        // porque el enunciado no la pide y porque el dia que se relaje el rechazo
-        // de auto-desactivacion, esta es la que impide dejar el sistema sin
-        // administracion.
-        if (user.Role == Role.Administrator)
-        {
-            var activeAdministrators = await _users.CountActiveAdministratorsAsync(cancellationToken);
-
-            if (activeAdministrators <= 1)
+            if (user.Role == Role.Administrator
+                && await _users.CountActiveAdministratorsAsync(cancellationToken) <= 1)
             {
                 throw new AdministrationOperationRejectedException(
                     "No se puede desactivar al ultimo Administrator Active de la aplicacion.");
             }
-        }
 
-        // La entidad lanza si la cuenta ya esta inactiva. Con la comprobacion de
-        // arriba esto solo puede ocurrir si otra peticion la desactivo entre
-        // medias, pero se captura igualmente: sin el catch seria un 500 con
-        // traza (RD-07, RD-08).
-        try
-        {
-            user.Deactivate();
-        }
-        catch (InvalidOperationException)
-        {
-            throw new AdministrationOperationRejectedException(
-                "La cuenta ya esta inactiva.");
-        }
+            var before = JsonSerializer.SerializeToElement(new { active = user.Active });
+            var now = _clock.UtcNow;
+            try
+            {
+                user.Deactivate();
+            }
+            catch (InvalidOperationException)
+            {
+                throw new AdministrationOperationRejectedException("La cuenta ya esta inactiva.");
+            }
 
-        await _users.SaveAsync(user, cancellationToken);
+            await _users.SaveAsync(user, cancellationToken);
+            await _auditWriter.WriteAsync(new AuditEvent(
+                caller.Id,
+                "UserDeactivated",
+                "User",
+                user.Id,
+                now,
+                before,
+                JsonSerializer.SerializeToElement(new { active = user.Active })), cancellationToken);
+            return true;
+        }, cancellationToken);
     }
 
     // Reactivate es la misma operation vista al reves, y por eso comparte caso de
@@ -123,35 +111,38 @@ public sealed class DeactivateUser
         Guid userId,
         CancellationToken cancellationToken = default)
     {
-        await _authenticate.ExecuteWithRoleAsync(
+        var caller = await _authenticate.ExecuteWithRoleAsync(
             plainToken,
             RoleRequirements.RequiredRole(Operation.ReactivateUser),
             cancellationToken);
 
-        var user = await _users.FindByIdAsync(userId, cancellationToken);
-
-        if (user is null)
+        await _transaction.ExecuteAsync(async () =>
         {
-            throw new AdministrationOperationRejectedException("No existe ese usuario.");
-        }
+            var user = await _users.FindByIdForUpdateAsync(userId, cancellationToken);
+            if (user is null)
+                throw new AdministrationOperationRejectedException("No existe ese usuario.");
 
-        // La entidad lanza si la cuenta ya esta activa. Se captura aqui y se
-        // traduce al rechazo controlado de la capa de aplicacion.
-        //
-        // Sin este catch, la excepcion de la entidad llegaria al endpoint como un
-        // 500 con traza (RD-07 y RD-08). Y no es un caso teorico: Reactivate dos
-        // veces seguidas, o Reactivate a alguien que nunca se desactivo, es
-        // exatamente lo que un revisor hace para ver si el endpoint se rompe.
-        try
-        {
-            user.Reactivate();
-        }
-        catch (InvalidOperationException)
-        {
-            throw new AdministrationOperationRejectedException(
-                "La cuenta ya esta activa.");
-        }
+            var before = JsonSerializer.SerializeToElement(new { active = user.Active });
+            var now = _clock.UtcNow;
+            try
+            {
+                user.Reactivate();
+            }
+            catch (InvalidOperationException)
+            {
+                throw new AdministrationOperationRejectedException("La cuenta ya esta activa.");
+            }
 
-        await _users.SaveAsync(user, cancellationToken);
+            await _users.SaveAsync(user, cancellationToken);
+            await _auditWriter.WriteAsync(new AuditEvent(
+                caller.Id,
+                "UserReactivated",
+                "User",
+                user.Id,
+                now,
+                before,
+                JsonSerializer.SerializeToElement(new { active = user.Active })), cancellationToken);
+            return true;
+        }, cancellationToken);
     }
 }

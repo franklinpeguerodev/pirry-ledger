@@ -38,6 +38,25 @@ internal sealed class DocumentRepository : IDocumentRepository
     public Task<Document?> FindAsync(Guid id, CancellationToken cancellationToken = default) =>
         _context.Documents.FirstOrDefaultAsync(document => document.Id == id, cancellationToken);
 
+    public async Task<Document?> FindForUpdateAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        if (_context.Database.CurrentTransaction is null)
+            throw new InvalidOperationException("La búsqueda bloqueada requiere una transacción activa.");
+
+        var tracked = _context.Documents.Local.FirstOrDefault(document => document.Id == id);
+        if (tracked is not null)
+        {
+            var entry = _context.Entry(tracked);
+            if (entry.State != EntityState.Unchanged)
+                throw new InvalidOperationException("El documento tiene cambios pendientes de guardar.");
+            entry.State = EntityState.Detached;
+        }
+
+        return await _context.Documents.FromSqlInterpolated($"""
+            SELECT * FROM doc_documents WHERE id = {id} FOR UPDATE
+            """).FirstOrDefaultAsync(cancellationToken);
+    }
+
     public async Task<IReadOnlyList<Document>> ListByOwnerAsync(
         Guid ownerId,
         CancellationToken cancellationToken = default) =>

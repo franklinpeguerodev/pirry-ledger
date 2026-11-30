@@ -2,6 +2,7 @@ using PirryLedger.Core.AccessControl.Application;
 using PirryLedger.Core.AccessControl.Domain.Entities;
 using PirryLedger.Core.AccessControl.Domain.Enums;
 using PirryLedger.Core.AccessControl.Infrastructure;
+using PirryLedger.Core.Contracts.Auth;
 using PirryLedger.Core.Documents.Application;
 using PirryLedger.Core.Documents.Application.UseCases;
 
@@ -13,6 +14,7 @@ namespace PirryLedger.Core.Documents.Tests;
 internal sealed class EscenarioDeDocumentos
 {
     public static readonly Guid StandardBranch = Guid.Parse("33333333-3333-3333-3333-333333333333");
+    public const long TestUploadLimitBytes = 5 * 1024 * 1024;
 
     private const string ValidPassword = "abc12345";
     private const string AdminEmailValue = "admin@ejemplo.com";
@@ -24,6 +26,8 @@ internal sealed class EscenarioDeDocumentos
         var start = now ?? new DateTime(2026, 11, 10, 12, 0, 0, DateTimeKind.Utc);
 
         Clock = new FakeClock(start);
+        AuditWriter = new RecordingAuditWriter();
+        Transaction = new ImmediateApplicationTransaction();
 
         var hasher = new Argon2idPasswordHasher(new Argon2Parameters(
             MemoryKb: 19456,
@@ -41,10 +45,13 @@ internal sealed class EscenarioDeDocumentos
 
         Documents = new FakeDocumentRepository();
         Store = new FakeDocumentStore();
-        Options = DocumentUploadOptions.Default;
+        Options = new DocumentUploadOptions(TestUploadLimitBytes);
     }
 
     public FakeClock Clock { get; }
+    public RecordingAuditWriter AuditWriter { get; }
+
+    public ImmediateApplicationTransaction Transaction { get; }
 
     public InMemoryUserRepository Users { get; }
 
@@ -72,15 +79,26 @@ internal sealed class EscenarioDeDocumentos
 
     public Task<string> OpenOtherSessionAsync() => Login.ExecuteAsync(OtherEmailValue, ValidPassword);
 
-    public UploadDocument NewUpload() =>
-        new(Documents, Store, Authenticate, Clock, Options);
+    public UploadDocument NewUpload(string token) =>
+        new(Documents, Store, new AutorizacionDeDocumento(Authenticate, token, Operation.UploadDocument),
+            Clock, Options, AuditWriter, Transaction);
 
-    public ListDocuments NewList() =>
-        new(Documents, Authenticate);
+    public ListDocuments NewList(string token) =>
+        new(Documents, new AutorizacionDeDocumento(Authenticate, token, Operation.ListDocuments));
 
-    public DownloadDocument NewDownload() =>
-        new(Documents, Store, Authenticate);
+    public DownloadDocument NewDownload(string token) =>
+        new(Documents, Store, new AutorizacionDeDocumento(Authenticate, token, Operation.DownloadDocument));
 
-    public DeleteDocument NewDelete() =>
-        new(Documents, Authenticate, Clock);
+    public DeleteDocument NewDelete(string token) =>
+        new(Documents, new AutorizacionDeDocumento(Authenticate, token, Operation.DeleteDocument),
+            Clock, AuditWriter, Transaction);
+
+    private sealed class AutorizacionDeDocumento(Authenticate authenticate, string token, Operation authorized)
+        : ICurrentOperationAuthorization
+    {
+        public Task<OperationCaller> RevalidateAsync(Operation operation, CancellationToken ct = default) =>
+            operation == authorized
+                ? authenticate.RevalidateOperationAsync(token, operation, ct)
+                : throw new InsufficientRoleException();
+    }
 }

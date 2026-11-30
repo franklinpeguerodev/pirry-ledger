@@ -14,7 +14,6 @@ namespace PirryLedger.Core.AccessControl.Tests.Credencial;
 // Password, restablecerla y Deactivate al user.
 public sealed class PruebasDeInvalidacionDeCredencial
 {
-    private static readonly TimeSpan VentanaDeSesion = TimeSpan.FromHours(8);
 
     [Fact]
     public async Task UnaSesionValidaPermiteConsultarQuienEres()
@@ -136,17 +135,15 @@ public sealed class PruebasDeInvalidacionDeCredencial
     }
 
     [Fact]
-    public async Task UnaSesionVencidaSeRechaza()
+    public async Task LaSesionSeRechazaEnElInstanteDelVencimientoConfigurado()
     {
-        var scenario = new SessionScenario();
+        var lifetime = TimeSpan.FromHours(2);
+        var scenario = new SessionScenario(sessionLifetime: lifetime);
         var token = await scenario.OpenSessionAsync();
 
-        // Todavia no ha vencido.
+        scenario.Clock.Advance(lifetime - TimeSpan.FromTicks(1));
         await scenario.Authenticate.ExecuteAsync(token);
-
-        // Se pasa el vencimiento absoluto de 8 horas, sin esperar: el Clock es
-        // inyectable (RD-11).
-        scenario.Clock.Advance(VentanaDeSesion + TimeSpan.FromMinutes(1));
+        scenario.Clock.Advance(TimeSpan.FromTicks(1));
 
         await Assert.ThrowsAsync<InvalidSessionException>(
             () => scenario.Authenticate.ExecuteAsync(token));

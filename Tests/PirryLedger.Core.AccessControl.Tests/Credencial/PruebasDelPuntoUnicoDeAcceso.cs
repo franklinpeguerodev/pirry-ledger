@@ -3,6 +3,7 @@ using PirryLedger.Core.AccessControl.Application;
 using PirryLedger.Core.AccessControl.Domain.Entities;
 using PirryLedger.Core.AccessControl.Domain.Enums;
 using PirryLedger.Core.AccessControl.Infrastructure;
+using PirryLedger.Core.Audit.Application;
 using PirryLedger.Core.Contracts.Auth;
 using PirryLedger.Business.Api;
 using PirryLedger.Core.Documents.Api;
@@ -24,6 +25,139 @@ namespace PirryLedger.Core.AccessControl.Tests.Credencial;
 // lista.
 public class PruebasDelPuntoUnicoDeAcceso
 {
+    [Theory]
+    [InlineData("POST", "/api/documents", Operation.UploadDocument)]
+    [InlineData("GET", "/api/documents", Operation.ListDocuments)]
+    [InlineData("GET", "/api/documents/{id:guid}/download", Operation.DownloadDocument)]
+    [InlineData("DELETE", "/api/documents/{id:guid}", Operation.DeleteDocument)]
+    public void CadaRutaDeDocumentosConservaSuOperacion(string method, string path, Operation operation)
+    {
+        var routes = RutasReales();
+
+        var route = Assert.Single(routes, candidate => candidate.RoutePattern.RawText == path
+            && candidate.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods.Contains(method));
+
+        Assert.Equal(operation, route.Metadata.GetMetadata<OperationMetadata>()!.Operation);
+    }
+
+    [Fact]
+    public void LaRutaDeAuditoriaDeclaraLaConsultaAdministrativa()
+    {
+        var routes = RutasReales();
+        var route = Assert.Single(routes, candidate =>
+            candidate.RoutePattern.RawText == "/api/audit"
+            && candidate.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods.Contains("GET"));
+
+        Assert.Equal(Operation.QueryAudit, route.Metadata.GetMetadata<OperationMetadata>()!.Operation);
+        Assert.DoesNotContain(routes, candidate =>
+            candidate.RoutePattern.RawText == "/api/audit"
+            && candidate.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods.Any(method =>
+                method is "POST" or "PUT" or "PATCH" or "DELETE"));
+    }
+
+    [Fact]
+    public void LaConsultaDeAuditoriaExigeAdministrador()
+    {
+        Assert.Equal(Role.Administrator, RoleRequirements.RequiredRole(Operation.QueryAudit));
+    }
+
+    [Theory]
+    [InlineData("POST", "/api/permissions/requests", Operation.CreatePermissionRequest)]
+    [InlineData("GET", "/api/permissions/requests/mine", Operation.ListOwnPermissionRequests)]
+    [InlineData("GET", "/api/permissions/requests/pending", Operation.ListPendingPermissionRequests)]
+    [InlineData("POST", "/api/permissions/requests/{id:guid}/approve", Operation.ApprovePermissionRequest)]
+    [InlineData("POST", "/api/permissions/requests/{id:guid}/reject", Operation.RejectPermissionRequest)]
+    [InlineData("GET", "/api/permissions/sales-summary", Operation.ViewSalesSummary)]
+    public void CadaRutaDePermisosConservaSuOperacion(string method, string path, Operation operation)
+    {
+        var routes = RutasReales();
+
+        var route = Assert.Single(routes, candidate => candidate.RoutePattern.RawText == path);
+
+        Assert.Equal(method, Assert.Single(route.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods));
+        Assert.Equal(operation, route.Metadata.GetMetadata<OperationMetadata>()!.Operation);
+    }
+
+    [Theory]
+    [InlineData("/api/reports/permission-requests", Operation.ViewPermissionRequestReport)]
+    [InlineData("/api/reports/business/sales", Operation.ViewSalesReport)]
+    [InlineData("/api/reports/business/collections", Operation.ViewCollectionReport)]
+    [InlineData("/api/reports/business/products", Operation.ViewProductReport)]
+    [InlineData("/api/reports/business/exclusions", Operation.ViewExclusionReport)]
+    [InlineData("/api/reports/business/employees", Operation.ViewEmployeeReport)]
+    [InlineData("/api/reports/business/debts/pending", Operation.ViewPendingDebtReport)]
+    [InlineData("/api/reports/business/debts/settled", Operation.ViewSettledDebtReport)]
+    [InlineData("/api/reports/business/closings", Operation.ViewClosingReport)]
+    [InlineData("/api/reports/business/open-sales", Operation.ViewOpenSalesReport)]
+    public void CadaRutaDeReportesConservaSuOperacion(string path, Operation operation)
+    {
+        var routes = RutasReales();
+
+        var route = Assert.Single(routes, candidate => candidate.RoutePattern.RawText == path);
+
+        Assert.Equal(["GET"], route.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods);
+        Assert.Equal(operation, route.Metadata.GetMetadata<OperationMetadata>()!.Operation);
+    }
+
+    [Theory]
+    [InlineData("GET", "/api/notifications/email-queue", Operation.InspectEmailQueue)]
+    [InlineData("GET", "/api/notifications", Operation.ListOwnNotifications)]
+    [InlineData("POST", "/api/notifications/{id:guid}/read", Operation.MarkNotificationRead)]
+    [InlineData("POST", "/api/notifications/read-all", Operation.MarkAllNotificationsRead)]
+    [InlineData("GET", "/api/notifications/email-preference", Operation.GetNotificationEmailPreference)]
+    [InlineData("PUT", "/api/notifications/email-preference", Operation.UpdateNotificationEmailPreference)]
+    public void CadaRutaDeNotificacionesConservaSuOperacion(string method, string path, Operation operation)
+    {
+        var routes = RutasReales();
+
+        var route = Assert.Single(routes, route => route.RoutePattern.RawText == path
+            && route.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods.Contains(method));
+
+        Assert.Equal(operation, route.Metadata.GetMetadata<OperationMetadata>()!.Operation);
+    }
+
+    [Theory]
+    [InlineData("POST", "/api/billing/invoices/{id:guid}/recover", Operation.RecoverUndeliveredInvoice)]
+    [InlineData("GET", "/api/billing/categories", Operation.ListProductClassification)]
+    [InlineData("POST", "/api/admin/categories", Operation.ManageProductClassification)]
+    [InlineData("PUT", "/api/admin/categories/{id:guid}", Operation.ManageProductClassification)]
+    [InlineData("POST", "/api/admin/categories/{categoryId:guid}/subcategories", Operation.ManageProductClassification)]
+    [InlineData("PUT", "/api/admin/categories/{categoryId:guid}/subcategories/{id:guid}", Operation.ManageProductClassification)]
+    [InlineData("POST", "/api/admin/products", Operation.CreateProduct)]
+    [InlineData("PUT", "/api/admin/products/{id:guid}", Operation.UpdateProduct)]
+    [InlineData("POST", "/api/admin/products/{id:guid}/active", Operation.SetProductActive)]
+    [InlineData("GET", "/api/billing/products", Operation.ListProducts)]
+    [InlineData("PUT", "/api/admin/products/{id:guid}/image", Operation.SetProductImage)]
+    [InlineData("DELETE", "/api/admin/products/{id:guid}/image", Operation.RemoveProductImage)]
+    [InlineData("POST", "/api/billing/product-images/sync", Operation.SyncProductImages)]
+    [InlineData("POST", "/api/billing/invoices", Operation.IssueInvoice)]
+    [InlineData("POST", "/api/billing/invoices/{id:guid}/collect", Operation.CollectInvoicePayment)]
+    [InlineData("POST", "/api/billing/invoices/{id:guid}/debt", Operation.LeaveInvoiceAsDebt)]
+    [InlineData("PUT", "/api/billing/invoices/{id:guid}/items", Operation.EditInvoiceItems)]
+    [InlineData("POST", "/api/billing/invoices/{id:guid}/not-delivered", Operation.MarkInvoiceAsNotDelivered)]
+    [InlineData("POST", "/api/billing/invoices/{id:guid}/cancel", Operation.CancelInvoice)]
+    [InlineData("POST", "/api/billing/invoices/{id:guid}/transfers/confirm", Operation.ConfirmInvoiceTransfer)]
+    [InlineData("POST", "/api/billing/invoices/{id:guid}/transfers/reject", Operation.RejectInvoiceTransfer)]
+    [InlineData("POST", "/api/billing/invoices/{id:guid}/payments", Operation.RegisterDebtPayment)]
+    [InlineData("GET", "/api/billing/invoices", Operation.ListInvoices)]
+    [InlineData("GET", "/api/billing/invoices/{id:guid}", Operation.GetInvoice)]
+    [InlineData("GET", "/api/billing/invoices/{id:guid}/edits", Operation.ListInvoiceEdits)]
+    [InlineData("GET", "/api/billing/debts", Operation.ListDebts)]
+    [InlineData("GET", "/api/billing/debts/{id:guid}", Operation.GetDebt)]
+    [InlineData("GET", "/api/admin/debts/{id:guid}/payments", Operation.GetDebtPaymentHistory)]
+    [InlineData("POST", "/api/admin/debts/{id:guid}/payments/{paymentId:guid}/confirm", Operation.ConfirmDebtTransfer)]
+    [InlineData("POST", "/api/admin/debts/{id:guid}/payments/{paymentId:guid}/reject", Operation.RejectDebtTransfer)]
+    [InlineData("GET", "/api/billing/branches/{branchId:guid}/business-days/current", Operation.GetBusinessDay)]
+    [InlineData("POST", "/api/billing/branches/{branchId:guid}/business-days/{id:guid}/close", Operation.CloseBusinessDay)]
+    [InlineData("POST", "/api/billing/branches/{branchId:guid}/business-days/{id:guid}/reopen", Operation.ReopenBusinessDay)]
+    public void CadaRutaDeFacturacionConservaSuOperacion(string method, string path, Operation operation)
+    {
+        var route = Assert.Single(RutasReales(), candidate => candidate.RoutePattern.RawText == path
+            && candidate.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods.Contains(method));
+
+        Assert.Equal(operation, route.Metadata.GetMetadata<OperationMetadata>()!.Operation);
+    }
+
     // Los tipos que los handlers piden por inyeccion. Se sustituyen por
     // instancias sin construir porque esta prueba NUNCA ejecuta un endpoint: solo
     // lee metadatos. Aun asi hay que registrarlos, porque Minimal API valida los
@@ -88,6 +222,7 @@ public class PruebasDelPuntoUnicoDeAcceso
         typeof(PirryLedger.Core.Documents.Application.UseCases.DownloadDocument),
         typeof(PirryLedger.Core.Documents.Application.UseCases.DeleteDocument),
         typeof(PirryLedger.Core.Documents.Application.DocumentUploadOptions),
+        typeof(QueryAudit),
     ];
 
     // Las rutas reales, leidas de la aplicacion construida. No hay ningun array de
@@ -103,14 +238,17 @@ public class PruebasDelPuntoUnicoDeAcceso
                 _ => System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(Type));
         }
 
+        builder.Services.AddOperationRevalidation();
         var app = builder.Build();
+        var routes = app.MapAuthorizedRoutes();
 
-        PirryLedger.Core.Reports.Api.EndpointRegistration.MapReports(app);
-        app.MapAccessControl();
-        app.MapPermissions();
-        app.MapBusiness();
-        app.MapDocuments();
-        PirryLedger.Core.Notifications.Api.EndpointRegistration.MapNotifications(app);
+        PirryLedger.Core.Reports.Api.EndpointRegistration.MapReports(routes);
+        routes.MapAccessControl(TimeSpan.FromHours(24), new RequestRateLimitMetadata(5, TimeSpan.FromMinutes(10)));
+        routes.MapPermissions();
+        routes.MapBusiness(new RequestRateLimitMetadata(20, TimeSpan.FromMinutes(10)));
+        routes.MapDocuments();
+        PirryLedger.Core.Notifications.Api.EndpointRegistration.MapNotifications(routes);
+        PirryLedger.Core.Audit.Api.EndpointRegistration.MapAudit(routes);
 
         return ((IEndpointRouteBuilder)app).DataSources
             .SelectMany(fuente => fuente.Endpoints)
@@ -126,7 +264,7 @@ public class PruebasDelPuntoUnicoDeAcceso
     public void TodaRutaDeclaraSuOperacion()
     {
         var sinDeclarar = RutasReales()
-            .Where(Route => Route.Metadata.GetMetadata<AccessFilter.OperationMetadata>() is null)
+            .Where(Route => Route.Metadata.GetMetadata<OperationMetadata>() is null)
             .Select(Route => Route.RoutePattern.RawText!)
             .ToList();
 
@@ -143,7 +281,7 @@ public class PruebasDelPuntoUnicoDeAcceso
     public void TodaOperacionDeLaTablaTieneUnaRuta()
     {
         var declaradas = RutasReales()
-            .Select(Route => Route.Metadata.GetMetadata<AccessFilter.OperationMetadata>()?.Operation)
+            .Select(Route => Route.Metadata.GetMetadata<OperationMetadata>()?.Operation)
             .Where(Operation => Operation is not null)
             .ToHashSet();
 
@@ -338,7 +476,7 @@ public class PruebasDelPuntoUnicoDeAcceso
             Assert.Equal(
                 AccessLevel.Administrator,
                 RoleRequirements.RequiredLevel(
-                    Route.Metadata.GetMetadata<AccessFilter.OperationMetadata>()!.Operation));
+                    Route.Metadata.GetMetadata<OperationMetadata>()!.Operation));
         }
     }
 }

@@ -17,10 +17,14 @@ public static class DependencyInjection
     public static IServiceCollection AddBusiness(
         this IServiceCollection services,
         string connectionString,
-        ImageStorageConfiguration imageStorage)
+        ImageStorageConfiguration imageStorage,
+        BusinessDayCalendar calendar,
+        TransferVerificationWindow transferWindow)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
         ArgumentNullException.ThrowIfNull(imageStorage);
+        services.AddSingleton(calendar);
+        services.AddSingleton(transferWindow);
 
         services.AddDbContext<BusinessDbContext>((provider, options) =>
         {

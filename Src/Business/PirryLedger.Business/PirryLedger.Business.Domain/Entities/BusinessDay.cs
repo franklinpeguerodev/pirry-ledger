@@ -10,12 +10,13 @@ public sealed class BusinessDay
     {
     }
 
-    private BusinessDay(Guid id, Guid branchId, DateTime openedAtUtc)
+    private BusinessDay(Guid id, Guid branchId, DateTime openedAtUtc, DateOnly businessDate, DateTime issueDeadlineUtc)
     {
         Id = id;
         BranchId = branchId;
         OpenedAtUtc = openedAtUtc;
-        BusinessDate = BusinessDayCalendar.DateAt(openedAtUtc);
+        BusinessDate = businessDate;
+        IssueDeadlineUtc = issueDeadlineUtc;
         IsOpen = true;
     }
 
@@ -41,23 +42,24 @@ public sealed class BusinessDay
 
     public bool IsReopened => IsOpen && LastClosedAtUtc is not null;
 
-    public DateTime IssueDeadlineUtc => BusinessDayCalendar.IssueDeadline(BusinessDate);
+    public DateTime IssueDeadlineUtc { get; private set; }
 
-    public static BusinessDay Open(Guid branchId, DateTime now)
+    public static BusinessDay Open(Guid branchId, DateTime now, DateOnly businessDate, DateTime issueDeadlineUtc)
     {
-        BusinessDayCalendar.EnsureUtc(now);
+        UtcTime.Ensure(now);
+        UtcTime.Ensure(issueDeadlineUtc);
 
         if (branchId == Guid.Empty)
         {
             throw new ArgumentException("La sucursal es obligatoria.", nameof(branchId));
         }
 
-        return new BusinessDay(Guid.NewGuid(), branchId, now);
+        return new BusinessDay(Guid.NewGuid(), branchId, now, businessDate, issueDeadlineUtc);
     }
 
     public void EnsureCanIssue(DateTime now)
     {
-        BusinessDayCalendar.EnsureUtc(now);
+        UtcTime.Ensure(now);
 
         if (State != BusinessDayState.Open)
         {
@@ -72,7 +74,7 @@ public sealed class BusinessDay
 
     public void Close(BusinessDayClosing closing, DateTime now, Guid userId)
     {
-        BusinessDayCalendar.EnsureUtc(now);
+        UtcTime.Ensure(now);
         ArgumentNullException.ThrowIfNull(closing);
 
         // Validar la transición antes de modificar datos del cierre.
@@ -92,7 +94,7 @@ public sealed class BusinessDay
 
     public void Reopen(DateTime now, bool hasLaterDay)
     {
-        BusinessDayCalendar.EnsureUtc(now);
+        UtcTime.Ensure(now);
 
         var nextState = BusinessDayStateMachine.Transition(
             State,

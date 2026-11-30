@@ -14,8 +14,7 @@ namespace PirryLedger.Host;
 // el unico sitio con acceso a IConfiguration: las piezas de Infrastructure
 // reciben estructuras ya construidas y no saben de donde salieron.
 //
-// Ningun metodo imprime ni registra un valor: solo el Name de la variable, para
-// que un error no pueda acabar en un log con una contrasena (RD-08).
+// El Host comunica el ajuste que debe revisarse sin exponer sus datos (RD-08).
 internal static class EnvironmentConfiguration
 {
     // Email saliente. La contrasena es la contrasena de aplicacion del
@@ -33,16 +32,45 @@ internal static class EnvironmentConfiguration
     // lleva un codigo suelto, asi que esa variable no se usa ahi.
     public const string PortVariable = "PORT";
     public const string BaseUrlVariable = "PIRRY_LEDGER_PUBLIC_BASE_URL";
+    public const string SessionHoursVariable = "PIRRY_LEDGER_SESSION_HOURS";
+    public const string ActivationTokenHoursVariable = "PIRRY_LEDGER_ACTIVATION_TOKEN_HOURS";
+    public const string RecoveryCodeHoursVariable = "PIRRY_LEDGER_RECOVERY_CODE_HOURS";
+    public const string AuthEmailMaxRequestsVariable = "PIRRY_LEDGER_AUTH_EMAIL_MAX_REQUESTS";
+    public const string AuthEmailWindowMinutesVariable = "PIRRY_LEDGER_AUTH_EMAIL_WINDOW_MINUTES";
+    public const string ImageSyncMaxRequestsVariable = "PIRRY_LEDGER_IMAGE_SYNC_MAX_REQUESTS";
+    public const string ImageSyncWindowMinutesVariable = "PIRRY_LEDGER_IMAGE_SYNC_WINDOW_MINUTES";
+    public const string BusinessTimeZoneVariable = "PIRRY_LEDGER_BUSINESS_TIME_ZONE";
+    public const string BusinessDayCutoffVariable = "PIRRY_LEDGER_BUSINESS_DAY_CUTOFF_LOCAL";
+    public const string TransferOverdueDaysVariable = "PIRRY_LEDGER_TRANSFER_OVERDUE_DAYS";
 
-    // Primer Administrator (docs/adr/002-first-administrator.md). El registro
-    // publico siempre crea Estándares, asi que sin estas dos variables no existe
-    // ningun Administrator y la administracion de usuarios no se puede probar.
-    //
-    // La contrasena es la de esa cuenta, no la de aplicacion de un servidor de
-    // Email. Al ser una variable de entorno cumple RD-10 como las de SMTP.
+    // Primer administrador (ADR 002). El grupo se configura completo o se omite.
     public const string FirstAdminEmailVariable = "PIRRY_LEDGER_FIRST_ADMIN_EMAIL";
     public const string FirstAdminPasswordVariable = "PIRRY_LEDGER_FIRST_ADMIN_PASSWORD";
     public const string FirstAdminNameVariable = "PIRRY_LEDGER_FIRST_ADMIN_NAME";
+
+    public static (string Name, string Email, string Password)? ReadFirstAdministrator(IConfiguration configuration)
+    {
+        var name = configuration[FirstAdminNameVariable];
+        var email = configuration[FirstAdminEmailVariable];
+        var password = configuration[FirstAdminPasswordVariable];
+
+        if (string.IsNullOrWhiteSpace(name) &&
+            string.IsNullOrWhiteSpace(email) &&
+            string.IsNullOrWhiteSpace(password))
+        {
+            return null;
+        }
+
+        if (string.IsNullOrWhiteSpace(name) ||
+            string.IsNullOrWhiteSpace(email) ||
+            string.IsNullOrWhiteSpace(password))
+        {
+            throw new FirstAdministratorNotSeededException("Completa el nombre, el correo y la contraseña del primer administrador.");
+        }
+
+        SeedFirstAdministrator.Validate(name, email, password);
+        return (name, email, password);
+    }
 
     // Almacenamiento de imagenes en Cloudflare R2 (ADR 015). Las siete
     // variables son obligatorias: si falta una, la aplicacion no arranca.
@@ -63,8 +91,7 @@ internal static class EnvironmentConfiguration
     public const string DocumentStorageSecretKeyVariable = "PIRRY_LEDGER_STORAGE_SECRET_KEY";
     public const string DocumentStorageBucketVariable = "PIRRY_LEDGER_STORAGE_BUCKET";
 
-    // Tope de una subida. Si falta o no es un numero valido, se usa el de
-    // DocumentRules (5 MiB).
+    // Tope obligatorio de una subida en bytes.
     public const string DocumentMaxBytesVariable = "PIRRY_LEDGER_DOCUMENT_MAX_BYTES";
 
     // Lee la configuracion del almacenamiento de documentos. Devuelve una
@@ -79,15 +106,13 @@ internal static class EnvironmentConfiguration
             configuration[DocumentStorageBucketVariable] ?? string.Empty);
     }
 
-    // Lee el tope de subida. Un valor ausente o invalido no es un error de
-    // arranque: se usa el limite por defecto de la pieza.
-    public static DocumentUploadOptions ReadDocumentUploadOptions(IConfiguration configuration)
+    public static DocumentUploadOptions? ReadDocumentUploadOptions(IConfiguration configuration)
     {
         var text = configuration[DocumentMaxBytesVariable];
 
-        if (!long.TryParse(text, out var maxBytes) || maxBytes < 1)
+        if (!long.TryParse(text, out var maxBytes) || !DocumentUploadOptions.IsSupportedSize(maxBytes))
         {
-            return DocumentUploadOptions.Default;
+            return null;
         }
 
         return new DocumentUploadOptions(maxBytes);
@@ -99,14 +124,9 @@ internal static class EnvironmentConfiguration
     // medias es la fuente clasica de errores que aparecen en produccion y
     // no en desarrollo: la aplicacion levanta sin almacenamiento y cada
     // subida falla con un 503 que nadie sabe explicar. Con las variables
-    // obligatorias, el error aparece al arrancar y el mensaje dice cual
-    // falta.
+    // obligatorias, el Host puede informar el problema al arrancar.
     //
-    // Devuelve null si falta algo, y dice cual es lo que falta. Los valores
-    // nunca se imprimen: solo el nombre de la variable (RD-08, RD-10).
-    public static ImageStorageConfiguration? ReadImageStorage(
-        IConfiguration configuration,
-        out string missingVariable)
+    public static ImageStorageConfiguration? ReadImageStorage(IConfiguration configuration)
     {
         var accountId = configuration[R2AccountIdVariable];
         var accessKeyId = configuration[R2AccessKeyIdVariable];
@@ -116,29 +136,22 @@ internal static class EnvironmentConfiguration
         var signatureMinutes = configuration[ImageSignatureMinutesVariable];
         var maxBytes = configuration[ImageMaxBytesVariable];
 
-        missingVariable = FirstEmpty(
-            accountId,
-            accessKeyId,
-            secretAccessKey,
-            bucket,
-            endpoint,
-            signatureMinutes,
-            maxBytes);
-
-        if (missingVariable.Length > 0)
+        if (string.IsNullOrWhiteSpace(accountId) ||
+            string.IsNullOrWhiteSpace(accessKeyId) ||
+            string.IsNullOrWhiteSpace(secretAccessKey) ||
+            string.IsNullOrWhiteSpace(bucket) ||
+            string.IsNullOrWhiteSpace(endpoint))
         {
             return null;
         }
 
         if (!int.TryParse(signatureMinutes, out var minutes) || minutes < 1 || minutes > 1440)
         {
-            missingVariable = ImageSignatureMinutesVariable;
             return null;
         }
 
         if (!long.TryParse(maxBytes, out var limit) || limit < 1)
         {
-            missingVariable = ImageMaxBytesVariable;
             return null;
         }
 
@@ -152,79 +165,29 @@ internal static class EnvironmentConfiguration
             limit);
     }
 
-    // Devuelve el nombre de la primera variable que este vacia, o una cadena
-    // vacia si estan todas. Los nombres se van en el mismo orden en que se leen.
-    private static string FirstEmpty(params string?[] values)
+    // La API puede encolar con el envío deshabilitado (RF-NOT-08).
+    public static SmtpConfiguration ReadSmtp(IConfiguration configuration)
     {
-        var names = new[]
+        if (!int.TryParse(configuration[SmtpPortVariable], out var port) ||
+            ReadSecurityMode(configuration[SmtpSecurityVariable]) is not { } security)
         {
-            R2AccountIdVariable,
-            R2AccessKeyIdVariable,
-            R2SecretAccessKeyVariable,
-            R2BucketVariable,
-            R2EndpointVariable,
-            ImageSignatureMinutesVariable,
-            ImageMaxBytesVariable,
-        };
-
-        for (var index = 0; index < values.Length; index++)
-        {
-            if (string.IsNullOrWhiteSpace(values[index]))
-            {
-                return names[index];
-            }
-        }
-
-        return string.Empty;
-    }
-
-    // Devuelve null y no lanza si no hay ninguna variable de Email definida. El
-    // emisor decide entonces que avisar, y las demas operaciones ni se enteran:
-    // encolar un Email no necesita servidor de Email (RF-NOT-08).
-    public static SmtpConfiguration? ReadSmtp(IConfiguration configuration)
-    {
-        var server = configuration[SmtpServerVariable];
-        var port = configuration[SmtpPortVariable];
-        var security = configuration[SmtpSecurityVariable];
-        var user = configuration[SmtpUserVariable];
-        var password = configuration[SmtpPasswordVariable];
-        var from = configuration[FromEmailVariable];
-
-        var anyDefined = !string.IsNullOrWhiteSpace(server) ||
-                        !string.IsNullOrWhiteSpace(user) ||
-                        !string.IsNullOrWhiteSpace(password) ||
-                        !string.IsNullOrWhiteSpace(from);
-
-        if (!anyDefined)
-        {
-            return null;
+            return SmtpConfiguration.Empty;
         }
 
         return new SmtpConfiguration(
-            server ?? string.Empty,
-            ReadPort(port),
-            ReadSecurityMode(security),
-            user ?? string.Empty,
-            password ?? string.Empty,
-            from ?? string.Empty);
+            configuration[SmtpServerVariable]?.Trim() ?? string.Empty,
+            port,
+            security,
+            configuration[SmtpUserVariable] ?? string.Empty,
+            configuration[SmtpPasswordVariable] ?? string.Empty,
+            configuration[FromEmailVariable]?.Trim() ?? string.Empty);
     }
 
-    private static int ReadPort(string? text)
-    {
-        var defaultPort = 587;
-
-        if (!int.TryParse(text, out var port) || port is < 1 or > 65535)
-        {
-            return defaultPort;
-        }
-
-        return port;
-    }
-
-    private static SslMode ReadSecurityMode(string? text) => text?.Trim().ToLowerInvariant() switch
+    private static SslMode? ReadSecurityMode(string? text) => text?.Trim().ToLowerInvariant() switch
     {
         "ninguno" or "none" => SslMode.None,
+        "starttls" => SslMode.StartTls,
         "ssl" or "sslsobretls" or "ssl_on_connect" => SslMode.Ssl,
-        _ => SslMode.StartTls,
+        _ => null,
     };
 }

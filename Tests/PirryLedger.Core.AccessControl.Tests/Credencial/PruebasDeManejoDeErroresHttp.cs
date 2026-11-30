@@ -1,6 +1,10 @@
 using PirryLedger.Core.AccessControl.Api;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.Routing.Patterns;
 using Microsoft.Extensions.DependencyInjection;
+using PirryLedger.Core.Contracts.Auth;
 using System.Text;
 
 namespace PirryLedger.Core.AccessControl.Tests.Credencial;
@@ -20,6 +24,57 @@ namespace PirryLedger.Core.AccessControl.Tests.Credencial;
 // con su propio token.
 public sealed class PruebasDeManejoDeErroresHttp
 {
+    [Fact]
+    public async Task UnaOperacionFueraDelGrupoNoEjecutaSuManejador()
+    {
+        var (context, _) = CrearContexto();
+        context.SetEndpoint(new RouteEndpoint(
+            _ => Task.CompletedTask,
+            RoutePatternFactory.Parse("/api/notifications"),
+            0, new EndpointMetadataCollection(new OperationMetadata(Operation.ListOwnNotifications)),
+            "Operación fuera del grupo"));
+        var executed = false;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => AccessFilter.RequireDeclaredOperationAsync(
+            context, _ => { executed = true; return Task.CompletedTask; }));
+
+        Assert.False(executed);
+    }
+
+    [Fact]
+    public async Task LaRutaDeInfraestructuraDeclaradaContinuaSinOperacion()
+    {
+        await using var app = WebApplication.Create();
+        app.MapGet("/openapi/{documentName}.json", (string documentName) => documentName)
+            .AllowInfrastructureRoute();
+        var endpoint = Assert.Single(((IEndpointRouteBuilder)app).DataSources.SelectMany(source => source.Endpoints));
+        var (context, _) = CrearContexto();
+        context.SetEndpoint(endpoint);
+        var executed = false;
+
+        await AccessFilter.RequireDeclaredOperationAsync(
+            context, _ => { executed = true; return Task.CompletedTask; });
+
+        Assert.True(executed);
+    }
+
+    [Fact]
+    public async Task UnaRutaDeNotificacionesSinOperacionNoEjecutaSuManejador()
+    {
+        var (context, _) = CrearContexto();
+        context.Request.Path = "/api/notifications/undeclared";
+        context.SetEndpoint(new RouteEndpoint(
+            _ => Task.CompletedTask,
+            RoutePatternFactory.Parse("/api/notifications/undeclared"),
+            0, new EndpointMetadataCollection(), "Ruta sin operación"));
+        var executed = false;
+
+        await Assert.ThrowsAsync<OperationNotDeclaredException>(() => AccessFilter.RequireDeclaredOperationAsync(
+            context, _ => { executed = true; return Task.CompletedTask; }));
+
+        Assert.False(executed);
+    }
+
     [Fact]
     public async Task UnCuerpoQueNoSePuedeLeerResponde400ConMensajeControlado()
     {

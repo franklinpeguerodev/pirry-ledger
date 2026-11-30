@@ -1,5 +1,100 @@
 # Pirry Ledger
 
+## Auditoría — Asignación 4
+
+La implementación de la sexta pieza del Core quedó integrada en `develop` el
+30 de noviembre de 2026 mediante el [PR #144](https://github.com/franklinpeguerodev/pirry-ledger/pull/144)
+(`94e5463`). El cierre técnico incluye RF-AUD-01 a RF-AUD-07. La creación del tag
+`asignacion-4` y la entrega en Moodle corresponden a Franklin.
+
+El historial guarda los cambios confirmados. La consulta `GET /api/audit` exige un
+Administrador; el servidor obtiene el actor de la sesión y nunca del cuerpo del
+cliente. Cada entrada devuelve `id`, `actorId`, `action`, `entity`, `entityId`,
+`occurredAtUtc`, `beforeValue` y `afterValue`. Los dos últimos son valores JSON
+acotados al evento: no incluyen contraseñas, hashes, códigos de recuperación ni
+claves de almacenamiento.
+
+### Provocar eventos
+
+Usa las rutas existentes con los roles indicados. Obtén los tokens con
+`POST /api/auth/login` y crea un usuario Estándar con `POST /api/admin/users`;
+la guía de autenticación y creación de usuarios está más abajo en este README.
+
+| Evento | Quién y cómo |
+|---|---|
+| Aprobar o rechazar solicitud | Un Estándar crea `POST /api/permissions/requests` con `{"requestedPermission":"ViewSalesSummary"}`. El Administrador llama `POST /api/permissions/requests/{id}/approve` o `/reject`; para rechazar envía `{"reason":"motivo"}`. La aprobación registra el estado final real, normalmente `Applied`. |
+| Aprobar anulación de factura | Un Estándar solicita la anulación con `POST /api/billing/invoices/{id}/cancel`; el Administrador aprueba la solicitud correspondiente. La entrada identifica la solicitud y registra la transición confirmada. |
+| Subir y eliminar documento | El usuario autenticado sube un archivo con `POST /api/documents`, como `multipart/form-data` en el campo `file`; luego el propietario o un Administrador ejecuta `DELETE /api/documents/{id}`. |
+| Cambiar rol | El Administrador llama `POST /api/admin/users/{id}/role` con `{"role":"Administrator"}` o `{"role":"Standard","branchId":"<id-de-sucursal-física>"}`. El evento de cambio de rol se emite cuando cambia el rol. |
+| Desactivar y reactivar | El Administrador llama `POST /api/admin/users/{id}/deactivate` y después `/reactivate`. |
+| Recuperación propia | Un usuario llama `POST /api/auth/recovery` con `{"email":"<correo>"}`. Para un Estándar, el Administrador aprueba la solicitud `ResetPassword`; el titular completa `POST /api/auth/reset-password` con `{"code":"<codigo recibido>","password":"<nueva contraseña>"}`. El actor de la finalización es el titular. |
+| Restablecimiento forzado | El Administrador llama `POST /api/admin/users/{id}/force-reset`; el titular completa `/api/auth/reset-password`. La primera entrada atribuye la invalidación al Administrador e indica si ya había un código vigente. También registra la versión de la credencial y la fecha del último cambio antes y después. La segunda entrada atribuye la finalización al titular y conserva el iniciador. |
+
+### Consultar y verificar
+
+`GET /api/audit` admite filtros independientes o combinados: `actorId`
+(identidad del actor), `entity` (`User`, `Document` o `PermissionRequest`),
+`from` y `to` (`AAAA-MM-DD`), además de `offset` y `pageSize`. Las fechas son
+días civiles de `PIRRY_LEDGER_BUSINESS_TIME_ZONE`; ambos extremos son inclusivos
+y se comparan como instantes UTC. Si la zona salta la medianoche, el límite del
+día usa el primer instante local válido. El orden es estable y `nextOffset` indica si
+hay otra página. Ejemplo:
+
+```powershell
+$auditUrl = 'http://localhost:8090/api/audit?actorId=<uuid-del-actor>&entity=User&from=<AAAA-MM-DD>&to=<AAAA-MM-DD>&offset=0&pageSize=50'
+Invoke-RestMethod -Uri $auditUrl -Headers $adminHeaders
+```
+
+Repite la misma consulta con un token Estándar: debe recibir `403`. Un rango
+invertido, entidad, UUID o fecha inválidos reciben `400`. La aplicación solo
+declara `GET /api/audit`; no hay rutas de modificación ni borrado del historial.
+
+Para comprobar persistencia, guarda los identificadores y los valores de las
+entradas. En el entorno de prueba ejecuta `docker compose down` y vuelve a
+levantar con `docker compose up --build`. Consulta las mismas entradas y
+compara los registros. La sección **Pruebas** incluye el comando de la suite.
+
+La aceptación de `4e88bf5` pasó 859 pruebas Release desde un clon limpio.
+Docker Compose verificó los diez registros, los filtros, el rechazo al
+Estándar, la reversión de una desactivación al fallar su registro y la
+persistencia tras recrear los contenedores. También se comprobaron la
+paginación, el segundo restablecimiento con un código vigente y la consulta
+de un día con salto de medianoche. El árbol integrado en `94e5463` coincide
+con el verificado. Los pasos y resultados están en la
+[bitácora de la Asignación 4](docs/bitacora-asignacion-4.md).
+
+## Desacoplamiento de Facturación
+
+Los proyectos de producción de Facturación usan sus propios proyectos y
+Core.Contracts (RD-03). Cada ruta declara su operación con OperationMetadata.
+El Host registra Facturación en el grupo de AccessControl. Las ocho rutas que
+necesitan la identidad del usuario revalidan su operación mediante
+ICurrentOperationAuthorization (RD-06, RF-CA-05, RF-CA-06 y RF-NEG-06).
+La sincronización de imágenes declara su límite configurable por IP mediante
+RequestRateLimitMetadata. La plantilla indica 20 solicitudes en diez minutos.
+
+Para verificar las 33 rutas y la revocación durante una emisión, ejecuta la
+suite Release indicada en la sección de pruebas. En Docker, usa los recorridos
+de Facturación de este README con un Administrador y dos usuarios Estándar de
+distintas sucursales. Comprueba la emisión, la consulta por sucursal y el
+historial de pagos de deuda, que el Administrador puede ver en la factura.
+El detalle de la ejecución está en la
+[bitácora de Facturación](docs/bitacoras/bitacora-desacoplamiento-facturacion.md).
+
+## Desacoplamiento del Core verificado
+
+Los PR 128 a 131 quedaron integrados en `develop`. Notificaciones, Reportes,
+Permisos y Documentos declaran la operación de cada ruta mediante
+`OperationMetadata` de `Core.Contracts`. El Host registra los módulos en el
+grupo protegido por AccessControl. Los casos de uso de Permisos y Documentos
+revalidan la operación exacta a través de un contrato público (RD-01, RD-06).
+
+El agente verificó el commit `c3ae221`. Pasaron 798 pruebas Release y 40
+comprobaciones HTTP en Docker. El grafo de dependencias de los 16 proyectos de
+producción de estos cuatro módulos contiene únicamente proyectos propios y
+`Core.Contracts`. Los comandos y resultados están en la
+[bitácora de cierre](docs/bitacoras/bitacora-desacoplamiento-documentos.md#2026-11-29--cierre-integrado-del-desacoplamiento-del-core).
+
 ## Aceptación integrada — Asignación 3
 
 Los PR 119, 120, 122 y 123 están integrados en `develop`. El agente verificó el
@@ -8,12 +103,14 @@ compilación sin advertencias ni errores y **753 pruebas aprobadas**, cero falli
 y omitidas. Docker se reconstruyó desde ese mismo commit y pasaron los seis
 frentes acumulados, SMTP hacia Mailpit, fechas inválidas y concurrencia real.
 La sesión, documento, ventas y cierre persistieron al recrear contenedores
-conservando volúmenes. Evidencia en la [auditoría](docs/auditoria-asignacion-3.md).
+conservando volúmenes. Evidencia en la [auditoría](docs/hitos/asignacion-3/auditoria-asignacion-3.md).
 
 Franklin revisó los PR y los resultados del agente; confirmó que no ejecutó
 comandos. Sus decisiones y la explicación de los casos omitidos están en la
-[bitácora](docs/bitacora-asignacion-3.md). Este cierre documental está preparado
-para su revisión. La etiqueta `asignacion-3` y la entrega requieren su autorización.
+[bitácora](docs/bitacoras/bitacora-asignacion-3.md). Las [bitácoras de trabajo](docs/bitacoras/)
+están agrupadas por organización y para facilitar su consulta. En los tags
+`asignacion-2` y `asignacion-3`, cada bitácora se conserva directamente en
+`docs/`, tal como pidió el profesor para esas entregas.
 
 ## Corrección H-03 — Concesiones concurrentes
 
@@ -56,7 +153,7 @@ La auditoría de `62cfc86` reprodujo tres hallazgos, contenido HTML visible en
 correos de texto plano, formatos ambiguos de fechas en reportes y conflicto de
 concesiones al aprobar solicitudes distintas concurrentemente.
 Evidencia, gravedad, requisitos y planes de corrección en
-[auditoria-asignacion-3.md](docs/auditoria-asignacion-3.md). La política de canales
+[auditoria-asignacion-3.md](docs/hitos/asignacion-3/auditoria-asignacion-3.md). La política de canales
 aprobada en ADR 023/024 sigue siendo la referencia funcional.
 
 En el Codespace de prueba, con Python 3 y la composición activa configurada desde
@@ -90,8 +187,8 @@ se verificó develop 7e53a79 (PR 115) en el Codespace autorizado:
 - SMTP hacia Mailpit y cinco intentos con fallo controlado; sexta pasada sin reenvío.
 - Reportes Core/negocio, filtros, autorización, bandeja y preferencia comprobados.
 
-Evidencia y comandos en [verificacion-docker-practica-5.md](docs/verificacion-docker-practica-5.md).
-La [revisión anterior](docs/aceptacion-practica-5.md) conserva la matriz de requisitos
+Evidencia y comandos en [verificacion-docker-practica-5.md](docs/hitos/practica-5/verificacion-docker-practica-5.md).
+La [revisión anterior](docs/hitos/practica-5/aceptacion-practica-5.md) conserva la matriz de requisitos
 y sus comprobaciones PostgreSQL. No se leyó .env ni se ejecutó Python.
 Para esta composición de prueba se usó la configuración de ejemplo versionada:
 
@@ -107,7 +204,7 @@ registrada. No se creó el tag practica-5.
 ## Reportes del negocio — ADR 034
 
 RF-REP-02/03/04/05. El contrato completo de parámetros, campos, cálculos y archivos
-está en [business-report-contract.md](docs/business-report-contract.md).
+está en [business-report-contract.md](docs/hitos/practica-5/business-report-contract.md).
 Todas las rutas GET /api/reports/business exigen Administrador.
 
 | Ruta | Contenido |
@@ -174,7 +271,7 @@ está enlazada al inicio; queda revisión final.
 
 RF-REP-01/03/04/05. GET /api/reports/permission-requests exige sesión de
 Administrador. from y to son fechas obligatorias yyyy-MM-dd e incluyen ambos días
-calendario de RD. Filtra la fecha de solicitud y muestra el estado actual.
+del calendario de la zona configurada. Filtra la fecha de solicitud y muestra el estado actual.
 Una solicitud del 1 de noviembre aplicada después cuenta como Applied al volver
 a consultar ese período. Cada solicitud se cuenta una sola vez.
 
@@ -210,7 +307,7 @@ rechazos sin consultar datos y autorización HTTP. Una mutación que omitía el
 GroupBy, rangos distintos, sucursales y estado actual con datos revertidos.
 La enumeración de rutas incluye Reports y comprueba su declaración de acceso.
 Los reportes del negocio están integrados; el estado de aceptación acumulada
-se detalla al inicio y en docs/aceptacion-practica-5.md.
+se detalla al inicio y en docs/hitos/practica-5/aceptacion-practica-5.md.
 
 ## Sucursal obligatoria en solicitudes de permiso
 
@@ -240,14 +337,15 @@ SMTP dentro de la facturación ni notificaciones push en esta entrega.
 
 | Caso | Cuándo corresponde | Destinatarios y canales |
 |---|---|---|
-| Transferencia sin verificar | Estrictamente más de 96 horas desde el registro de ese pago, todavía Registered y factura no anulada | Administradores activos: interno y correo según preferencia |
-| Jornada sin cerrar | Abierta al llegar las 16:00 RD del día siguiente a su fecha de apertura | Administradores activos: interno y correo según preferencia |
+| Transferencia sin verificar | Ya superó su vencimiento UTC guardado, sigue en Registered y la factura no está anulada | Administradores activos: interno y correo según preferencia |
+| Jornada sin cerrar | Sigue abierta al llegar su corte UTC guardado | Administradores activos: interno y correo según preferencia |
 
 Incluye transferencias de ventas, pagos parciales al fiar y abonos de deudas.
-Cada pago conserva su propio plazo, aunque la factura sea antigua. Exactamente
-a las 96 horas no avisa. Una solicitud de anulación pendiente no excluye el
-recordatorio; la factura ya anulada sí. Cerrar o resolver pagos no depende del
-trabajador. El bloqueo de emisión a las 16:00 conserva su validación inmediata.
+Cada transferencia conserva el plazo que tenía al registrarse, aunque la factura
+sea antigua. En el instante exacto del vencimiento todavía no se emite aviso.
+Una solicitud de anulación pendiente permite el recordatorio. Las facturas
+anuladas quedan excluidas. Cerrar o resolver pagos no depende del trabajador.
+El bloqueo de emisión se valida al llegar el corte de la jornada.
 
 OverdueNotificationRecord significa «control de aviso de atraso»: nueva tabla
 not_overdue_notification_records, con id, event_key único y recorded_at_utc.
@@ -295,10 +393,10 @@ intento. Aviso interno y control permanecen. Si falla comprobar la vigencia,
 el correo sigue Pending y esa ejecución SMTP se interrumpe con error controlado;
 no se interpreta el error como resolución. No se retira un correo ya aceptado.
 
-Para provocar los eventos: registrar una transferencia de venta o deuda y
-mantenerla pendiente más de cuatro días, o emitir la primera factura de una
-jornada y dejarla abierta hasta las 16:00 RD del día siguiente. Ejecutar revisión,
-consultar /api/notifications con cada Administrador y la cola administrativa.
+Para provocar los eventos, registra una transferencia de venta o deuda y
+déjala pendiente después de su vencimiento, o emite la primera factura de una
+jornada y déjala abierta hasta su `issueDeadlineUtc`. Ejecuta la revisión y
+consulta /api/notifications con cada Administrador y la cola administrativa.
 Repetir la revisión conserva los mismos avisos. Resolver el origen antes de enviar
 permite comprobar Cancelled sin intento. El límite temporal usa IClock UTC,
 sin endpoint para alterar fechas del negocio.
@@ -630,10 +728,16 @@ Los avisos de abonos y los recordatorios temporales están conectados (ADR 030/0
 
 ## Jornadas por sucursal — RD-04, RD-06, RD-09, RD-11
 
-La primera factura abre jornada de su sucursal en la fecha calendario de RD.
-Las ventas de madrugada conservan esa fecha. Una abierta que llega a las 16:00
-del día siguiente bloquea emitir con `409` y `code: ClosingRequired`.
+La primera factura abre la jornada de su sucursal en la fecha de la zona
+configurada. Las ventas de madrugada conservan esa fecha. Al abrir se guarda
+también el corte UTC, calculado a la hora local configurada del día siguiente.
+Una jornada abierta que alcanza su corte bloquea emitir con `409` y
+`code: ClosingRequired`.
 Se pueden seguir resolviendo pendientes y cerrar. No se cierra automáticamente.
+La reapertura conserva ese mismo corte. La migración calcula el de cada jornada
+existente a partir de su fecha guardada, usando la regla original de Santo
+Domingo a las 16:00 del día siguiente. Los cambios de zona u hora se aplican
+cuando se abren jornadas nuevas.
 
 | Método y ruta | Resultado |
 |---|---|
@@ -670,7 +774,8 @@ Incluyen límite exacto, madrugada, reapertura, pendientes de compañero,
 rechazo de otra sucursal, exclusión de abonos y anulación pendiente, y cierre
 inmutable tras anular una venta. La prueba HTTP emite, intenta cierre ajeno,
 recibe pendientes, cobra, cierra y reabre usando las rutas/filtro reales.
-Notificaciones, recordatorios CLI y reportes se implementan en sus próximas features.
+Notificaciones, recordatorios CLI y reportes están integrados. Sus contratos
+actuales se describen en las secciones de ADR 030 a 034 al inicio del README.
 
 ## Propiedad de facturas por emisor — RF-NEG-06
 
@@ -698,23 +803,23 @@ La consulta administrativa de todos los emisores también tiene prueba.
 Las consultas específicas de deudas y abonos compartidos por sucursal ya están
 descritas al inicio; no conceden acceso a reportes ni historial al Estándar.
 
-## Iteración en preparación — Práctica 5
+## Estado implementado — Práctica 5
 
-La anulación automática se da por concluida por decisión de Franklin. La nueva
-iteración prepara notificaciones, cola con reintentos, jornadas por sucursal,
-abonos y reportes. El código descrito en las secciones actuales sigue siendo
-la referencia de lo implementado; estas ampliaciones todavía no están disponibles.
+La anulación automática, las notificaciones, la cola con cinco intentos,
+las jornadas por sucursal, los abonos y los reportes están implementados.
+Sus contratos y reglas actuales se describen al inicio del README. La evidencia
+de aceptación histórica corresponde a los SHA identificados en cada revisión.
 
 - [Alcance](docs/current-iteration.md).
-- [Reglas aprobadas](docs/reglas-operativas-practica-5.md).
-- [Criterios previos al desarrollo](docs/criterios-notificaciones-reportes.md).
-- [Ramas, archivos y verificaciones](docs/plan-ejecucion-practica-5.md).
+- [Reglas aprobadas](docs/hitos/practica-5/reglas-operativas-practica-5.md).
+- [Criterios previos al desarrollo](docs/hitos/practica-5/criterios-notificaciones-reportes.md).
+- [Ramas, archivos y verificaciones](docs/hitos/practica-5/plan-ejecucion-practica-5.md).
 
 El correo selectivo tiene desviaciones expresas de RF-NOT-06 (ADR 023 y 024).
 Se ejecutó la limpieza de datos operativos preservando usuarios, sucursales,
 sesiones y códigos. Se retiraron las imágenes referidas; quedan objetos externos
 sin registro pendientes de revisión. La evidencia y límites están en
-[limpieza de datos](docs/limpieza-datos-practica-5.md). No se aplicaron nuevas migraciones.
+[limpieza de datos](docs/hitos/practica-5/limpieza-datos-practica-5.md). No se aplicaron nuevas migraciones.
 
 ERP para un negocio de comida rápida. Práctica 4 — El proyecto en un contenedor, el Manejador de documentos y una API externa.
 
@@ -766,13 +871,16 @@ La forma recomendada: **no hace falta instalar nada salvo Docker**. Sirve igual
 en Linux (incluido un GitHub Codespace) y en Windows.
 
 1. Clona el repositorio y entra en él.
-2. Copia el archivo de ejemplo. Es el **único** paso previo:
+2. Copia el archivo de ejemplo:
 
    ```bash
    cp .env.example .env
    ```
 
    En PowerShell: `Copy-Item .env.example .env`
+
+   Para probar activación y recuperación por correo, completa el usuario y la
+   contraseña de prueba de [Mailpit](#leer-el-correo-pendiente).
 
 3. Arranca todo con un solo comando:
 
@@ -940,7 +1048,7 @@ contiene valores reales.
 | `PIRRY_LEDGER_SMTP_FROM` | Dirección de email que aparece como remitente. |
 | `PIRRY_LEDGER_FIRST_ADMIN_EMAIL` | email del primer Administrador. Ver [El primer Administrador](#el-primer-administrador). |
 | `PIRRY_LEDGER_FIRST_ADMIN_PASSWORD` | Contraseña del primer Administrador. Cumple la política de RF-CA-14. |
-| `PIRRY_LEDGER_FIRST_ADMIN_NAME` | Nombre que se muestra. Si no se define, es `Administrator`. |
+| `PIRRY_LEDGER_FIRST_ADMIN_NAME` | Nombre que se muestra, de hasta 150 caracteres. Es obligatorio al configurar la cuenta inicial. |
 | `PIRRY_LEDGER_R2_ACCOUNT_ID` | **Obligatoria.** Identificador de la cuenta de Cloudflare del bucket de imágenes. |
 | `PIRRY_LEDGER_R2_ACCESS_KEY_ID` | **Obligatoria.** Clave de acceso del token de API de R2. |
 | `PIRRY_LEDGER_R2_SECRET_ACCESS_KEY` | **Obligatoria.** Secreto del token de API de R2. |
@@ -948,17 +1056,83 @@ contiene valores reales.
 | `PIRRY_LEDGER_R2_ENDPOINT` | **Obligatoria.** Endpoint de R2, por ejemplo `https://<cuenta>.r2.cloudflarestorage.com`. |
 | `PIRRY_LEDGER_IMAGE_SIGNATURE_MINUTES` | **Obligatoria.** Minutos que dura la firma de descarga. |
 | `PIRRY_LEDGER_IMAGE_MAX_BYTES` | **Obligatoria.** Bytes máximos de una imagen. |
+| `PIRRY_LEDGER_SESSION_HOURS` | **Obligatoria.** Horas de vigencia absoluta de una sesión. La plantilla indica 8. |
+| `PIRRY_LEDGER_ACTIVATION_TOKEN_HOURS` | **Obligatoria.** Horas de vigencia del enlace de activación de un alta o reenvío. La plantilla indica 24. |
+| `PIRRY_LEDGER_RECOVERY_CODE_HOURS` | **Obligatoria.** Horas de vigencia del código de recuperación. Este plazo también se muestra en el correo. La plantilla indica 4. |
+| `PIRRY_LEDGER_AUTH_EMAIL_MAX_REQUESTS` | **Obligatoria.** Cupo por IP de recuperación y reenvío de activación. Cada ruta tiene su contador. La plantilla indica 5. |
+| `PIRRY_LEDGER_AUTH_EMAIL_WINDOW_MINUTES` | **Obligatoria.** Ventana fija en minutos para recuperación y reenvío. La plantilla indica 10. |
+| `PIRRY_LEDGER_IMAGE_SYNC_MAX_REQUESTS` | **Obligatoria.** Cupo por IP de la sincronización de imágenes. La plantilla indica 20. |
+| `PIRRY_LEDGER_IMAGE_SYNC_WINDOW_MINUTES` | **Obligatoria.** Ventana fija en minutos para sincronizar imágenes. La plantilla indica 10. |
+| `PIRRY_LEDGER_BUSINESS_TIME_ZONE` | **Obligatoria.** Zona horaria IANA para jornadas nuevas y fechas del reporte de permisos. La plantilla indica `America/Santo_Domingo`. |
+| `PIRRY_LEDGER_BUSINESS_DAY_CUTOFF_LOCAL` | **Obligatoria.** Hora local de corte del día siguiente en formato de 24 horas `HH:mm`. La plantilla indica `16:00`. |
+| `PIRRY_LEDGER_TRANSFER_OVERDUE_DAYS` | **Obligatoria.** Días enteros positivos de 24 horas para verificar una transferencia nueva de venta o abono. La plantilla indica 4. |
 
-Las **nueve** obligatorias (las dos primeras y las siete del almacenamiento de
-imágenes) se necesitan para arrancar la aplicación. Si falta una, la API **no
-arranca** y dice el nombre de la que falta: una configuración a medias es la
-fuente clásica de errores que aparecen en producción y no en desarrollo
-([3.15 Imágenes del catálogo](#315-imágenes-del-catálogo)). Las seis SMTP son
-opcionales: sin ellas la aplicación y el alta de usuarios funcionan igual, pero
-el enviador no podrá entregar emails reales. Las tres del primer Administrador
-también son opcionales; sin ellas no se crea automáticamente ningún
-Administrador, y sin un Administrador no se puede crear ningún usuario
-(ADR 013).
+La conexión, la URL pública, el puerto interno, las siete claves de imágenes
+y el tamaño máximo de documento son obligatorios para la API. Ante un dato
+ausente o inválido, el mensaje de arranque indica qué función debes revisar.
+Antes de actualizar una instalación existente, añade las tres vigencias a tu
+`.env`. Cada valor debe ser un número entero positivo que permita calcular
+una fecha de vencimiento válida. El Host aplica los cambios al arrancar con
+la nueva configuración. Las credenciales ya emitidas conservan su fecha de
+vencimiento. Con Compose, los cambios se cargan al recrear la API, por ejemplo
+con `docker compose up -d --no-deps --force-recreate app` en una composición en marcha.
+
+Para entregar correo, completa los seis ajustes SMTP. Si el grupo está incompleto
+o es inválido, la aplicación sigue encolando y el trabajador indica que el envío
+está deshabilitado. Para omitir la creación del primer
+administrador, deja vacío el grupo completo. Si eliges crear la cuenta inicial,
+completa los tres campos antes de arrancar (ADR 002).
+
+#### Qué configuración usa cada proceso
+
+| Proceso o módulo | Qué lee en la versión actual |
+|---|---|
+| Host ejecutado directamente | Lee `ConnectionStrings__PirryLedger`, `PORT`, la URL pública y las claves de las integraciones que registra al arrancar. |
+| Docker Compose | Usa `POSTGRES_USER`, `POSTGRES_PASSWORD` y `POSTGRES_DB` para inicializar PostgreSQL y armar la conexión de la API, el migrador y el trabajador. Publica `PIRRY_LEDGER_HTTP_PUBLISHED_PORT` y reenvía al puerto que define `PORT`. La plantilla propone 8090 para ambos. |
+| Administración de usuarios | El Host usa el grupo `PIRRY_LEDGER_FIRST_ADMIN_*` al arrancar para crear el primer administrador si corresponde. |
+| Correo saliente | El trabajador usa el grupo `PIRRY_LEDGER_SMTP_*` para entregar correos. Las operaciones de la API los ponen en cola. |
+| Billing | Usa las cinco claves `PIRRY_LEDGER_R2_*` para el bucket de imágenes y las dos claves `PIRRY_LEDGER_IMAGE_*` para el tamaño y la vigencia de la firma. |
+| Documentos | Lee el grupo `PIRRY_LEDGER_STORAGE_*` y el límite `PIRRY_LEDGER_DOCUMENT_MAX_BYTES`. El límite es obligatorio. Sin almacenamiento completo, las operaciones que lo requieren responden 503. |
+| Calendario | Billing guarda `business_date` e `issue_deadline_utc` al abrir la jornada. Avisos, emisión y reapertura usan ese corte. Reports interpreta los filtros de permisos con la zona vigente. |
+| Transferencias | Billing guarda `verification_due_at_utc` desde el registro de cada transferencia. El trabajador usa ese vencimiento para seleccionar y revalidar los avisos. |
+
+El [plan de configuración](docs/hitos/configuracion/plan-configuracion-entorno.md) registra los cambios aprobados para los siguientes PR. Esta sección describe el comportamiento vigente.
+
+Para actualizar una instalación, agrega `PIRRY_LEDGER_DOCUMENT_MAX_BYTES`
+a la configuración antes de arrancar la API. Usa un entero entre 1 y
+2147483591 bytes. En Compose, define también
+`PIRRY_LEDGER_HTTP_PUBLISHED_PORT` y, si usas SeaweedFS, el endpoint
+`PIRRY_LEDGER_STORAGE_ENDPOINT`. Si cambias el puerto publicado, comprueba
+que la URL pública siga siendo alcanzable y recrea el contenedor de la API.
+Para ejecución directa, el endpoint de documentos debe ser alcanzable desde el Host.
+
+Antes de arrancar una instalación existente con el calendario configurable,
+agrega las dos claves obligatorias del calendario a su configuración. Si la
+zona omite la hora de corte, se usa el primer minuto local válido posterior.
+Si la repite, se usa su primera ocurrencia. El reporte de permisos incluye ambas
+fechas del filtro, desde la medianoche local inicial hasta la siguiente
+medianoche local después del último día, excluida. Los reportes de facturación
+agrupan por la fecha guardada de cada jornada.
+
+Business.Application calcula el corte UTC para la apertura y Reports.Application
+convierte a UTC los límites del filtro de permisos. Business.Domain valida los
+instantes de la jornada y Reports.Domain valida el rango de fechas. Ambos
+proyectos de dominio se compilan de forma independiente.
+
+Antes de actualizar una instalación existente, agrega
+`PIRRY_LEDGER_TRANSFER_OVERDUE_DAYS` a su configuración. La migración conserva
+las 96 horas originales de cada transferencia anterior. Si el nuevo plazo es
+de dos días, una transferencia nueva registrada el martes a las 10:00 UTC
+genera aviso solo si sigue pendiente después del jueves a las 10:00 UTC. El
+contenido del aviso indica el plazo aplicado a esa transferencia.
+
+#### Reglas fijas de acceso, cola y reportes
+
+- La contraseña requiere al menos ocho caracteres con letras y números (RF-CA-14). Cinco fallos consecutivos bloquean la cuenta durante 15 minutos (RF-CA-19). El bloqueo cuenta fallos por cuenta y el límite de solicitudes públicas cuenta peticiones por IP y operación. [Requisitos de acceso](docs/requirements/access-control.md)
+- La cola admite cinco intentos totales por correo y el lote ordinario procesa hasta 50 correos. El trabajador admite hasta 50 casos nuevos de atraso confirmados por pasada y espera 30 segundos después de completar el ciclo. [Reglas operativas](docs/hitos/practica-5/reglas-operativas-practica-5.md)
+- Los listados de deudas y cierres devuelven 50 filas por página de forma predeterminada, con un máximo de 100. Los totales corresponden a todo el filtro aplicado. [Contrato de reportes](docs/hitos/practica-5/business-report-contract.md)
+
+#### Preparar el archivo local
 
 Al arrancar, la aplicación busca un archivo `.env` desde el directorio desde el
 que lanzas el comando hacia arriba y carga sus variables. Ese archivo es la
@@ -1037,15 +1211,18 @@ dotnet ef database update --project Src/Business/PirryLedger.Business/PirryLedge
 dotnet ef database update --project Src/Core/PirryLedger.Core.Documents/PirryLedger.Core.Documents.Infrastructure
 ```
 
-Esto crea las tablas de AccessControl (`ac_users`, `ac_recovery_codes`,
-`ac_activation_tokens`, `ac_sessions` y `ac_branches`), la cola de Notifications
-(`not_email_queue`), las dos tablas de permisos (`per_permission_requests` y
-`per_permission_grants`, con su índice único
-`ux_per_permission_grants_user_permission`), las siete tablas del módulo
-Business (`bil_invoices`, `bil_invoice_items`, `bil_invoice_payments`,
-`bil_invoice_edits`, `bil_products`, `bil_product_images` y
-`bil_image_revision`) y la tabla de documentos (`doc_documents`), en la misma
-base y manteniendo la propiedad de cada módulo.
+El modelo actual configura 22 tablas de módulo en la misma base.
+
+| Módulo | Tablas |
+|---|---|
+| AccessControl (5) | `ac_users`, `ac_recovery_codes`, `ac_activation_tokens`, `ac_sessions`, `ac_branches` |
+| Notifications (4) | `not_email_queue`, `not_notifications`, `not_notification_preferences`, `not_overdue_notification_records` |
+| Permissions (2) | `per_permission_requests`, `per_permission_grants` |
+| Business (10) | `bil_invoices`, `bil_invoice_items`, `bil_invoice_payments`, `bil_invoice_edits`, `bil_products`, `bil_product_images`, `bil_image_revision`, `bil_categories`, `bil_subcategories`, `bil_business_days` |
+| Documents (1) | `doc_documents` |
+
+El índice `ux_per_permission_grants_user_permission` mantiene una concesión por
+usuario y permiso. Reports obtiene sus datos mediante contratos y carece de tablas propias.
 
 El orden de los comandos da igual: ninguna de esas tablas declara claves
 foráneas hacia otra pieza, así que ninguna depende de que la otra exista. Las
@@ -1061,11 +1238,11 @@ WHERE table_schema = 'public'
 ORDER BY table_name;
 ```
 
-Son dieciséis tablas de módulo: las cinco de `ac_`, `not_email_queue`, las dos de
-`per_`, las siete de `bil_` y `doc_documents`. La tabla `__EFMigrationsHistory`
-que crea EF Core es la decimoséptima fila, pero no es de ninguna pieza.
+El resultado incluye las 22 tablas anteriores y `__EFMigrationsHistory`,
+administrada por EF Core, para un total de 23 tablas en ese esquema.
 
-Resultado esperado:
+Registro histórico de las migraciones iniciales. En una instalación nueva se
+aplican también las migraciones posteriores de cada módulo.
 
 ```
 Applying migration '20261018191406_InitialSchema'.
@@ -1287,8 +1464,8 @@ La solución es una semilla que corre en el arranque y lee las tres variables
 
 Cómo se comporta:
 
-- **Es idempotente.** Si ya existe algún Administrador, no hace nada y la
-  aplicación arranca igual. Puedes arrancar la aplicación las veces que quieras.
+- **Es idempotente.** Con el grupo completo y válido, la aplicación crea la
+  cuenta solo si aún no existe un administrador.
 - **No cambia la contraseña de un Administrador que ya existe.** Cambiar
   `PIRRY_LEDGER_FIRST_ADMIN_PASSWORD` en el `.env` **no** cambia la contraseña
   de la cuenta creada: la semilla no la toca. Para empezar de nuevo con otra
@@ -1302,14 +1479,17 @@ Cómo se comporta:
   registrado como Estándar, lo dice en consola y no toca la cuenta.
 - **Respeta la política de contraseñas** (RF-CA-14): al menos 8 caracteres, con
   letras y números.
-- **Si no defines las variables, no pasa nada.** La aplicación arranca sin
-  Administrador y sin avisar.
+- **Configura el grupo completo o déjalo vacío.** Si falta correo, contraseña
+  o nombre al completar alguno, el arranque se detiene y te pide revisar los
+  datos del primer administrador. Esto se comprueba también en instalaciones
+  que ya tienen un administrador. Con los tres campos vacíos o ausentes,
+  el servicio arranca y omite la creación inicial.
 
 
 La primera vez imprime:
 
 ```
-Se creo el primer Administrator desde las variables de entorno.
+Se creó el primer administrador.
 ```
 
 Con la composición de Docker, el Administrador de ejemplo se crea en el primer
@@ -1344,14 +1524,17 @@ la composición (`seaweedfs`) y es donde viven los bytes de los documentos.
   entorno desde el `.env` que **no** se versiona. Ningún commit, ni el
   `Dockerfile`, ni `docker-compose.yml`, ni la imagen contienen la clave: el
   compose solo referencia `${VARIABLE}`.
+  Compose pasa el par a SeaweedFS como `AWS_ACCESS_KEY_ID` y
+  `AWS_SECRET_ACCESS_KEY`, los nombres que usa su API local compatible con S3.
+  El despliegue funciona sin una cuenta de AWS.
 
 | Variable | Para qué | Valor en la composición |
 |---|---|---|
 | `PIRRY_LEDGER_STORAGE_ACCESS_KEY` | Clave de acceso de SeaweedFS | La del `.env` |
 | `PIRRY_LEDGER_STORAGE_SECRET_KEY` | Secreto de SeaweedFS | El del `.env` |
 | `PIRRY_LEDGER_STORAGE_BUCKET` | Bucket de los documentos | `pirry-ledger-documents` |
-| `PIRRY_LEDGER_STORAGE_ENDPOINT` | Endpoint S3 | `http://seaweedfs:8333` (lo fija el compose) |
-| `PIRRY_LEDGER_DOCUMENT_MAX_BYTES` | Tope de una subida | `5242880` (5 MiB) |
+| `PIRRY_LEDGER_STORAGE_ENDPOINT` | Endpoint S3 | `http://seaweedfs:8333` (ejemplo de la plantilla) |
+| `PIRRY_LEDGER_DOCUMENT_MAX_BYTES` | Tope obligatorio de una subida, en bytes | `5242880` (5 MiB de ejemplo) |
 
 #### Los bytes viven en un volumen con nombre
 
@@ -1396,9 +1579,15 @@ documento sigue listado y se descarga.
 
 #### Leer el correo pendiente
 
-La activación y la recuperación de contraseña envían correo a la bandeja de la
-composición, que **no** publica un puerto (ADR 019). Se lee desde dentro de la
-red:
+Para probar la activación y la recuperación en Compose, escribe un usuario y
+una contraseña exclusivos de prueba en `PIRRY_LEDGER_MAILPIT_USER` y
+`PIRRY_LEDGER_MAILPIT_PASSWORD` dentro de tu `.env`. Usa valores sin espacios
+ni dos puntos. Conserva las referencias de la plantilla en
+`PIRRY_LEDGER_SMTP_USER` y `PIRRY_LEDGER_SMTP_PASSWORD` para que el trabajador
+use ese mismo par. Si Compose ya está en marcha, recrea Mailpit y el trabajador
+con `docker compose up -d --force-recreate mailpit mailer`.
+
+La bandeja escucha dentro de la composición y se lee con:
 
 ```bash
 docker compose exec mailpit wget -qO- http://localhost:8025/api/v1/messages
@@ -1410,6 +1599,8 @@ dirección pública) y el código de recuperación que viaja en el cuerpo.
 El trabajador corre `--process-notifications`: revisa atrasos, procesa correo y
 espera 30 segundos tras finalizar antes de repetir. Después de crear un usuario
 o pedir recuperación, hay que esperar la siguiente pasada y la aceptación SMTP.
+Cuando el envío está deshabilitado, el trabajador conserva los mensajes
+pendientes sin consumir intentos y sigue revisando los avisos internos.
 
 #### Ejemplo de la respuesta
 
@@ -1623,9 +1814,11 @@ de negocio, con su tabla y su suite de pruebas:
    volumen con nombre y el proyecto entero levantando con un solo comando de
    Docker.
 
-La iteración actual es la **Práctica 4**: el Manejador de documentos, la
-composición de Docker con PostgreSQL y SeaweedFS, y la API externa cuya clave
-vive fuera del repositorio.
+La Práctica 5 añadió Notificaciones y Reportes. Notificaciones fue la
+primera API en migrar al filtro común, seguida por las diez rutas de Reportes.
+Después se migraron Permisos y sus casos de uso. La iteración actual aplica
+la revalidación por operación a las cuatro rutas de Documentos.
+[Alcance de la iteración](docs/current-iteration.md)
 
 ### Arquitectura: monolito modular
 
@@ -1640,6 +1833,7 @@ flowchart TD
     NOT["PirryLedger.Core.Notifications<br/>(Domain, Application, Infrastructure, Api)"]
     PERM["PirryLedger.Core.Permissions<br/>(Domain, Application, Infrastructure, Api)"]
     DOC["PirryLedger.Core.Documents<br/>(Domain, Application, Infrastructure, Api)"]
+    REP["PirryLedger.Core.Reports<br/>(Domain, Application, Infrastructure, Api)"]
     BUS["PirryLedger.Business<br/>(Domain, Application, Infrastructure, Api)"]
     CON["PirryLedger.Core.Contracts<br/>(persistencia, tiempo, notificaciones)"]
 
@@ -1647,32 +1841,34 @@ flowchart TD
     Host --> NOT
     Host --> PERM
     Host --> DOC
+    Host --> REP
     Host --> BUS
     AC --> CON
     NOT --> CON
     PERM --> CON
     DOC --> CON
+    REP --> CON
     BUS --> CON
-    PERM --> AC
-    DOC --> AC
+    BUS --> AC
 ```
 
 Reglas que se ven en ese diagrama:
 
-- **RD-01**: cada pieza expone sus propios endpoints; el Host no tiene
-  controllers (`Program.cs` solo hace `app.MapAccessControl()`,
-  `app.MapNotifications()`, `app.MapPermissions()`, `app.MapBusiness()` y
-  `app.MapDocuments()`; `MapNotifications()` no mapea ninguna ruta porque el
-  envío de correo es un comando, no un endpoint).
+- **RD-01**. Cada pieza expone sus propios endpoints. El Host obtiene un grupo
+  con `app.MapAuthorizedRoutes()` y registra AccessControl, Notifications,
+  Permissions, Reports, Business y Documents sobre ese grupo. AccessControl
+  instala el filtro común. Notificaciones, Reportes, Permisos y Documentos
+  declaran sus operaciones con `OperationMetadata` de `Core.Contracts` (ADR 036).
 - **RD-02**: la lógica de negocio vive en Domain y Application, nunca en los
   endpoints. En la capa Api solo se traduce HTTP a una llamada de caso de uso.
-- **RD-03**: Business referencia únicamente `PirryLedger.Core.Contracts`; el
-  Core no referencia Business en ningún `.csproj`.
-- **Una dependencia cruzada entre piezas del Core**: `Permissions` y
-  `Documents` referencian `AccessControl` (la capa Application, para
-  autenticar al llamador, y la capa Api, para el filtro de acceso). Se mantiene
-  hasta que exista un `IAuthenticator` en `Core.Contracts`; el razonamiento
-  está en `docs/bitacora-asignacion-2.md`.
+- **RD-03**: Business.Application usa Core.Contracts para sus contratos externos.
+  Business.Api también referencia AccessControl.Api para proteger sus rutas.
+  Los proyectos del Core conservan la dependencia hacia sus contratos públicos.
+- **Dependencias de acceso entre módulos**. Notifications.Api, Reports.Api,
+  Permissions.Api y Documents.Api usan el contrato de operación y compilan sin
+  AccessControl.Api. Permisos y Documentos piden la revalidación de su operación
+  mediante Core.Contracts (ADR 037). Permisos resuelve la sucursal con el
+  directorio compartido. Business conserva referencias para integrar sus rutas.
 - **RD-12**: cada pieza tiene su proyecto de pruebas en `Tests/` y corre sin
   levantar la API.
 - Un solo reloj inyectable `IClock` para todo el sistema (RD-11); ninguna clase
@@ -1683,6 +1879,28 @@ de uso), `Infrastructure` (PostgreSQL, migraciones, SMTP) y `Api` (endpoints).
 `PirryLedger.Host` es composición y nada más: arranca la aplicación, registra
 los módulos, lee la configuración obligatoria, fija la dirección de escucha con
 `PORT` y despacha los comandos de correo, atrasos y migración.
+
+La compilación aislada de Notificaciones se comprueba desde la raíz del
+repositorio.
+
+```powershell
+dotnet build Src/Core/PirryLedger.Core.Notifications/PirryLedger.Core.Notifications.Api/PirryLedger.Core.Notifications.Api.csproj --configuration Release --verbosity quiet
+```
+
+El grafo de proyectos restaurado contiene Core.Contracts, Notifications.Application
+y Notifications.Domain. La suite Release cubre los rechazos de acceso, la
+bandeja propia y los códigos de enrutamiento de las rutas protegidas.
+[ADR 036](docs/adr/036-shared-operation-authorization.md)
+
+La compilación aislada de Reportes se comprueba desde la raíz del repositorio.
+
+```powershell
+dotnet build Src/Core/PirryLedger.Core.Reports/PirryLedger.Core.Reports.Api/PirryLedger.Core.Reports.Api.csproj --configuration Release --verbosity quiet
+```
+
+El grafo restaurado contiene Core.Contracts, Reports.Application y Reports.Domain.
+Las pruebas de Reportes comprueban las diez operaciones, el acceso administrativo,
+el enlace de fechas ISO y los resultados por sucursal.
 
 ### Estructura del repositorio
 
@@ -1696,10 +1914,13 @@ pirry-ledger/
 ├── .dockerignore                   Lo que no entra en la imagen (.git, bin/, obj/, Tests/, .env)
 ├── docs/
 │   ├── current-iteration.md        Alcance de la iteración actual
-│   ├── maquina-de-estados.md       Tabla de transiciones de Invoice (requerida por la práctica)
+│   ├── maquina-de-estados.md       Transiciones de facturas, permisos, jornadas y correo
 │   ├── assignments/                Briefs de las asignaciones (qué se entrega, rúbrica, cómo se entrega)
-│   ├── adr/                        Decisiones técnicas 001 a 020: nombre y título en inglés, contenido en español
+│   ├── adr/                        Decisiones técnicas y enmiendas aprobadas
 │   ├── bitacoras/                  Bitácoras de trabajo
+│   ├── hitos/                      Documentación por práctica o asignación
+│   │   ├── practica-5/
+│   │   └── asignacion-3/
 │   └── requirements/               Requisitos originales
 ├── Src/
 │   ├── Core/
@@ -1707,6 +1928,7 @@ pirry-ledger/
 │   │   ├── PirryLedger.Core.AccessControl/      Domain, Application, Infrastructure, Api
 │   │   ├── PirryLedger.Core.Notifications/      Domain, Application, Infrastructure, Api
 │   │   ├── PirryLedger.Core.Permissions/       Domain, Application, Infrastructure, Api (Asignación 2)
+│   │   ├── PirryLedger.Core.Reports/           Domain, Application, Infrastructure, Api
 │   │   └── PirryLedger.Core.Documents/         Domain, Application, Infrastructure, Api (Práctica 4)
 │   ├── Business/
 │   │   └── PirryLedger.Business/                Domain (Invoice, máquina de estados), Application, Infrastructure, Api
@@ -1718,6 +1940,7 @@ pirry-ledger/
     ├── PirryLedger.Core.Documents.Tests/        Proyecto de pruebas xUnit (Práctica 4)
     ├── PirryLedger.Core.Notifications.Tests/    Proyecto de pruebas xUnit
     ├── PirryLedger.Core.Permissions.Tests/      Proyecto de pruebas xUnit
+    ├── PirryLedger.Core.Reports.Tests/          Proyecto de pruebas xUnit
     └── PirryLedger.Integration.Tests/           Integración real Business ↔ Permissions (sección 3.13)
 ```
 
@@ -1782,9 +2005,9 @@ Convención de los ADR: nombre de archivo y título en inglés, contenido en esp
 
 | Decisión | ADR |
 |---|---|
-| Credencial de sesión: token opaco, tabla `ac_sessions` y `CredencialVersion` | `docs/adr/001-session-credential.md` |
+| Credencial de sesión: token opaco, tabla `ac_sessions` y `CredentialVersion` | `docs/adr/001-session-credential.md` |
 | Primer Administrador: semilla desde variables de entorno en el arranque | `docs/adr/002-first-administrator.md` |
-| Trazabilidad del cambio de contraseña (`passwordCambiadaUtc`) sin auditoría completa | `docs/adr/003-password-change-traceability.md` |
+| Trazabilidad del cambio de contraseña (`PasswordChangedAtUtc`) | `docs/adr/003-password-change-traceability.md` |
 | Columnas de AccessControl en snake_case, declaradas con `HasColumnName` | `docs/adr/004-snake-case-column-naming.md` |
 | Puerto HTTP desde `PORT` y URL pública para los enlaces de activación | `docs/adr/020-listen-address-inside-a-container.md` |
 | Variables de entorno de desarrolelo local desde un archivo `.env` cargado con `DotNetEnv` | `docs/adr/006-local-env-configuration.md` |
@@ -1801,7 +2024,6 @@ Convención de los ADR: nombre de archivo y título en inglés, contenido en esp
 | Documentos en SeaweedFS por el protocolo S3: pieza propia del Core, clave generada por el servidor y borrado lógico | `docs/adr/017-document-storage-in-seaweedfs.md` |
 | Las migraciones se aplican dentro de la composición, con el comando `--migrate` y el servicio `migrate` | `docs/adr/018-migrations-inside-the-composition.md` |
 | El correo de la composición: bandeja local sin puerto publicado y enviador en un proceso aparte | `docs/adr/019-email-inside-the-composition.md` |
-| La dirección pública sigue mandando en los enlaces y el puerto; el proceso escucha en `0.0.0.0` | `docs/adr/020-listen-address-inside-a-container.md` |
 
 ---
 
@@ -1841,8 +2063,8 @@ emails se prueba con `-- --send-mail` (sección 3.5); y los hashes, los
 contadores y los estados de la cola se comprueban con las consultas SQL de cada
 sección.
 
-Ojo con el límite por IP: dos corridas seguidas dentro de diez minutos darían un
-`429` en `recovery` o `resend-activation` (sección 3.14).
+Si dos corridas seguidas superan el cupo por IP de `recovery` o
+`resend-activation`, la ruta responde `429` (sección 3.14).
 
 ### Guía HTTP de la Práctica 2
 
@@ -2012,11 +2234,15 @@ Desde ADR 013 **no hay alta pública**. El alta la hace un Administrador con
 existe. La decisión y sus alternativas están en
 `docs/adr/013-admin-created-users.md`.
 
+Reutiliza `$branch.id` de la sucursal física creada en el paso 8. El alta exige
+una sucursal activa y física, además de nombre, correo y contraseña.
+
 ```powershell
 $alta = @{
     name = 'Ana'
     email = 'ana@ejemplo.com'
     password = 'abc12345'
+    branchId = $branch.id
 } | ConvertTo-Json
 
 Invoke-RestMethod -Uri http://localhost:8090/api/admin/users -Method Post `
@@ -2062,9 +2288,9 @@ La fecha del último cambio de contraseña se conserva en
 `password_changed_at_utc`. Es `NULL` para una cuenta que todavía usa la
 contraseña inicial y se actualiza en UTC al cambiarla por recuperación, cambio
 autenticado o restablecimiento forzado. Este campo ofrece trazabilidad mínima
-sin guardar la contraseña ni sustituir la auditoría completa, que queda fuera
-del alcance de esta práctica. La decisión y sus alternativas están en
-`docs/adr/003-password-change-traceability.md`.
+sin guardar la contraseña. Esta marca se incorporó en la práctica inicial.
+El historial de restablecimientos llegó con la Asignación 4. La decisión sobre
+la marca está en [ADR 003](docs/adr/003-password-change-traceability.md).
 
 #### RF-CA-14 — la contraseña tiene al menos 8 caracteres, con letras y números
 
@@ -2122,8 +2348,8 @@ SELECT used_at_utc FROM ac_activation_tokens;   -- con fecha tras el primer uso
 Un token inexistente, uno ya usado y uno recortado devuelven el mismo `400`, para
 no revelar si ese enlace existió.
 
-El token de activación vence 24 horas después de su creación. Para comprobarlo
-sin esperar, modifica solo `expires_at_utc` del token de prueba a una hora anterior
+El token de activación vence según `PIRRY_LEDGER_ACTIVATION_TOKEN_HOURS`.
+Para comprobarlo sin esperar, modifica solo `expires_at_utc` del token de prueba a una hora anterior
 a `now()` y repite la petición: debe responder `400` y la cuenta debe seguir
 inactiva.
 
@@ -2281,8 +2507,8 @@ WHERE email = 'ana@ejemplo.com';
 Resultado esperado tras el desbloqueo: `failed_attempts = 0` y
 `locked_until_utc` sin valor, igual que después de un login correcto.
 
-La expiración de las ocho horas de la sesión no se prueba esperando: `IClock` es
-inyectable y las pruebas automatizadas avanzan el reloj.
+Las pruebas automatizadas usan `IClock` para comprobar el momento exacto en
+que vence una sesión con la vigencia configurada.
 
 ### 3.3 Contraseñas
 
@@ -2341,14 +2567,12 @@ El restablecimiento consume la concesión `ResetPassword`, que es de un solo uso
 #### RF-CA-10 — el código es de un solo uso y vence
 
 Ejecuta el enviador, usa el código recibido una vez y repite exactamente la
-misma petición. La primera llamada cambia la contraseña; la segunda responde
-`400` y no la cambia. El código se almacena como SHA-256 y **vence en cuatro
-horas**, no en quince minutos: con la aprobación del Administrador en medio, el
-reloj empieza a contar cuando se emite el código, y el usuario puede no estar
-mirando el correo en ese momento. El texto del correo dice "4 horas" y sale del
-mismo valor que usa la fecha de vencimiento, así que no pueden discrepar.
+misma petición. La primera llamada cambia la contraseña. La segunda responde
+`400` y conserva la contraseña. El código se almacena como SHA-256 y el plazo
+empieza al emitirlo. El correo comunica la misma vigencia que se usa para
+calcular la fecha de vencimiento, a partir de `PIRRY_LEDGER_RECOVERY_CODE_HOURS`.
 
-Para comprobar el vencimiento sin esperar cuatro horas, acorta la fecha solo en
+Para comprobar el vencimiento sin esperar la vigencia completa, acorta la fecha solo en
 la fila de prueba y repite la petición: debe responder `400` y la contraseña no
 cambia.
 
@@ -2440,8 +2664,8 @@ no como número (ADR 010). Nunca contiene hashes, tokens ni `credentialVersion`.
 
 Sin `Authorization`, las rutas administrativas responden `401`. La exigencia de
 acceso se declara en un único punto en `RoleRequirements.cs`; cada ruta usa
-`ConAcceso(...)` y el servidor rechaza una ruta de negocio que no declare su
-operación.
+un metadato para identificar su operación. El servidor exige que cada ruta de
+aplicación declare su operación y pertenezca al grupo protegido.
 
 #### RF-CA-04 — todo usuario tiene exactamente un role
 
@@ -2879,7 +3103,7 @@ Código: `Src/Business/PirryLedger.Business/PirryLedger.Business.Domain/Entities
 | Confirmar una transferencia exige verificación pendiente y que cubra el total | `ConfirmTransfer` valida estado y saldo | `ConfirmarUnaTransferenciaFueraDeVerificacionPendienteSeRechaza`, `ConfirmarUnaTransferenciaQueNoCubreElTotalSeRechaza` |
 | Rechazar una transferencia deja el pago rechazado, no cuenta y pasa a deuda | `RejectTransfer` solo corre desde verificación pendiente | `RechazarLaTransferenciaDejaElPagoRechazadoYPasaADeuda`, `RechazarUnaTransferenciaFueraDeVerificacionPendienteSeRechaza` |
 | Solo una factura de delivery puede quedar no entregada | `MarkAsNotDelivered` delega en la máquina | `MarcarNoEntregadaUnaFacturaQueNoEsDeliverySeRechaza`, `UnaFacturaEnVerificacionPendienteNoSeMarcaComoNoEntregada` |
-| Editar solo en `Issued`, con al menos un ítem, con historial y aviso al Administrador | `EditItems` valida, reemplaza los ítems, registra quién y cuándo y notifica | `EditarLosItemsDeUnaFacturaEmitidaGuardaElHistorial`, `EditarSinItemsSeRechazaYNoCambiaLaFactura`, `EditarLosItemsFueraDeIssuedSeRechaza`, `EditarAvisaAlAdministradorUnaVez` |
+| Editar solo en `Issued`, con al menos un ítem, con historial e invocación al puerto de aviso | `EditItems` valida, reemplaza los ítems, registra quién y cuándo e invoca `IInvoiceEditedNotifier`; producción registra `NoOpInvoiceEditedNotifier` | `EditarLosItemsDeUnaFacturaEmitidaGuardaElHistorial`, `EditarSinItemsSeRechazaYNoCambiaLaFactura`, `EditarLosItemsFueraDeIssuedSeRechaza`, `EditarAvisaAlAdministradorUnaVez` comprueba la llamada al doble del puerto |
 | La factura se guarda y se recupera con sus ítems, pagos e historial | El repositorio y `BusinessDbContext` escriben las cuatro tablas `bil_` | `UnaFacturaGuardadaSeRecuperaConSusItemsYPagosYSuHistorial` |
 | El esquema usa snake_case y `numeric(12,2)` | Las configuraciones de EF fijan tabla, columna y tipo | `ElEsquemaUsaNombresEnSnakeCase` |
 
@@ -2929,10 +3153,11 @@ configuraciones declaran ahora `ValueGeneratedNever()`, y
 y `LasClavesLasGeneraElDominioYNoLaBase`. No hay migración: el esquema no
 cambia, solo cómo interpreta EF la clave.
 
-**Qué NO incluye todavía.** No hay interfaz: la factura se opera por HTTP. El
-aviso al Administrador cuando se edita una factura es un puerto con
-implementación vacía (RF-NEG-07, semana 10), y los reportes de ventas del día y
-de ganancia son de una entrega posterior.
+La factura se opera por HTTP. La edición invoca `IInvoiceEditedNotifier` y su
+implementación de producción, `NoOpInvoiceEditedNotifier`, termina sin generar
+un aviso. La prueba de edición comprueba la invocación del puerto mediante un
+doble. Los reportes de ventas están implementados conforme a ADR 034; el reporte
+de ganancia corresponde a una ampliación posterior.
 
 ---
 
@@ -3026,11 +3251,13 @@ solicitud nueva es de la semana 10 (RF-NEG-07).
 
 ### 3.12 Operaciones del negocio protegidas por acceso (RF-NEG-02, RF-NEG-06, RF-GP-01, RD-06)
 
-Todo lo de esta sección se ejecutó contra la API levantada con los pasos 1 a 7 y
-PostgreSQL local, y las salidas son reales. Las rutas viven en
+Las salidas históricas de esta sección se obtuvieron contra PostgreSQL local.
+Los ejemplos de petición se ajustaron al contrato actual mediante revisión del
+código; esta corrección documental requiere una nueva ejecución HTTP para
+renovar su evidencia. Las rutas viven en
 `Src/Business/PirryLedger.Business/PirryLedger.Business.Api/` (RD-01) y solo
 traducen HTTP a un caso de uso (RD-02). El acceso no se decide en el endpoint:
-cada ruta declara **qué operación es** con `WithAccess(Operation.X)` y el filtro
+cada ruta declara **qué operación es** con `OperationMetadata` y el filtro
 consulta la tabla única de `RoleRequirements` (RF-CA-05), la misma de las
 secciones 3.4 y 3.8.
 
@@ -3063,7 +3290,9 @@ comprobación: el conjunto de roles del sistema es cerrado —`Administrator` y
 `Standard`—, así que `AnySession` significa «cualquiera de los dos» y el conjunto
 de roles admitidos es el conjunto completo de roles que existen. Exigir un rol
 concreto dejaría fuera al otro y rompería el uso real: el cajero y el
-Administrador leen las mismas facturas.
+Administrador acceden según el alcance del repositorio. El Estándar consulta
+sus propias facturas de su sucursal; el Administrador tiene alcance global
+(ADR 025). Las consultas de deudas tienen su contrato por sucursal (ADR 027).
 
 #### Preparación
 
@@ -3097,13 +3326,17 @@ function Pedir([string]$metodo, [string]$ruta, $cabeceras, $cuerpo) {
 
 $estHeaders = @{ Authorization = "Bearer $tokenDelEstandar" }
 $adminHeaders = @{ Authorization = "Bearer $tokenDelAdministrador" }
-$combo = @{ isDelivery = $false; items = @(@{ name = 'Combo'; unitPrice = 500; quantity = 1 }) }
+$producto = Invoke-RestMethod -Uri "$base/api/admin/products" -Method Post `
+    -Headers $adminHeaders -ContentType 'application/json' `
+    -Body (@{ name = 'Combo'; description = 'Producto para la prueba'; price = 500 } | ConvertTo-Json)
+$combo = @{ isDelivery = $false; items = @(@{ productId = $producto.id; quantity = 1 }) }
 ```
 
 #### Emitir, cobrar y anular con permiso (RF-NEG-02, RF-NEG-06, RF-GP-01)
 
-El recorrido completo del permiso son cinco llamadas: cobrar, intentar anular,
-volver a intentarlo, aprobar y anular.
+El recorrido emite y cobra una factura, solicita la anulación, comprueba el
+rechazo del segundo intento y aprueba la solicitud. La aprobación anula la
+factura automáticamente (ADR 022).
 
 ```powershell
 $r = Pedir Post '/api/billing/invoices' $estHeaders $combo
@@ -3202,8 +3435,11 @@ Pedir Post "/api/billing/invoices/$delivery/not-delivered" $estHeaders $null | O
 
 $r = Pedir Post '/api/billing/invoices' $estHeaders $combo
 $editable = ($r.Cuerpo | ConvertFrom-Json).id
+$productoEditado = Invoke-RestMethod -Uri "$base/api/admin/products" -Method Post `
+    -Headers $adminHeaders -ContentType 'application/json' `
+    -Body (@{ name = 'Combo nuevo'; description = 'Producto para la edición'; price = 700 } | ConvertTo-Json)
 Pedir Put "/api/billing/invoices/$editable/items" $estHeaders `
-    @{ items = @(@{ name = 'Combo nuevo'; unitPrice = 700; quantity = 1 }) } | Out-Null
+    @{ items = @(@{ productId = $productoEditado.id; quantity = 1 }) } | Out-Null
 
 Pedir Get "/api/billing/invoices/$editable/edits" $adminHeaders $null | Out-Null
 Pedir Get "/api/billing/invoices/$editable/edits" $estHeaders $null | Out-Null
@@ -3283,7 +3519,7 @@ dotnet test Tests\PirryLedger.Core.AccessControl.Tests\PirryLedger.Core.AccessCo
 `CancelInvoice` (deja `var consumed = true;`) y vuelve a correr Business: las tres
 pruebas de anulación se ponen rojas, porque una factura pagada se anularía sin
 permiso. Es la verificación del defecto 4 del enunciado. Restaura la línea y
-vuelve a verde. Lo mismo con una ruta: quita el `.WithAccess(Operation.X)` de un
+vuelve a verde. Lo mismo con una ruta: quita el metadato de operación de un
 endpoint de `MapBusiness()` y `TodaRutaDeclaraSuOperacion` se pone roja nombrando
 la ruta, por ejemplo `/api/billing/invoices/{id:guid}/not-delivered`.
 
@@ -3352,10 +3588,18 @@ con la API levantada.
 
 ### 3.14 Límite de solicitudes por IP
 
-Los dos endpoints que mandan correo a una dirección que elige el cliente están
-limitados por IP: **cinco peticiones cada diez minutos** en
-`POST /api/auth/recovery` y en `POST /api/auth/resend-activation`. Al superar
-el límite, la respuesta es `429` con la cabecera `Retry-After`:
+El cupo y la ventana de `POST /api/auth/recovery` y
+`POST /api/auth/resend-activation` se configuran con las claves
+`PIRRY_LEDGER_AUTH_EMAIL_*`. Cada ruta lleva un contador separado por IP de
+conexión. La sincronización de imágenes usa su propio cupo y ventana mediante
+`PIRRY_LEDGER_IMAGE_SYNC_*`.
+
+Define los cuatro valores al actualizar una instalación. Los cupos admiten
+enteros positivos de hasta 2147483647 y las ventanas admiten enteros de 1 a
+35791394 minutos. El Host valida los valores al arrancar. Los contadores se
+guardan en memoria y empiezan de cero al recrear la API.
+
+Al superar el cupo, la respuesta es `429` con la cabecera `Retry-After`:
 
 ```
 429  {"message":"Demasiadas solicitudes. Intente de nuevo mas tarde."}
@@ -3364,7 +3608,7 @@ el límite, la respuesta es `429` con la cabecera `Retry-After`:
 `Retry-After` lleva los segundos que quedan para que termine la ventana, que
 es lo que el cliente necesita para saber cuándo reintentar.
 
-Para verlo con la API levantada, seis peticiones seguidas a la misma ruta:
+Con los valores de la plantilla, haz seis peticiones seguidas a la misma ruta:
 
 ```powershell
 1..6 | ForEach-Object {
@@ -3427,15 +3671,15 @@ Lo que resuelve:
 
 Hace falta un bucket **privado** en Cloudflare y un token de API de R2 limitado
 a ese bucket, con lectura y escritura de objetos. Las siete variables van en el
-`.env` (paso 4). Sin alguna de ellas la aplicación **no arranca** y dice el
-nombre de la que falta:
+`.env` (paso 4). Si falta alguna, el arranque muestra el siguiente
+mensaje. Revisa las siete claves de imágenes de la tabla de configuración.
 
 ```powershell
 dotnet run --project Src\Host\PirryLedger.Host
 ```
 
 ```
-Falta la variable de entorno PIRRY_LEDGER_R2_ACCOUNT_ID. El README explica como definirla.
+Para iniciar el servicio, completa la configuración del almacenamiento y los límites de las imágenes del catálogo.
 ```
 
 Con el bucket listo, la migración añade las dos tablas nuevas:
@@ -3543,7 +3787,7 @@ Responde `204`. Si el producto no tiene foto, `404`.
 | Cuerpo de la subida de una foto | 5 MiB + 64 KiB de cabeceras del formulario |
 | Tamaño de una foto | 5 MiB (`PIRRY_LEDGER_IMAGE_MAX_BYTES`) |
 | Duración de la firma | 15 minutos (`PIRRY_LEDGER_IMAGE_SIGNATURE_MINUTES`) |
-| Sincronizaciones por IP | 20 cada 10 minutos (`429` con `Retry-After`) |
+| Sincronizaciones por IP | Cupo y ventana de `PIRRY_LEDGER_IMAGE_SYNC_*`. Ejemplo de la plantilla de 20 cada 10 minutos (`429` con `Retry-After`). |
 
 Los cinco MiB están pensados para una foto de 1920×1080 en JPEG, WebP o PNG
 razonable.
@@ -3596,14 +3840,20 @@ ni bucket, ni red.
 ### Endpoints de acceso Control
 | Método | Ruta | Qué hace |
 |---|---|---|
-| `POST` | `/api/auth/resend-activation` | Reenvía el enlace. La respuesta es idéntica exista o no el email. Limitado a 5 por IP cada 10 minutos (`429` con `Retry-After`). |
+| `POST` | `/api/auth/resend-activation` | Reenvía el enlace. La respuesta es idéntica exista o no el email. Límite por IP de `PIRRY_LEDGER_AUTH_EMAIL_*` (`429` con `Retry-After`). |
 | `GET` | `/activate?token=<valor>` | Activa la cuenta con el token del enlace. |
 | `POST` | `/api/auth/login` | Devuelve el token de sesión en el body de la respuesta. |
 | `POST` | `/api/auth/logout` | Cierra la sesión del token que llega en la cabecera. Responde `204` siempre. |
-| `POST` | `/api/auth/recovery` | Pide la recuperación. Para un Estándar crea una solicitud `ResetPassword` pendiente; para un Administrador emite el código. Responde igual exista o no el email. Limitado a 5 por IP cada 10 minutos (`429` con `Retry-After`). |
-| `POST` | `/api/auth/reset-password` | Consume el código y establece una contraseña nueva. El código vale 4 horas. |
+| `POST` | `/api/auth/recovery` | Pide la recuperación. Para un Estándar crea una solicitud `ResetPassword` pendiente; para un Administrador emite el código. Responde igual exista o no el email. Límite por IP de `PIRRY_LEDGER_AUTH_EMAIL_*` (`429` con `Retry-After`). |
+| `POST` | `/api/auth/reset-password` | Consume el código y establece una contraseña nueva. El plazo depende de la configuración que había al emitirlo. |
 | `POST` | `/api/auth/change-password` | Cambia la contraseña propia y exige la contraseña actual. Un Estándar necesita la concesión `ChangePassword` (`403` al pedirla, `409` si ya hay una pendiente). |
 | `GET` | `/me` | Nombre, email y role del usuario autenticado. Exige `Authorization: Bearer <token>`. |
+
+### Endpoint de auditoría
+
+| Método | Ruta | Qué hace |
+|---|---|---|
+| `GET` | `/api/audit` | Consulta administrativa del historial, filtrable por `actorId`, `entity`, `from` y `to`; paginación con `offset` y `pageSize`. No expone operaciones de escritura. |
 
 ### Endpoints de la Asignación 2 (gestión de permisos)
 
@@ -3631,7 +3881,7 @@ uno de sus criterios. Los tokens son los mismos que en la sección anterior.
 | `GET` | `/api/billing/products` | Lista el catálogo. Cualquier sesión válida. Cada producto lleva `imageKey` e `imageVersion`, que son `null` si no tiene foto. Nunca lleva firmas. |
 | `PUT` | `/api/admin/products/{id}/image` | Sube o reemplaza la foto. `multipart/form-data` con la parte `file`. Exige `Administrator`. Responde `200` con la clave, la versión y la revisión. Si el producto no existe, `404`; si está inactivo, `400`: en los dos casos el archivo no se lee. |
 | `DELETE` | `/api/admin/products/{id}/image` | Quita la foto. Exige `Administrator`. Responde `204` o `404` si no tenía foto. |
-| `POST` | `/api/billing/product-images/sync` | Sincroniza las fotos. Cuerpo `{"since":12}` o vacío para una sincronización completa. Cualquier sesión válida. Responde con `upserts` (las fotos nuevas, con su firma) y `removed` (las claves que hay que borrar). Limitado a 20 por IP cada 10 minutos (`429` con `Retry-After`). |
+| `POST` | `/api/billing/product-images/sync` | Sincroniza las fotos. Cuerpo `{"since":12}` o vacío para una sincronización completa. Cualquier sesión válida. Responde con `upserts` (las fotos nuevas, con su firma) y `removed` (las claves que hay que borrar). Límite por IP de `PIRRY_LEDGER_IMAGE_SYNC_*` (`429` con `Retry-After`). |
 
 ### Endpoints del Manejador de documentos
 
@@ -3640,7 +3890,7 @@ sin sesión.
 
 | Método | Ruta | Qué hace |
 |---|---|---|
-| `POST` | `/api/documents` | Sube un documento. `multipart/form-data` con una sola parte llamada `file`, de cualquier tipo, hasta 5 MiB. Responde `201` con el registro. `400` sin archivo o con el archivo vacío; `413` si supera el tope; `503` si el almacenamiento no está configurado o no responde. |
+| `POST` | `/api/documents` | Sube un documento. `multipart/form-data` con una sola parte llamada `file`, de cualquier tipo, hasta el límite documental configurado. Responde `201` con el registro. `400` sin archivo o con el archivo vacío; `413` si supera el tope; `503` si el almacenamiento no está configurado o no responde. |
 | `GET` | `/api/documents` | Lista. Un Estándar ve solo los suyos; un Administrator ve los de todos. Nunca incluye eliminados. Responde `200`. |
 | `GET` | `/api/documents/{id}/download` | Descarga los bytes como adjunto. Solo el dueño o un Administrator: a otro Estándar se le rechaza con `403`. `404` si no existe o está eliminado; `503` si el almacenamiento falla. |
 | `DELETE` | `/api/documents/{id}` | Eliminación lógica: el registro y el objeto siguen existiendo y el documento sale del listado. Solo el dueño o un Administrator. Responde `204`; `403` a otro Estándar; `404` si no existe. |
@@ -3653,7 +3903,7 @@ criterio y qué rol exige cada uno. Todos piden `Authorization: Bearer <token>`.
 
 | Método | Ruta | Qué hace |
 |---|---|---|
-| `POST` | `/api/billing/invoices` | Emite una factura seleccionando productos activos. Cuerpo `{"isDelivery":false,"items":[{"productId":"<guid>","quantity":1}]}`. Responde `201` con la factura y conserva el nombre/precio aplicados. |
+| `POST` | `/api/billing/invoices` | Exige `Standard` y toma su sucursal de la sesión. Emite una factura seleccionando productos activos. Cuerpo `{"isDelivery":false,"items":[{"productId":"<guid>","quantity":1}]}`. Responde `201` con la factura y conserva el nombre/precio aplicados. |
 | `POST` | `/api/billing/invoices/{id}/collect` | Cobra la factura. Cuerpo `{"payments":[{"method":"Cash","amount":500,"receivedAmount":600}]}`. Responde `200`. |
 | `POST` | `/api/billing/invoices/{id}/debt` | Deja la factura en deuda. Cuerpo `{"debtorName":"Ana Perez","payments":[]}`. Responde `200`. |
 | `PUT` | `/api/billing/invoices/{id}/items` | Reemplaza los ítems de una factura emitida y guarda el historial. Responde `200`. |
@@ -3670,7 +3920,7 @@ criterio y qué rol exige cada uno. Todos piden `Authorization: Bearer <token>`.
 
 | Método | Ruta | Qué hace |
 |---|---|---|
-| `POST` | `/api/admin/users` | Crea un usuario y encola el email de activación. Cuerpo `{"name":"...","email":"...","password":"..."}`, sin `role`. Responde `201` con el `id`. |
+| `POST` | `/api/admin/users` | Crea un usuario y encola el email de activación. Cuerpo `{"name":"...","email":"...","password":"...","branchId":"<guid de sucursal física activa>"}`, sin `role`. Responde `201` con el `id`. |
 | `GET` | `/api/admin/users` | Lista usuarios con role y status. Exige Administrador. |
 | `POST` | `/api/admin/users/{id}/role` | Cambia el role de otro usuario. Exige Administrador. |
 | `POST` | `/api/admin/users/{id}/deactivate` | Desactiva otro usuario e invalida sus sesiones. Exige Administrador. |
@@ -3879,7 +4129,7 @@ sus enums: `0 = Sale, 1 = Debt`; `0 = Cash, 1 = Transfer, 2 = None`;
 | `id` | `uuid`, clave primaria. |
 | `name` | `varchar(255)`. El nombre original del archivo. Se guarda para mostrarlo y para la descarga; nunca se usa como ruta. |
 | `content_type` | `varchar(255)`. El tipo declarado por el cliente. Es informativo: no se confía en él al servir el archivo. |
-| `size_bytes` | `bigint`. Tamaño de los bytes guardados. Como máximo 5 MiB. |
+| `size_bytes` | `bigint`. Tamaño de los bytes guardados. El máximo se toma de la configuración al subir. |
 | `uploaded_by` | `uuid`. Quién lo subió. Sin clave foránea (RD-03); la identidad viene de la sesión. |
 | `branch_id` | `uuid`. La sucursal de la sesión. Para un Administrador es la sucursal global `Todas` (`00000000-0000-0000-0000-000000000001`). |
 | `storage_key` | `varchar(255)`, único. La clave del objeto en SeaweedFS: `documents/{guid}`. |
@@ -3930,7 +4180,7 @@ La tabla `ac_sessions` de esta fase queda así:
 | `user_id` | `uuid` | Dueño de la sesión. Clave foránea con borrado en cascada. |
 | `token_hash` | `varchar(128)` | SHA-256 del token en hexadecimal. **Único**, nunca el token en claro. |
 | `issued_at_utc` | `timestamptz` | Cuándo se creó la sesión. |
-| `expires_at_utc` | `timestamptz` | Vencimiento **absoluto**: 8 horas después de emitirla. |
+| `expires_at_utc` | `timestamptz` | Vencimiento absoluto calculado al emitir la sesión con la vigencia configurada. |
 | `closed_at_utc` | `timestamptz` | Cuándo se cerró. Nulo si sigue abierta. |
 | `credential_version` | `integer` | Copia de la del usuario al emitirla. Si no coinciden, la sesión ya no vale. |
 
@@ -3958,10 +4208,8 @@ limita intentos y expone metadatos solo al Administrador (ADR 031).
   `docs/adr/001-session-credential.md`.
 - **Reenvío manual de fallidos o inciertos.** La cola de Práctica 5 permite
   consultar esos estados, sin volver a enviar mensajes terminales.
-- **Registros de auditoría** de las operaciones administrativas (RF-CA-08, 13,
-  20). Quedan para la semana 14; la protección de último Administrador active de
-  RF-CA-20 es una regla de negocio de esta iteración, no un sustituto de la
-  auditoría.
+- **Registros de auditoría** de las operaciones administrativas (RF-CA-08,
+  RF-CA-13 y RF-CA-20). Se incorporaron posteriormente en la Asignación 4.
 - **Frontend.** El frontend es la aplicación Flutter, en los repositorios
   `pirry-ledger-mobile` (fuera de este repositorio). La API sigue siendo el
   contrato.
@@ -3972,8 +4220,8 @@ limita intentos y expone metadatos solo al Administrador (ADR 031).
   imagen. Se guarda el archivo tal cual, con los metadatos quitados.
 - **La caché del cliente** de las imágenes: es trabajo del teléfono, que es la
   siguiente iteración.
-- **La auditoría de subidas y eliminaciones de documentos** (RF-DOC-06). Llega
-  con la Pieza 6, en la semana 12; esta práctica no la califica.
+- **Auditoría de subidas y eliminaciones de documentos** (RF-DOC-06). Se
+  incorporó posteriormente con la Pieza 6 en la Asignación 4.
 - **Documentos adjuntos a una entidad del negocio** (RF-NEG-10): es opcional y
   hoy no está en uso.
 - **Firmas de descarga y acceso directo del cliente a SeaweedFS.** La descarga

@@ -46,17 +46,17 @@ public sealed class PruebasDeReglasDeDocumento
     public void ElDocumentoQueSuperaElMaximoSeRechaza()
     {
         var error = Assert.Throws<DocumentTooLargeException>(
-            () => CreateValid(sizeBytes: DocumentRules.DefaultMaxSizeBytes + 1));
+            () => CreateValid(sizeBytes: EscenarioDeDocumentos.TestUploadLimitBytes + 1));
 
-        Assert.Equal(DocumentRules.DefaultMaxSizeBytes, error.MaxSizeBytes);
+        Assert.Equal(EscenarioDeDocumentos.TestUploadLimitBytes, error.MaxSizeBytes);
     }
 
     [Fact]
     public void ElDocumentoJustoEnElMaximoSeAcepta()
     {
-        var document = CreateValid(sizeBytes: DocumentRules.DefaultMaxSizeBytes);
+        var document = CreateValid(sizeBytes: EscenarioDeDocumentos.TestUploadLimitBytes);
 
-        Assert.Equal(DocumentRules.DefaultMaxSizeBytes, document.SizeBytes);
+        Assert.Equal(EscenarioDeDocumentos.TestUploadLimitBytes, document.SizeBytes);
     }
 
     [Fact]
@@ -136,5 +136,5 @@ public sealed class PruebasDeReglasDeDocumento
             Branch,
             "documents/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
             UploadedAt,
-            DocumentRules.DefaultMaxSizeBytes);
+            EscenarioDeDocumentos.TestUploadLimitBytes);
 }

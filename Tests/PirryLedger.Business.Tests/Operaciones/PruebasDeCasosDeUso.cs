@@ -41,7 +41,7 @@ public sealed class PruebasDeCasosDeUso
     private static Invoice EnVerificacionPendiente()
     {
         var invoice = Emitida();
-        invoice.Collect(new[] { InvoicePayment.Transfer(500m, Ahora, Cajero) });
+        invoice.Collect(new[] { InvoicePayment.Transfer(500m, Ahora, Cajero, Ahora.AddDays(4)) });
         return invoice;
     }
 
@@ -83,7 +83,7 @@ public sealed class PruebasDeCasosDeUso
         var invoice = Emitida();
         var repository = new FakeInvoiceRepository();
         repository.Seed(invoice);
-        var useCase = new CollectInvoicePayment(repository, new FakeClock(Ahora));
+        var useCase = new CollectInvoicePayment(repository, new FakeClock(Ahora), VentanaDeTransferenciasDePrueba.CuatroDias);
 
         // Act
         await useCase.ExecuteAsync(
@@ -103,7 +103,7 @@ public sealed class PruebasDeCasosDeUso
         var invoice = Emitida();
         var repository = new FakeInvoiceRepository();
         repository.Seed(invoice);
-        var useCase = new CollectInvoicePayment(repository, new FakeClock(Ahora));
+        var useCase = new CollectInvoicePayment(repository, new FakeClock(Ahora), VentanaDeTransferenciasDePrueba.CuatroDias);
 
         // Act
         await useCase.ExecuteAsync(
@@ -122,7 +122,7 @@ public sealed class PruebasDeCasosDeUso
         var invoice = Emitida();
         var repository = new FakeInvoiceRepository();
         repository.Seed(invoice);
-        var useCase = new LeaveInvoiceAsDebt(repository, new FakeClock(Ahora));
+        var useCase = new LeaveInvoiceAsDebt(repository, new FakeClock(Ahora), VentanaDeTransferenciasDePrueba.CuatroDias);
 
         // Act
         await useCase.ExecuteAsync(invoice.Id, "Ana Perez", payments: null, Cajero);
@@ -174,7 +174,7 @@ public sealed class PruebasDeCasosDeUso
         var invoice = EnDeuda();
         var repository = new FakeInvoiceRepository();
         repository.Seed(invoice);
-        var useCase = new RegisterDebtPayment(repository, new FakeClock(Ahora));
+        var useCase = new RegisterDebtPayment(repository, new FakeClock(Ahora), VentanaDeTransferenciasDePrueba.CuatroDias);
 
         // Act
         await useCase.ExecuteAsync(invoice.Id, 500m, Administrador);
@@ -191,7 +191,7 @@ public sealed class PruebasDeCasosDeUso
         var invoice = Emitida();
         var repository = new FakeInvoiceRepository();
         repository.Seed(invoice);
-        var useCase = new RegisterDebtPayment(repository, new FakeClock(Ahora));
+        var useCase = new RegisterDebtPayment(repository, new FakeClock(Ahora), VentanaDeTransferenciasDePrueba.CuatroDias);
 
         // Act + Assert
         await Assert.ThrowsAsync<InvoiceRuleViolationException>(

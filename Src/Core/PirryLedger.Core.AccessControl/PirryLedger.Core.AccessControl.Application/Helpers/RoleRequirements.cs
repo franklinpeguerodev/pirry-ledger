@@ -79,6 +79,7 @@ public static class RoleRequirements
         [Operation.ViewSettledDebtReport] = new(AccessLevel.Administrator),
         [Operation.ViewClosingReport] = new(AccessLevel.Administrator),
         [Operation.ViewOpenSalesReport] = new(AccessLevel.Administrator),
+        [Operation.QueryAudit] = new(AccessLevel.Administrator),
         [Operation.ViewPermissionRequestReport] = new(AccessLevel.Administrator),
         [Operation.ListUsers] = new(AccessLevel.Administrator),
 

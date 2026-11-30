@@ -15,7 +15,8 @@ public sealed record ProcessingResult(
     int Uncertain = 0,
     int Failed = 0,
     int Cancelled = 0,
-    bool AlreadyRunning = false)
+    bool AlreadyRunning = false,
+    bool SendingDisabled = false)
 {
     public int Total => Pending;
 }

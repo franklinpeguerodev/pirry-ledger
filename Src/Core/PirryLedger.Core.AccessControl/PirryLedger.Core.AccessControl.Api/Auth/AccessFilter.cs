@@ -1,6 +1,4 @@
 using PirryLedger.Core.AccessControl.Application;
-using PirryLedger.Core.AccessControl.Domain.Entities;
-using PirryLedger.Core.AccessControl.Domain.Enums;
 using PirryLedger.Core.Contracts.Auth;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -11,27 +9,25 @@ namespace PirryLedger.Core.AccessControl.Api;
 
 // RF-CA-05: lo que hace que la tabla sea la fuente de verdad.
 //
-// El endpoint se registra diciendo QUE operacion es (WithAccess) y no quien puede
-// usarla. El filtro es quien va a la tabla a averiguarlo. Asi el endpoint no
-// repite la exigencia, y una ruta sin declarar no se abre.
-//
-// Por que un filtro y no un if en cada endpoint: un if obligaria a repetir el
-// mismo esquema en cada ruta y bastaria con olvidar uno. Ademas, el filtro se
-// anade DENTRO de WithAccess, asi que es imposible declarar una operacion y no
-// pasar por el filtro.
+// Cada endpoint declara su operación. El filtro del grupo consulta la tabla
+// y aplica la política antes de ejecutar el manejador.
 public static class AccessFilter
 {
-    // Registra la ruta declarando que operacion es. El endpoint no dice nada mas
-    // sobre acceso: eso sale de RoleRequirements.
+    public static RouteGroupBuilder MapAuthorizedRoutes(this IEndpointRouteBuilder endpoints)
+    {
+        var group = endpoints.MapGroup(string.Empty);
+        group.WithMetadata(new AuthorizedRouteMetadata());
+        group.AddEndpointFilter(ApplyAsync);
+        return group;
+    }
+
+    public static void AllowInfrastructureRoute(this IEndpointConventionBuilder builder) =>
+        builder.WithMetadata(new InfrastructureRouteMetadata());
+
+    // Conserva la declaración de los módulos que todavía llaman a WithAccess.
     public static RouteHandlerBuilder WithAccess(
         this RouteHandlerBuilder builder,
-        Operation operation)
-    {
-        builder.Add(b => b.Metadata.Add(new OperationMetadata(operation)));
-        builder.AddEndpointFilter(ApplyAsync);
-
-        return builder;
-    }
+        Operation operation) => builder.WithMetadata(new OperationMetadata(operation));
 
     // El filtro. Se ejecuta antes que el codigo del endpoint, de modo que un
     // rechazo de role ocurre en el SERVIDOR (RD-06) sin llegar a la logica.
@@ -74,129 +70,35 @@ public static class AccessFilter
             return InvalidSession();
         }
 
-        var authenticate = context.HttpContext.RequestServices.GetRequiredService<Authenticate>();
-
-        if (level == AccessLevel.AnySession)
-        {
-            var sessionRejection = await ValidateSessionAsync(context, authenticate, plainToken);
-
-            return sessionRejection ?? await next(context);
-        }
-
-        // RF-GP-05: la operation exige un permiso concedido. La pieza de
-        // Permissions implementa IPermissionAuthority (consulta per_permission_grants);
-        // el filtro solo conoce el contrato. Authenticate distingue el 401 del 403:
-        // primero la sesion, despues el permiso (mismo orden que con role).
-        if (level == AccessLevel.Permission)
-        {
-            var permissionRejection = await ValidatePermissionAsync(
-                context,
-                authenticate,
-                plainToken,
-                RoleRequirements.RequiredPermission(operation.Value));
-
-            return permissionRejection ?? await next(context);
-        }
-
-        // Standard o Administrator. Authenticate distingue el 401 del 403: primero
-        // comprueba la sesion y despues el role (RF-CA-06). El role concreto sale
-        // de la tabla, nunca se escribe aqui.
-        var roleRejection = await ValidateRoleAsync(
-            context,
-            authenticate,
-            plainToken,
-            RoleRequirements.RequiredRole(operation.Value));
-
-        return roleRejection ?? await next(context);
-    }
-
-    // El filtro corre ANTES que el caso de uso, asi que es el primero que ve las
-    // excepciones de Authenticate y el primero que tiene que traducirlas. Sin esto,
-    // InvalidSessionException e InsufficientRoleException saldrian como 500 con
-    // traza (RD-07 y RD-08), y las rutas de administracion perderian el 401 y el
-    // 403 que antes devolvia el endpoint.
-    //
-    // Devuelven null cuando todo va bien, y el rechazo ya construido cuando no.
-    private static async Task<IResult?> ValidateSessionAsync(
-        EndpointFilterInvocationContext context,
-        Authenticate authenticate,
-        string plainToken)
-    {
+        var httpContext = context.HttpContext;
+        var authenticate = httpContext.RequestServices.GetRequiredService<Authenticate>();
         try
         {
-            var user = await authenticate.ExecuteAsync(plainToken, context.HttpContext.RequestAborted);
-            SetBranchScope(context.HttpContext, user);
-            return null;
+            var caller = await authenticate.AuthorizeOperationAsync(plainToken, operation.Value, httpContext.RequestAborted);
+            SetBranchScope(httpContext, caller);
+            CurrentOperationAuthorization.Capture(httpContext, operation.Value, plainToken, caller.Id);
         }
         catch (InvalidSessionException error)
         {
-            return AccessDenied(error.Message, isRoleShortage: false);
-        }
-    }
-
-    private static async Task<IResult?> ValidateRoleAsync(
-        EndpointFilterInvocationContext context,
-        Authenticate authenticate,
-        string plainToken,
-        Role role)
-    {
-        try
-        {
-            var user = await authenticate.ExecuteWithRoleAsync(
-                plainToken,
-                role,
-                context.HttpContext.RequestAborted);
-            SetBranchScope(context.HttpContext, user);
-
-            return null;
-        }
-        catch (InvalidSessionException error)
-        {
-            // El 401 tiene que salir antes que el 403: primero se comprueba la
-            // sesion, despues el role.
             return AccessDenied(error.Message, isRoleShortage: false);
         }
         catch (InsufficientRoleException error)
         {
             return AccessDenied(error.Message, isRoleShortage: true);
         }
-    }
-
-    // RF-GP-05: misma forma que ValidateRoleAsync pero para AccessLevel.Permission.
-    // El 401 sale antes que el 403 porque sin sesion no se puede saber que
-    // permisos tiene.
-    private static async Task<IResult?> ValidatePermissionAsync(
-        EndpointFilterInvocationContext context,
-        Authenticate authenticate,
-        string plainToken,
-        string permissionName)
-    {
-        try
-        {
-            var user = await authenticate.ExecuteWithPermissionAsync(
-                plainToken,
-                permissionName,
-                context.HttpContext.RequestAborted);
-            SetBranchScope(context.HttpContext, user);
-
-            return null;
-        }
-        catch (InvalidSessionException error)
-        {
-            return AccessDenied(error.Message, isRoleShortage: false);
-        }
         catch (InsufficientPermissionException error)
         {
             return AccessDenied(error.Message, isRoleShortage: true);
         }
+
+        return await next(context);
     }
 
     // El middleware que convierte "una ruta sin declarar no se abre" en algo que
     // se cumple en cada peticion, y no solo en una prueba.
     //
-    // El filtro protege las rutas que se declararon. Este cubre el otro lado: si
-    // alguien anade un MapGet y olvida el WithAccess, el filtro no esta y la ruta
-    // se abriria sin comprobar nada. Aqui se rechaza antes de ejecutar la logica.
+    // La ruta debe declarar una operación y pertenecer al grupo protegido.
+    // El rechazo ocurre antes de ejecutar el manejador.
     //
     // Por que lanza y no devuelve 403: es un fallo de programacion, no una
     // peticion invalida. Un 403 diria al cliente que su credencial es la que no
@@ -205,16 +107,6 @@ public static class AccessFilter
         HttpContext context,
         RequestDelegate next)
     {
-        var endpoint = context.GetEndpoint();
-
-        // Sin endpoint resuelto no hay ruta que ejecutar. Y las que no son de
-        // negocio (OpenApi) se dejan pasar: no tienen operacion de negocio.
-        if (endpoint is null || !IsBusinessRoute(context.Request.Path))
-        {
-            await next(context);
-            return;
-        }
-
         // Un endpoint sin OperationMetadata puede ser una respuesta del propio
         // framework y no una ruta nuestra: cuando el Content-Type de la
         // peticion no es el que la ruta admite, el enrutador selecciona un
@@ -224,28 +116,29 @@ public static class AccessFilter
         // y no declaran operacion porque no la tienen: se dejan pasar para que
         // el framework conteste con su status. Antes esto devolvia un 500 con
         // un mensaje que culpaba al cliente de algo que no habia hecho.
-        if (endpoint is not RouteEndpoint)
+        if (context.GetEndpoint() is not RouteEndpoint endpoint)
         {
             await next(context);
             return;
         }
 
-        if (endpoint.Metadata.GetMetadata<OperationMetadata>() is null)
+        var operation = endpoint.Metadata.GetMetadata<OperationMetadata>();
+        var belongsToGroup = endpoint.Metadata.GetMetadata<AuthorizedRouteMetadata>() is not null;
+
+        // La excepción de infraestructura se declara al registrar OpenAPI.
+        var isInfrastructure = endpoint.Metadata.GetMetadata<InfrastructureRouteMetadata>() is not null;
+        if (!isInfrastructure || belongsToGroup || operation is not null)
         {
-            throw new OperationNotDeclaredException(
-                endpoint.DisplayName ?? "(ruta sin nombre)");
+            var route = endpoint.DisplayName ?? "(ruta sin nombre)";
+            if (operation is null)
+                throw new OperationNotDeclaredException(route);
+
+            if (!belongsToGroup)
+                throw new InvalidOperationException($"La ruta {route} está fuera del grupo de autorización.");
         }
 
         await next(context);
     }
-
-    // Heuristica explicita: las rutas de negocio son las que expone este modulo.
-    // Se escribe aqui en vez de inventar un marcador en cada ruta para que el
-    // nucleo no dependa de las rutas de OpenApi.
-    private static bool IsBusinessRoute(PathString path) =>
-        path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase)
-        || path.Equals("/me", StringComparison.OrdinalIgnoreCase)
-        || path.StartsWithSegments("/activate", StringComparison.OrdinalIgnoreCase);
 
     private static string? ReadToken(HttpContext context)
     {
@@ -262,12 +155,12 @@ public static class AccessFilter
         return string.IsNullOrEmpty(token) ? null : token;
     }
 
-    private static void SetBranchScope(HttpContext context, AuthenticatedUser user)
+    private static void SetBranchScope(HttpContext context, OperationCaller caller)
     {
         var scope = context.RequestServices.GetRequiredService<IBranchScopeAccessor>();
-        scope.BranchId = user.Role == Role.Administrator ? null : user.BranchId;
-        scope.IsGlobal = user.Role == Role.Administrator;
-        scope.UserId = user.Id;
+        scope.BranchId = caller.IsAdministrator ? null : caller.BranchId;
+        scope.IsGlobal = caller.IsAdministrator;
+        scope.UserId = caller.Id;
     }
 
     private static IResult InvalidSession() => AccessDenied("Sesion no valida.", isRoleShortage: false);
@@ -281,13 +174,8 @@ public static class AccessFilter
                 ? StatusCodes.Status403Forbidden
                 : StatusCodes.Status401Unauthorized);
 
-    // Metadato: dice que operacion es la ruta. Vive en la lista de metadatos del
-    // endpoint para que la prueba que recorre las rutas reales del Host lo pueda
-    // leer y compararlo con la tabla.
-    public sealed class OperationMetadata(Operation operation)
-    {
-        public Operation Operation { get; } = operation;
-    }
+    private sealed class AuthorizedRouteMetadata { }
+    private sealed class InfrastructureRouteMetadata { }
 }
 
 // Distinta de OperationWithoutRoleRequirementException a proposito: una es "esta

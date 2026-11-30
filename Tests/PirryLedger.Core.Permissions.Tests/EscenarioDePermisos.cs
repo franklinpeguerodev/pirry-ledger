@@ -3,6 +3,8 @@ using PirryLedger.Core.AccessControl.Domain.Enums;
 using PirryLedger.Core.AccessControl.Infrastructure;
 using PirryLedger.Core.AccessControl.Application;
 using PirryLedger.Core.Contracts.Permissions;
+using PirryLedger.Core.Contracts.Auth;
+using PirryLedger.Core.Permissions.Application.UseCases;
 
 namespace PirryLedger.Core.Permissions.Tests;
 
@@ -10,8 +12,8 @@ namespace PirryLedger.Core.Permissions.Tests;
 //
 // Construye un Administrator (seed via las variables FIRST_ADMIN_*) y un
 // Standard adicional, ambos con sesiones abiertas, y los expone como tokens
-// y como entidades UserId. Las pruebas llaman a los casos de uso pasando
-// estos tokens, sin tocar HTTP.
+// y como entidades. El doble establece el contexto de cada operación y usa
+// Authenticate para revalidar la sesión sin levantar HTTP.
 internal sealed class EscenarioDePermisos
 {
     private const string ValidPassword = "abc12345";
@@ -39,8 +41,7 @@ internal sealed class EscenarioDePermisos
         Standard.AssignBranch(Guid.NewGuid());
         Sessions = new InMemorySessionRepository();
 
-        // Authenticate real: las pruebas llaman a los casos de uso, que a
-        // su vez llaman a Authenticate.ExecuteAsync/ExecuteWithRoleAsync.
+        // La revalidación usa Authenticate real a través del doble.
         // El Authority falso declara los permisos conocidos. ADR 014 anadio los
         // dos de contrasena, y la aprobacion de ResetPassword se prueba aqui.
         Authority = new FakePermissionAuthority(
@@ -48,12 +49,16 @@ internal sealed class EscenarioDePermisos
             PermissionNames.ResetPassword,
             PermissionNames.ChangePassword);
         Authenticate = new Authenticate(Sessions, Users, Clock, Authority);
+        Authorization = new AutorizacionDePrueba(Authenticate);
+        Branches = new DirectorioDePermisos();
 
         // Login real para emitir tokens en claro para los dos usuarios.
         Login = new Login(Users, Sessions, hasher, Clock, TimeSpan.FromHours(8));
     }
 
     public FakeClock Clock { get; }
+    public RecordingAuditWriter AuditWriter { get; } = new();
+    public ImmediateApplicationTransaction Transaction { get; } = new();
 
     public InMemoryUserRepository Users { get; }
 
@@ -62,6 +67,8 @@ internal sealed class EscenarioDePermisos
     public FakePermissionAuthority Authority { get; }
 
     public Authenticate Authenticate { get; }
+    public AutorizacionDePrueba Authorization { get; }
+    public IBranchDirectory Branches { get; }
 
     public Login Login { get; }
 
@@ -84,6 +91,66 @@ internal sealed class EscenarioDePermisos
     // Inicia sesion como Standard y devuelve el token en claro.
     public Task<string> OpenStandardSessionAsync() =>
         Login.ExecuteAsync(StandardEmailValue, ValidPassword);
+
+    public Task<Guid> EjecutarAsync(CreatePermissionRequest useCase, string token, string permission, CancellationToken ct = default)
+    {
+        Authorization.Autorizar(Operation.CreatePermissionRequest, token);
+        return useCase.ExecuteAsync(permission, ct);
+    }
+
+    public Task EjecutarAsync(ApprovePermissionRequest useCase, string token, Guid id, CancellationToken ct = default)
+    {
+        Authorization.Autorizar(Operation.ApprovePermissionRequest, token);
+        return useCase.ExecuteAsync(id, ct);
+    }
+
+    public Task EjecutarAsync(RejectPermissionRequest useCase, string token, Guid id, string reason, CancellationToken ct = default)
+    {
+        Authorization.Autorizar(Operation.RejectPermissionRequest, token);
+        return useCase.ExecuteAsync(id, reason, ct);
+    }
+
+    public Task<IReadOnlyList<ListedPermissionRequest>> EjecutarAsync(
+        ListOwnPermissionRequests useCase, string token, CancellationToken ct = default)
+    {
+        Authorization.Autorizar(Operation.ListOwnPermissionRequests, token);
+        return useCase.ExecuteAsync(ct);
+    }
+
+    public Task<IReadOnlyList<ListedPermissionRequest>> EjecutarAsync(
+        ListPendingPermissionRequests useCase, string token, CancellationToken ct = default)
+    {
+        Authorization.Autorizar(Operation.ListPendingPermissionRequests, token);
+        return useCase.ExecuteAsync(ct);
+    }
+}
+
+internal sealed class AutorizacionDePrueba(Authenticate authenticate) : ICurrentOperationAuthorization
+{
+    private Operation? _operation;
+    private string? _token;
+
+    public void Autorizar(Operation operation, string token) => (_operation, _token) = (operation, token);
+
+    public Task<OperationCaller> RevalidateAsync(Operation operation, CancellationToken ct = default)
+    {
+        if (_token is null)
+            throw new InvalidSessionException();
+        if (operation != _operation)
+            throw new InsufficientRoleException();
+        return authenticate.RevalidateOperationAsync(_token, operation, ct);
+    }
+}
+
+internal sealed class DirectorioDePermisos : IBranchDirectory
+{
+    private static readonly BranchScope Global = new(Branch.AllId, "Todas", "Todas", true);
+
+    public Task<IReadOnlyList<BranchScope>> ListAsync(CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<BranchScope>>([Global]);
+
+    public Task<BranchScope?> FindAsync(Guid id, CancellationToken ct = default) =>
+        Task.FromResult<BranchScope?>(id == Branch.AllId ? Global : new BranchScope(id, "Sucursal", "Dirección", false));
 }
 
 // IUserRepository minimo: lo que las pruebas necesitan para que
@@ -120,6 +187,9 @@ internal sealed class InMemoryUserRepository : IUserRepository
 
     public Task<User?> FindByIdAsync(Guid userId, CancellationToken cancellationToken = default) =>
         Task.FromResult(_users.FirstOrDefault(u => u.Id == userId));
+
+    public Task<User?> FindByIdForUpdateAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        FindByIdAsync(userId, cancellationToken);
 
     public Task<int> CountActiveByBranchAsync(Guid branchId, CancellationToken cancellationToken = default) =>
         Task.FromResult(_users.Count(user => user.BranchId == branchId && user.Active));

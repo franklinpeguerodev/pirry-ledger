@@ -11,6 +11,33 @@ namespace PirryLedger.Core.Permissions.Tests.CasosDeUso;
 // identidades (Id), no roles.
 public sealed class PruebasDeApprovePermissionRequest
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AprobacionSinAutorizacionVigenteDejaSolicitudYConcesionesIntactas(bool closeSession)
+    {
+        var (scenario, requests, grants, _, useCase, standardToken, adminToken) = await BuildAsync();
+        var requestId = await CreatePendingAsync(scenario, requests, standardToken);
+        var operation = closeSession
+            ? PirryLedger.Core.Contracts.Auth.Operation.ApprovePermissionRequest
+            : PirryLedger.Core.Contracts.Auth.Operation.RejectPermissionRequest;
+        await scenario.Authenticate.AuthorizeOperationAsync(adminToken, operation);
+        scenario.Authorization.Autorizar(operation, adminToken);
+        if (closeSession)
+            await new PirryLedger.Core.AccessControl.Application.Logout(scenario.Sessions, scenario.Clock).ExecuteAsync(adminToken);
+        var previousSaves = requests.SavedCount;
+
+        var error = await Record.ExceptionAsync(() => useCase.ExecuteAsync(requestId));
+
+        if (closeSession)
+            Assert.IsType<PirryLedger.Core.AccessControl.Application.InvalidSessionException>(error);
+        else
+            Assert.IsType<PirryLedger.Core.AccessControl.Application.InsufficientRoleException>(error);
+        Assert.Equal(PermissionRequestState.Pending, (await requests.FindByIdAsync(requestId))!.State);
+        Assert.Equal(previousSaves, requests.SavedCount);
+        Assert.Equal(0, grants.SavedCount);
+    }
+
     private const string PermissionName = "ViewSalesSummary";
 
     // Helper: escenario + repositorios + caso de uso de aprobacion.
@@ -24,7 +51,8 @@ public sealed class PruebasDeApprovePermissionRequest
         var grants = new FakePermissionGrantRepository();
         var issuer = new FakePasswordResetIssuer();
         var caso = new ApprovePermissionRequest(
-            requests, grants, escenario.Authenticate, issuer, escenario.Clock);
+            requests, grants, escenario.Authorization, issuer, escenario.Clock,
+            escenario.AuditWriter, escenario.Transaction);
         return (escenario, requests, grants, issuer, caso, standardToken, adminToken);
     }
 
@@ -34,8 +62,8 @@ public sealed class PruebasDeApprovePermissionRequest
         string standardToken)
     {
         var crear = new CreatePermissionRequest(
-            requests, escenario.Authority, escenario.Authenticate, escenario.Clock);
-        return await crear.ExecuteAsync(standardToken, PermissionName, CancellationToken.None);
+            requests, escenario.Authority, escenario.Authorization, escenario.Branches, escenario.Clock);
+        return await escenario.EjecutarAsync(crear, standardToken, PermissionName, CancellationToken.None);
     }
 
     [Fact]
@@ -46,7 +74,7 @@ public sealed class PruebasDeApprovePermissionRequest
         var requestId = await CreatePendingAsync(escenario, requests, standardToken);
 
         // Act
-        await caso.ExecuteAsync(adminToken, requestId, CancellationToken.None);
+        await escenario.EjecutarAsync(caso, adminToken, requestId, CancellationToken.None);
 
         // Assert
         var aprobada = await requests.FindByIdAsync(requestId);
@@ -59,6 +87,15 @@ public sealed class PruebasDeApprovePermissionRequest
         // RF-GP-05 + ADR 008: la fila en per_permission_grants existe.
         Assert.True(await grants.ExistsAsync(escenario.Standard.Id, PermissionName));
         Assert.Equal(1, grants.SavedCount);
+
+        var audit = Assert.Single(escenario.AuditWriter.Events);
+        Assert.Equal(escenario.Admin.Id, audit.ActorId);
+        Assert.Equal("PermissionApproved", audit.Action);
+        Assert.Equal("PermissionRequest", audit.Entity);
+        Assert.Equal(requestId, audit.EntityId);
+        Assert.Equal(escenario.Clock.UtcNow, audit.OccurredAtUtc);
+        Assert.Equal("Pending", audit.BeforeValue.GetProperty("state").GetString());
+        Assert.Equal("Applied", audit.AfterValue.GetProperty("state").GetString());
     }
 
     [Fact]
@@ -69,13 +106,13 @@ public sealed class PruebasDeApprovePermissionRequest
         var (escenario, requests, grants, _, caso, standardToken, adminToken) = await BuildAsync();
         var requestId = await CreatePendingAsync(escenario, requests, standardToken);
 
-        await caso.ExecuteAsync(adminToken, requestId, CancellationToken.None);
+        await escenario.EjecutarAsync(caso, adminToken, requestId, CancellationToken.None);
 
         // Act + Assert: una segunda aprobacion lanza porque el estado ya
         // no es Pending. El estado se queda donde esta (Applied); no hay
         // segundo INSERT en per_permission_grants.
         await Assert.ThrowsAsync<InvalidPermissionRequestTransitionApplicationException>(
-            () => caso.ExecuteAsync(adminToken, requestId, CancellationToken.None));
+            () => escenario.EjecutarAsync(caso, adminToken, requestId, CancellationToken.None));
 
         var despues = await requests.FindByIdAsync(requestId);
         Assert.Equal(PermissionRequestState.Applied, despues!.State);
@@ -91,7 +128,7 @@ public sealed class PruebasDeApprovePermissionRequest
 
         // Act + Assert
         await Assert.ThrowsAsync<PermissionRequestRejectedException>(
-            () => caso.ExecuteAsync(adminToken, inexistente, CancellationToken.None));
+            () => escenario.EjecutarAsync(caso, adminToken, inexistente, CancellationToken.None));
         Assert.Equal(0, grants.SavedCount);
     }
 
@@ -106,7 +143,7 @@ public sealed class PruebasDeApprovePermissionRequest
 
         // Act + Assert: la regla compara identidades (admin.Id == request.RequesterId).
         await Assert.ThrowsAsync<SelfResolutionRejectedException>(
-            () => caso.ExecuteAsync(adminToken, requestId, CancellationToken.None));
+            () => escenario.EjecutarAsync(caso, adminToken, requestId, CancellationToken.None));
 
         var sinTocar = await requests.FindByIdAsync(requestId);
         Assert.Equal(PermissionRequestState.Pending, sinTocar!.State);
@@ -127,11 +164,12 @@ public sealed class PruebasDeApprovePermissionRequest
         var requests = new FakePermissionRequestRepository();
         var grants = new FakePermissionGrantRepository();
         var caso = new ApprovePermissionRequest(
-            requests, grants, escenario.Authenticate, new FakePasswordResetIssuer(), escenario.Clock);
+            requests, grants, escenario.Authorization, new FakePasswordResetIssuer(), escenario.Clock,
+            escenario.AuditWriter, escenario.Transaction);
 
         // El Standard crea la solicitud.
-        var crear = new CreatePermissionRequest(requests, escenario.Authority, escenario.Authenticate, escenario.Clock);
-        var requestId = await crear.ExecuteAsync(standardToken, PermissionName, CancellationToken.None);
+        var crear = new CreatePermissionRequest(requests, escenario.Authority, escenario.Authorization, escenario.Branches, escenario.Clock);
+        var requestId = await escenario.EjecutarAsync(crear, standardToken, PermissionName, CancellationToken.None);
 
         // El Admin asciende al Standard: cambia el rol e invalida la sesion
         // (ADR 009). User.ChangeRole incrementa CredentialVersion.
@@ -144,7 +182,7 @@ public sealed class PruebasDeApprovePermissionRequest
         // Act + Assert: ya es Administrator, pero su Id es el mismo que el
         // solicitante de la solicitud. La regla lo rechaza por identidad.
         await Assert.ThrowsAsync<SelfResolutionRejectedException>(
-            () => caso.ExecuteAsync(newStandardToken, requestId, CancellationToken.None));
+            () => escenario.EjecutarAsync(caso, newStandardToken, requestId, CancellationToken.None));
 
         var sinTocar = await requests.FindByIdAsync(requestId);
         Assert.Equal(PermissionRequestState.Pending, sinTocar!.State);
@@ -160,14 +198,13 @@ public sealed class PruebasDeApprovePermissionRequest
         // deja pendiente. El permiso ya es conocido por el catalogo falso.
         var (escenario, requests, _, issuer, caso, standardToken, adminToken) = await BuildAsync();
         var crear = new CreatePermissionRequest(
-            requests, escenario.Authority, escenario.Authenticate, escenario.Clock);
-        var requestId = await crear.ExecuteAsync(
-            standardToken, PermissionNames.ResetPassword, CancellationToken.None);
+            requests, escenario.Authority, escenario.Authorization, escenario.Branches, escenario.Clock);
+        var requestId = await escenario.EjecutarAsync(crear, standardToken, PermissionNames.ResetPassword, CancellationToken.None);
 
         Assert.Empty(issuer.IssuedFor);
 
         // Act
-        await caso.ExecuteAsync(adminToken, requestId, CancellationToken.None);
+        await escenario.EjecutarAsync(caso, adminToken, requestId, CancellationToken.None);
 
         // Assert: el codigo se emitio para el solicitante, no para el aprobador.
         var emitidoPara = Assert.Single(issuer.IssuedFor);
@@ -184,7 +221,7 @@ public sealed class PruebasDeApprovePermissionRequest
         var requestId = await CreatePendingAsync(escenario, requests, standardToken);
 
         // Act
-        await caso.ExecuteAsync(adminToken, requestId, CancellationToken.None);
+        await escenario.EjecutarAsync(caso, adminToken, requestId, CancellationToken.None);
 
         // Assert
         Assert.Empty(issuer.IssuedFor);

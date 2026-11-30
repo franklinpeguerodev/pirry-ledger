@@ -11,6 +11,24 @@ public sealed class PruebasDelProcesadorDeCorreos
     private static readonly DateTime Ahora = new(2026, 11, 21, 12, 0, 0, DateTimeKind.Utc);
 
     [Fact]
+    public async Task SinConfiguracionDeCorreoLaColaConservaLosPendientesYLosIntentos()
+    {
+        var email = Correo();
+        var repository = new ColaDePrueba(email);
+        var transport = new Transporte { IsConfigured = false };
+        var processor = new ProcessEmailQueue(repository, transport, new Reloj(), new BloqueoDeCola(), new ElegibilidadDePrueba());
+
+        var result = await processor.ExecuteAsync();
+
+        Assert.True(result.SendingDisabled);
+        Assert.Equal(0, repository.Reads);
+        Assert.Equal(0, repository.SavedCount);
+        Assert.Equal(0, transport.Calls);
+        Assert.Equal(EmailStatus.Pending, email.Status);
+        Assert.Equal(0, email.Attempts);
+    }
+
+    [Fact]
     public async Task CincoEjecucionesFallidasAgotanIntentosYSextaNoEnvia()
     {
         var email = Correo();
@@ -154,6 +172,8 @@ public sealed class PruebasDelProcesadorDeCorreos
     private sealed class Reloj : IClock { public DateTime UtcNow => Ahora; }
     private sealed class Transporte : IEmailTransporter
     {
+        public bool IsConfigured { get; init; } = true;
+
         public Exception? Failure { get; init; }
         public int Calls { get; private set; }
         public Task SendAsync(string recipient, string subject, string body, CancellationToken cancellationToken = default)

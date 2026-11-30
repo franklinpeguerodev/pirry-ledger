@@ -1,6 +1,8 @@
 using PirryLedger.Core.AccessControl.Domain.Entities;
 using PirryLedger.Core.AccessControl.Domain.Enums;
+using PirryLedger.Core.Contracts.Audit;
 using PirryLedger.Core.Contracts.Auth;
+using PirryLedger.Core.Contracts.Persistence;
 using PirryLedger.Core.Contracts.Permissions;
 using PirryLedger.Core.Contracts.Time;
 using PirryLedger.Core.Permissions.Application.Ports;
@@ -8,6 +10,22 @@ using PirryLedger.Core.Permissions.Domain.Entities;
 using PirryLedger.Core.Permissions.Domain.Enums;
 
 namespace PirryLedger.Core.Permissions.Tests;
+
+internal sealed class RecordingAuditWriter : IAuditWriter
+{
+    public List<AuditEvent> Events { get; } = [];
+
+    public Task WriteAsync(AuditEvent auditEvent, CancellationToken cancellationToken = default)
+    {
+        Events.Add(auditEvent);
+        return Task.CompletedTask;
+    }
+}
+
+internal sealed class ImmediateApplicationTransaction : IApplicationTransaction
+{
+    public Task<T> ExecuteAsync<T>(Func<Task<T>> action, CancellationToken cancellationToken = default) => action();
+}
 
 // RD-12: las pruebas del modulo viven sin base de datos ni SMTP. Todo lo
 // que tocan las pruebas se sustituye por un doble. Los doubles aqui son
@@ -127,6 +145,9 @@ internal sealed class FakePermissionRequestRepository : IPermissionRequestReposi
     public Task<PermissionRequest?> FindByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
         Task.FromResult(_requests.TryGetValue(id, out var r) ? r : null);
 
+    public Task<PermissionRequest?> FindByIdForUpdateAsync(Guid id, CancellationToken cancellationToken = default) =>
+        FindByIdAsync(id, cancellationToken);
+
     public Task<IReadOnlyList<PermissionRequest>> ListByStateAsync(
         PermissionRequestState state,
         CancellationToken cancellationToken = default) =>
@@ -194,10 +215,16 @@ internal sealed class FakePasswordResetIssuer : IPasswordResetIssuer
 {
     public List<Guid> IssuedFor { get; } = [];
 
-    public Task IssueAsync(Guid userId, CancellationToken cancellationToken = default)
+    public Task IssueSelfAsync(Guid userId, CancellationToken cancellationToken = default)
     {
         IssuedFor.Add(userId);
 
+        return Task.CompletedTask;
+    }
+
+    public Task IssueForcedAsync(Guid userId, Guid administratorId, CancellationToken cancellationToken = default)
+    {
+        IssuedFor.Add(userId);
         return Task.CompletedTask;
     }
 }

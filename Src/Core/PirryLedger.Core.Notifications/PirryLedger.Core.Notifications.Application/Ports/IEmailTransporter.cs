@@ -10,5 +10,7 @@ namespace PirryLedger.Core.Notifications.Application;
 // notificaciones: ningun otro modulo entrega Email, todos lo encolan.
 public interface IEmailTransporter
 {
+    bool IsConfigured { get; }
+
     Task SendAsync(string recipient, string subject, string body, CancellationToken cancellationToken = default);
 }

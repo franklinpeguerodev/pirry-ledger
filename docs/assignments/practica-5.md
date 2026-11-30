@@ -3,6 +3,10 @@
 Transcripción textual del PDF facilitado por Franklin. Los saltos de línea y
 las tablas conservan el orden de extracción; no se adaptan los requisitos.
 
+> **Nota de organización del repositorio.** El profesor pidió los criterios en
+> `docs/criterios-notificaciones-reportes.md`. Por organización y legibilidad,
+> su ubicación actual es [docs/hitos/practica-5/criterios-notificaciones-reportes.md](../hitos/practica-5/criterios-notificaciones-reportes.md).
+
 ## Página 1
 
 PROGRAMACIÓN III · TDS-007 · ITLA · 2026-C-3

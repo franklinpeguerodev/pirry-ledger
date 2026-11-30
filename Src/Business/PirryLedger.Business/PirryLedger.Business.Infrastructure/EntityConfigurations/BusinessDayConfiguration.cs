@@ -18,7 +18,7 @@ public sealed class BusinessDayConfiguration : IEntityTypeConfiguration<Business
         builder.Property(businessDay => businessDay.IsOpen).HasColumnName("is_open");
         builder.Property(businessDay => businessDay.LastClosedAtUtc).HasColumnName("last_closed_at_utc");
         builder.Property(businessDay => businessDay.LastClosedByUserId).HasColumnName("last_closed_by_user_id");
-        builder.Ignore(businessDay => businessDay.IssueDeadlineUtc);
+        builder.Property(businessDay => businessDay.IssueDeadlineUtc).HasColumnName("issue_deadline_utc");
         builder.Ignore(businessDay => businessDay.IsReopened);
         builder.HasIndex(businessDay => businessDay.BranchId).IsUnique().HasFilter("is_open = TRUE")
             .HasDatabaseName("ux_bil_business_days_open_branch");

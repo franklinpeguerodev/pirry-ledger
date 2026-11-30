@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using PirryLedger.Business.Application.UseCases;
+using PirryLedger.Business.Application;
 using PirryLedger.Business.Domain.Entities;
 using PirryLedger.Business.Domain.Enums;
 using PirryLedger.Business.Infrastructure.Persistence;
@@ -106,7 +107,7 @@ internal sealed class EscenarioDeIntegracion
             new[] { new InvoiceItemInput("Combo", total, 1) },
             isDelivery: false);
 
-        await new CollectInvoicePayment(facturas, Clock).ExecuteAsync(
+        await new CollectInvoicePayment(facturas, Clock, new TransferVerificationWindow(TimeSpan.FromDays(4))).ExecuteAsync(
             emitida.Id,
             new[] { new InvoicePaymentInput(PaymentMethod.Cash, total, total) },
             Cajero.Id);
@@ -130,7 +131,8 @@ internal sealed class EscenarioDeIntegracion
         var gateway = new PermissionRequestGateway(
             new PermissionRequestRepository(permisos),
             new EfPermissionAuthority(new PermissionGrantRepository(permisos), Clock),
-            Clock, directory: new PirryLedger.Core.AccessControl.Infrastructure.NotificationRecipientDirectory(Users));
+            new DirectorioDeIntegracion(Cajero.BranchId), Clock,
+            directory: new PirryLedger.Core.AccessControl.Infrastructure.NotificationRecipientDirectory(Users));
         await gateway.RequestAsync(Cajero.Id, PermissionNames.CancelInvoice(facturaId));
     }
 
@@ -152,18 +154,16 @@ internal sealed class EscenarioDeIntegracion
         var aprobacion = new ApprovePermissionRequest(
             new PermissionRequestRepository(permisos),
             new PermissionGrantRepository(permisos),
-            new Authenticate(
-                Sessions,
-                Users,
-                Clock,
-                new EfPermissionAuthority(new PermissionGrantRepository(permisos), Clock)),
+            await AutorizarAsync(permisos, token, Operation.ApprovePermissionRequest),
             // ADR 014: aprobar una anulacion de factura no emite codigos; el
             // escenario no necesita un emisor real.
             new SinEmisorDeCodigos(),
             Clock,
+            new RecordingAuditWriter(),
+            new ImmediateApplicationTransaction(),
             CrearAnulacion(negocio, permisos));
 
-        await aprobacion.ExecuteAsync(token, solicitud.Id);
+        await aprobacion.ExecuteAsync(solicitud.Id);
     }
 
     public async Task<InvoiceState> EstadoDeLaFacturaAsync(Guid facturaId)
@@ -193,9 +193,38 @@ internal sealed class EscenarioDeIntegracion
         var solicitud = await SolicitudPendienteAsync(permisos, facturaId)
             ?? throw new InvalidOperationException("No hay una solicitud pendiente.");
         var rechazo = new RejectPermissionRequest(new PermissionRequestRepository(permisos),
-            new Authenticate(Sessions, Users, Clock,
-                new EfPermissionAuthority(new PermissionGrantRepository(permisos), Clock)), Clock);
-        await rechazo.ExecuteAsync(token, solicitud.Id, "La venta sí se realizó.");
+            await AutorizarAsync(permisos, token, Operation.RejectPermissionRequest), Clock,
+            new RecordingAuditWriter(), new ImmediateApplicationTransaction());
+        await rechazo.ExecuteAsync(solicitud.Id, "La venta sí se realizó.");
+    }
+
+    private async Task<ICurrentOperationAuthorization> AutorizarAsync(
+        PermissionsDbContext permisos, string token, Operation operation)
+    {
+        var authenticate = new Authenticate(Sessions, Users, Clock,
+            new EfPermissionAuthority(new PermissionGrantRepository(permisos), Clock));
+        await authenticate.AuthorizeOperationAsync(token, operation);
+        return new AutorizacionDeIntegracion(authenticate, token, operation);
+    }
+
+    private sealed class AutorizacionDeIntegracion(Authenticate authenticate, string token, Operation authorized)
+        : ICurrentOperationAuthorization
+    {
+        public Task<OperationCaller> RevalidateAsync(Operation operation, CancellationToken ct = default) =>
+            operation == authorized
+                ? authenticate.RevalidateOperationAsync(token, operation, ct)
+                : throw new InsufficientRoleException();
+    }
+
+    private sealed class DirectorioDeIntegracion(Guid branchId) : IBranchDirectory
+    {
+        private readonly BranchScope _branch = new(branchId, "Sucursal", "Dirección", false);
+
+        public Task<IReadOnlyList<BranchScope>> ListAsync(CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<BranchScope>>([_branch, new(Branch.AllId, "Todas", "Todas", true)]);
+
+        public Task<BranchScope?> FindAsync(Guid id, CancellationToken ct = default) =>
+            Task.FromResult<BranchScope?>(id == branchId ? _branch : null);
     }
 
     // Las solicitudes de anulacion de esa factura, leidas del almacen real de
@@ -234,7 +263,8 @@ internal sealed class EscenarioDeIntegracion
         var autoridad = new EfPermissionAuthority(concesiones, Clock);
 
         var solicitudes = new PermissionRequestRepository(permisos);
-        var puerta = new PermissionRequestGateway(solicitudes, autoridad, Clock, directory: new PirryLedger.Core.AccessControl.Infrastructure.NotificationRecipientDirectory(Users));
+        var puerta = new PermissionRequestGateway(solicitudes, autoridad, new DirectorioDeIntegracion(Cajero.BranchId), Clock,
+            directory: new PirryLedger.Core.AccessControl.Infrastructure.NotificationRecipientDirectory(Users));
 
         return new CancelInvoice(new InvoiceRepository(negocio), autoridad, puerta);
     }
@@ -256,6 +286,9 @@ internal sealed class EscenarioDeIntegracion
 // suficiente y deja claro que la emision es exclusiva de ResetPassword.
 internal sealed class SinEmisorDeCodigos : IPasswordResetIssuer
 {
-    public Task IssueAsync(Guid userId, CancellationToken cancellationToken = default) =>
+    public Task IssueSelfAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        Task.CompletedTask;
+
+    public Task IssueForcedAsync(Guid userId, Guid administratorId, CancellationToken cancellationToken = default) =>
         Task.CompletedTask;
 }

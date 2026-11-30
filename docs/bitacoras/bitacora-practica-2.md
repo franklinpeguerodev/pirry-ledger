@@ -58,7 +58,7 @@ La regla es la misma de las bitácoras anteriores: **lo que devuelve el agente e
 **Lo que decidí yo.**
 
 1. `current-iteration.md` lo redacta el agente como borrador y lo reviso yo.
-2. Bitácora nueva: `docs/bitacora-practica-2.md`, para no mezclar dos entregas calificadas.
+2. Bitácora nueva: `docs/bitacoras/bitacora-practica-2.md`, para no mezclar dos entregas calificadas.
 3. Añadir la máquina de estados de la solicitud a `docs/maquina-de-estados.md` (0 puntos, pero cierra el hueco).
 4. Cerrar los dos huecos de la suite antes de etiquetar: prueba del repositorio real con EF InMemory y matriz 4×4 de transiciones.
 5. Encabezados de tabla en español y nombres de estado en inglés, porque son identificadores del código.

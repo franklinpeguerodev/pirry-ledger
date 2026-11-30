@@ -40,6 +40,10 @@ namespace PirryLedger.Business.Infrastructure.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_open");
 
+                    b.Property<DateTime>("IssueDeadlineUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("issue_deadline_utc");
+
                     b.Property<DateTime?>("LastClosedAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_closed_at_utc");
@@ -265,6 +269,10 @@ namespace PirryLedger.Business.Infrastructure.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("status");
 
+                    b.Property<DateTime?>("VerificationDueAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("verification_due_at_utc");
+
                     b.HasKey("Id");
 
                     b.HasIndex("InvoiceId");
@@ -274,7 +282,10 @@ namespace PirryLedger.Business.Infrastructure.Migrations
                         .HasDatabaseName("ux_bil_pending_debt_transfer")
                         .HasFilter("kind = 1 AND method = 1 AND status = 0");
 
-                    b.ToTable("bil_invoice_payments", (string)null);
+                    b.ToTable("bil_invoice_payments", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_bil_invoice_payments_verification_deadline", "(method = 1 AND verification_due_at_utc IS NOT NULL AND verification_due_at_utc > registered_at_utc) OR (method <> 1 AND verification_due_at_utc IS NULL)");
+                        });
                 });
 
             modelBuilder.Entity("PirryLedger.Business.Domain.Entities.Product", b =>

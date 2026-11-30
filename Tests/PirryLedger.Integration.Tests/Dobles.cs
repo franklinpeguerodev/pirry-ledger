@@ -1,9 +1,27 @@
 using PirryLedger.Core.AccessControl.Application;
 using PirryLedger.Core.AccessControl.Domain.Entities;
 using PirryLedger.Core.AccessControl.Domain.Enums;
+using PirryLedger.Core.Contracts.Audit;
+using PirryLedger.Core.Contracts.Persistence;
 using PirryLedger.Core.Contracts.Time;
 
 namespace PirryLedger.Integration.Tests;
+
+internal sealed class RecordingAuditWriter : IAuditWriter
+{
+    public List<AuditEvent> Events { get; } = [];
+
+    public Task WriteAsync(AuditEvent auditEvent, CancellationToken cancellationToken = default)
+    {
+        Events.Add(auditEvent);
+        return Task.CompletedTask;
+    }
+}
+
+internal sealed class ImmediateApplicationTransaction : IApplicationTransaction
+{
+    public Task<T> ExecuteAsync<T>(Func<Task<T>> action, CancellationToken cancellationToken = default) => action();
+}
 
 // RD-12: la prueba corre sin base de datos, sin SMTP y sin levantar la
 // aplicacion. El reloj es el unico doble que necesita el negocio, para que las
@@ -57,6 +75,9 @@ internal sealed class InMemoryUserRepository : IUserRepository
 
     public Task<User?> FindByIdAsync(Guid userId, CancellationToken cancellationToken = default) =>
         Task.FromResult(_users.FirstOrDefault(u => u.Id == userId));
+
+    public Task<User?> FindByIdForUpdateAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        FindByIdAsync(userId, cancellationToken);
 
     public Task<int> CountActiveByBranchAsync(Guid branchId, CancellationToken cancellationToken = default) =>
         Task.FromResult(_users.Count(user => user.BranchId == branchId && user.Active));

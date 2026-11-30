@@ -112,6 +112,27 @@ public sealed class PruebasDeAltaPorAdministrador
         Assert.Equal(utcNow.Add(ValidezDelEnlace), token.ExpiresAtUtc);
     }
 
+    [Theory]
+    [InlineData(-1, false)]
+    [InlineData(0, true)]
+    public async Task ElEnlaceVenceEnElInstanteConfigurado(long ticksRespectoDelCorte, bool vencido)
+    {
+        var escenario = await EscenarioAsync();
+        var vigencia = TimeSpan.FromHours(3);
+        var id = await escenario.Caso.ExecuteAsync(
+            escenario.TokenAdmin, "Usuario", "usuario@ejemplo.com", "temporal123", escenario.BranchId, vigencia);
+        var enlace = Assert.Single(escenario.Queue.Emails).Body.Split('\n', StringSplitOptions.TrimEntries)
+            .Single(linea => linea.Contains("/activate?token=", StringComparison.Ordinal));
+        var token = enlace.Split("token=")[1].Trim();
+        var activar = new ActivateAccount(escenario.Scenario.Users, escenario.Tokens, escenario.Scenario.Clock);
+        escenario.Scenario.Clock.Advance(vigencia + TimeSpan.FromTicks(ticksRespectoDelCorte));
+
+        var error = await Record.ExceptionAsync(() => activar.ExecuteAsync(token));
+
+        Assert.Equal(vencido, error is ActivationRejectedException);
+        Assert.Equal(!vencido, (await escenario.Scenario.Users.FindByIdAsync(id))!.Active);
+    }
+
     [Fact]
     public async Task ElUsuarioCreadoNoPuedeIniciarSesionHastaQueSeActive()
     {

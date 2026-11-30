@@ -170,6 +170,18 @@ public sealed class PruebasDelPrimerAdministrador
     }
 
     [Fact]
+    public async Task RechazaUnNombreQueSuperaElLimiteSinCrearLaCuenta()
+    {
+        var (sembrar, users, _) = scenario();
+        var nombre = new string('A', CreateUserByAdministrator.MaximumNameLength + 1);
+
+        await Assert.ThrowsAsync<FirstAdministratorNotSeededException>(
+            () => sembrar.ExecuteAsync(nombre, CorreoDelAdministrador, ContrasenaValida));
+
+        Assert.Null(await users.FindByEmailAsync(CorreoDelAdministrador));
+    }
+
+    [Fact]
     public async Task LosMensajesNoLlevanElCorreoNiLaContrasena()
     {
         var (sembrar, Users, _) = scenario();

@@ -25,7 +25,7 @@ namespace PirryLedger.Business.Tests.Imagenes;
 // El servidor de pruebas HTTP de las rutas del catalogo (ADR 015).
 //
 // Levanta la aplicacion de verdad, con las rutas que produce MapBusiness y el
-// filtro de acceso que produce WithAccess, pero con las persistencias
+// filtro de acceso del grupo autorizado, pero con las persistencias
 // sustituidas por dobles en memoria. No hay PostgreSQL, ni bucket, ni SMTP
 // (RD-12).
 //
@@ -40,7 +40,9 @@ internal sealed class ServidorDePruebasHttp : IAsyncDisposable
 
     private readonly WebApplication _app;
 
-    public ServidorDePruebasHttp(Action<IServiceCollection>? configure = null)
+    public ServidorDePruebasHttp(
+        Action<IServiceCollection>? configure = null,
+        RequestRateLimitMetadata? imageSyncRateLimit = null)
     {
         Clock = new RelojAvanzable(Instante);
 
@@ -59,6 +61,7 @@ internal sealed class ServidorDePruebasHttp : IAsyncDisposable
         // Un solo reloj para toda la aplicacion (RD-11). El middleware del
         // limite de tasa lo lee de aqui.
         builder.Services.AddSingleton<IClock>(Clock);
+        builder.Services.AddSingleton(VentanaDeTransferenciasDePrueba.CuatroDias);
 
         // La sesion es real: el token se emite con el mismo generador y el
         // mismo SHA-256 que en produccion, y el filtro lo valida con las
@@ -67,6 +70,7 @@ internal sealed class ServidorDePruebasHttp : IAsyncDisposable
         builder.Services.AddSingleton<IUserRepository>(Usuarios);
         builder.Services.AddSingleton<IPermissionAuthority>(new FakePermissionAuthority());
         builder.Services.AddScoped<IBranchScopeAccessor, BranchScopeAccessor>();
+        builder.Services.AddOperationRevalidation();
         builder.Services.AddScoped(provider => new Authenticate(
             Sesiones,
             Usuarios,
@@ -101,6 +105,7 @@ internal sealed class ServidorDePruebasHttp : IAsyncDisposable
 
         builder.Services.AddScoped<IBranchDirectory, DirectorioDeSucursalesEnMemoria>();
 
+        builder.Services.AddSingleton(CalendarioDePrueba.Zona);
         builder.Services.AddScoped<PirryLedger.Core.Reports.Application.GetPermissionRequestReport>();
         builder.Services.AddScoped(_ => (PirryLedger.Core.Reports.Application.GetBusinessReports)
             RuntimeHelpers.GetUninitializedObject(typeof(PirryLedger.Core.Reports.Application.GetBusinessReports)));
@@ -116,9 +121,10 @@ internal sealed class ServidorDePruebasHttp : IAsyncDisposable
         _app.Use(AccessFilter.RequireDeclaredOperationAsync);
         _app.UseMiddleware<RequestRateLimitMiddleware>();
 
-        _app.MapBusiness();
-        PirryLedger.Core.Reports.Api.EndpointRegistration.MapReports(_app);
-        PirryLedger.Core.Notifications.Api.EndpointRegistration.MapNotifications(_app);
+        var routes = _app.MapAuthorizedRoutes();
+        routes.MapBusiness(imageSyncRateLimit ?? new RequestRateLimitMetadata(20, TimeSpan.FromMinutes(10)));
+        PirryLedger.Core.Reports.Api.EndpointRegistration.MapReports(routes);
+        PirryLedger.Core.Notifications.Api.EndpointRegistration.MapNotifications(routes);
 
         _app.StartAsync().GetAwaiter().GetResult();
 
@@ -251,6 +257,9 @@ internal sealed class RepositorioDeUsuariosEnMemoria : IUserRepository
     public Task<User?> FindByIdAsync(Guid userId, CancellationToken cancellationToken = default) =>
         Task.FromResult(_usuarios.FirstOrDefault(usuario => usuario.Id == userId));
 
+    public Task<User?> FindByIdForUpdateAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        FindByIdAsync(userId, cancellationToken);
+
     public Task<IReadOnlyList<User>> ListAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<User>>([.. _usuarios.OrderBy(usuario => usuario.Email)]);
 
@@ -270,6 +279,8 @@ internal sealed class RepositorioDeUsuariosEnMemoria : IUserRepository
 internal sealed class RepositorioDeSesionesEnMemoria : ISessionRepository
 {
     private readonly List<Session> _sesiones = [];
+    public int Lookups { get; private set; }
+    public Func<Task>? BeforeCurrentLookup { get; set; }
 
     public Task SaveAsync(Session session, CancellationToken cancellationToken = default)
     {
@@ -277,8 +288,18 @@ internal sealed class RepositorioDeSesionesEnMemoria : ISessionRepository
         return Task.CompletedTask;
     }
 
-    public Task<Session?> FindByHashAsync(string tokenHash, CancellationToken cancellationToken = default) =>
-        Task.FromResult(_sesiones.FirstOrDefault(sesion => sesion.TokenHash == tokenHash));
+    public Task<Session?> FindByHashAsync(string tokenHash, CancellationToken cancellationToken = default)
+    {
+        Lookups++;
+        return Task.FromResult(_sesiones.FirstOrDefault(sesion => sesion.TokenHash == tokenHash));
+    }
+
+    public async Task<Session?> FindCurrentByHashAsync(string tokenHash, CancellationToken cancellationToken = default)
+    {
+        if (BeforeCurrentLookup is { } beforeLookup)
+            await beforeLookup();
+        return await FindByHashAsync(tokenHash, cancellationToken);
+    }
 
     public Task<bool> CloseByHashAsync(string tokenHash, DateTime utcNow, CancellationToken cancellationToken = default)
     {

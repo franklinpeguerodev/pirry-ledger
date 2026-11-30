@@ -1,6 +1,148 @@
-# Current iteration — Assignment 3: Audit and delegation
+# Current iteration — Assignment 4 closed
 
-## Current work
+- Status: technical work complete. PR [144](https://github.com/franklinpeguerodev/pirry-ledger/pull/144)
+  was merged into `develop` on 2026-11-30 as `94e5463`. There is no active implementation scope.
+- Brief: [Assignment 4](assignments/asignacion-4.md). Requirements:
+  [RF-AUD-01 through RF-AUD-07](requirements/audit.md) and RD-03, RD-06,
+  RD-07, RD-09, RD-11 and RD-12.
+- Audit is the sixth Core piece. Permissions, Documents and AccessControl
+  record their audited changes through Core.Contracts. Administrators can
+  query the append-only history by actor, entity and civil date range.
+- Acceptance: 859 Release tests passed on the reviewed PR head `4e88bf5`.
+  The isolated Compose run at that head verified all ten events, access
+  rejection, filters, rollback and persistence across down/up. The merged
+  tree is identical to the verified head. The Release suite also passed
+  all 859 tests on `94e5463`.
+- Design: [ADR 038](adr/038-transactional-audit-history.md). Evidence:
+  [Assignment 4 logbook](bitacora-asignacion-4.md).
+- Academic delivery: the `asignacion-4` tag and Moodle submission are
+  Franklin's delivery steps.
+
+## Environment configuration closure
+
+- Base: develop `7c69696`. Plan: [environment configuration](hitos/configuracion/plan-configuracion-entorno.md).
+- Planning PR 134 integrated into develop as `80466ea`.
+- Deployment PR 135 integrated into develop as `6eda07c`.
+- First administrator PR 136 integrated into develop as `13eab64`.
+- SMTP PR 137 integrated into develop as `ef3eb37`.
+- Credential lifetime PR 138 integrated into develop as `6213177`.
+- Request limit PR 139 integrated into develop as `a181f9d`.
+- Business calendar PR 140 integrated into develop as `bc88847`.
+- Transfer deadline PR 141 integrated into develop as `483a073`, closing
+  the last planned feature. New sale and debt transfers persist their UTC
+  deadline, and legacy transfers keep the original 96-hour window
+  (RF-NOT-03, RF-NOT-12, RD-09, RD-10, RD-11, ADRs 024 and 032).
+- Requirement sources: design-rules.md, access-control.md, notifications.md,
+  reports.md and business-module.md. Preserve RD-03, RD-07 through RD-12,
+  RF-CA-14, RF-CA-19 and the existing notification and report contracts.
+- Documentation acceptance: README distinguishes the running configuration
+  from planned changes and records the fixed account, queue and report rules.
+  Each implementation PR runs its acceptance checks, the Release suite and
+  isolated Docker verification before review.
+- Logbook: docs/bitacoras/bitacora-configuracion-entorno.md.
+
+## Billing API decoupling closure
+
+PR 133 integrated into develop as `7c69696`.
+
+- Base: develop 30292d0. Branch: feature/decouple-business-api.
+- Scope: Billing API, shared request rate limit metadata, and HTTP verification.
+- Sources: design-rules.md, access-control.md and business-module.md.
+  Preserve RD-01, RD-03, RD-06 through RD-09, RD-12, RF-CA-05, RF-CA-06 and RF-NEG-06.
+- Acceptance: Billing production projects depend only on their own projects and
+  Core.Contracts. Keep all 33 HTTP method, route and operation mappings, eight
+  request-bound revalidations (ADRs 036 and 037), invoice identity and branch
+  scope, and the product-image synchronization limit. Verify the Release suite
+  and Docker HTTP acceptance.
+- Verification: 832 Release tests and 44 isolated Docker HTTP checks passed.
+- Logbook: docs/bitacoras/bitacora-desacoplamiento-facturacion.md.
+
+## Core decoupling closure
+
+## Integrated verification
+
+PRs 128 through 131 are integrated. The agent verified develop
+`c3ae2216fa9b4afb1204d08433dec156b538d926`, which has the same tree as the
+reviewed PR 131 head, `883996d`. Release build and 798 tests passed. The
+restored graph of the 16 production projects from Notifications, Reports,
+Permissions and Documents contains only their own projects and Core.Contracts.
+Docker passed 40 HTTP checks from a clean clone of the same commit, including
+authorization, permission grants and document persistence.
+
+The closure log is in docs/bitacoras/bitacora-desacoplamiento-documentos.md.
+Billing decoupling was outside the Core closure.
+
+## Documents decoupling baseline
+
+Franklin authorized Documents after PR 130. The branch
+feature/decouple-documents starts from develop 7ee9e05.
+
+- Scope: Documents API, Application and composition. Apply ADR 036 and 037.
+- Sources: design-rules.md, access-control.md and assignments/practica-4.md.
+  Preserve RD-01, RD-06 through RD-09, RD-12 and RF-DOC-01 through RF-DOC-04.
+- Acceptance: independent production projects, four route declarations,
+  request-bound revalidation and unchanged ownership and file handling.
+  Verify the Release suite, Docker and persisted bytes.
+- Logbook: docs/bitacoras/bitacora-desacoplamiento-documentos.md.
+- PR 131 integrated on develop as c3ae221.
+
+## Permissions decoupling baseline
+
+Franklin authorized the Permissions phase after PR 129. The branch
+feature/decouple-permissions starts from develop f0dbc7e.
+
+- Scope: Permissions API, Application and composition, request-bound
+  revalidation and branch directory lookup. ADR 037 records Franklin's choice.
+- Sources: design-rules.md, access-control.md and permissions.md.
+- Acceptance: six routes keep their declared operations and authorization.
+  Revalidation rejects revoked sessions and different operations before writes.
+  Keep self-resolution, permission grants and the Billing gateway behavior.
+  Verify independent projects, the Release suite and Docker.
+- Logbook: docs/bitacoras/bitacora-desacoplamiento-permisos.md.
+- PR 130 integrated on develop as 7ee9e05.
+
+## Reports API decoupling baseline
+
+Franklin approved continuing the plan after PR 128. The Reports branch
+feature/decouple-reports-api starts from develop b1be57e, which includes PR 128.
+
+- Scope: Reports.Api route declarations, its project references, and verification.
+- Sources: design-rules.md, access-control.md and reports.md. Preserve RD-01,
+  RD-06 through RD-08, RD-12, RF-CA-05, RF-CA-06, RF-REP-04 and RF-REP-05.
+- Decision: apply ADR 036. Logbook: docs/bitacoras/bitacora-desacoplamiento-reportes.md.
+- Acceptance: independent Reports.Api build and dependency graph, all ten GET
+  routes associated with their existing operations, administrator-only access,
+  preserved date binding and branch filters, full Release suite and Docker checks.
+- PR 129 integrated on develop as f0dbc7e.
+
+## Notification authorization baseline
+
+Franklin approved the alternative 2 plan on 2026-11-29, with one PR per
+feature and approval before starting the next feature. This branch starts from
+develop aab5fd1. PR 127 was closed without merging.
+
+- Branch: feature/operation-metadata-authorization.
+- Scope: group authorization in AccessControl, shared OperationMetadata,
+  Host and test composition, and the six Notifications API routes.
+- Sources: design-rules.md, access-control.md and notifications.md. Preserve
+  RD-01, RD-06 through RD-08, RD-12, RF-CA-05 and RF-CA-06.
+- Decision: ADR 036. Logbook: docs/bitacoras/bitacora-autorizacion-por-metadatos.md.
+- Acceptance: independent Notifications.Api build and dependency graph,
+  unchanged route operation and HTTP behavior, one session lookup for a
+  notification inbox read, rejection of ungrouped or undeclared application
+  routes, full Release suite and Docker acceptance evidence.
+- Initial rollout: Notifications. Billing participates in the common route
+  registration.
+- PR 128 integrated on develop as b1be57e.
+
+## Assignment 3 closure baseline
+
+Franklin authorized documentation corrections and atomic commits after the
+static comparison of c8cc3fa with production code. Current work on
+docs/organize-logbooks aligns API examples, architecture, schema, implementation
+status and state-machine documentation with that code and accepted ADR amendments.
+Verification distinguishes static checks from historical runtime evidence.
+No implementation decision is open for this documentation correction.
 
 PRs 118 (planning), 119 (audit), 120 (H-01), 122 (typed H-02) and 123 (H-03)
 are integrated. PR 121 was closed without merging and replaced at Franklin's
@@ -36,9 +178,9 @@ submission has been authorized.
 
 Assignment: docs/assignments/asignacion-3.md, transcribed from Franklin's PDF.
 Audit Practice 5 notifications, email queue and reports, then fix confirmed findings.
-Plan: docs/plan-ejecucion-asignacion-3.md.
-Audit evidence: docs/auditoria-asignacion-3.md.
-Required logbook: docs/bitacora-asignacion-3.md.
+Plan: docs/hitos/asignacion-3/plan-ejecucion-asignacion-3.md.
+Audit evidence: docs/hitos/asignacion-3/auditoria-asignacion-3.md.
+Required logbook: docs/bitacoras/bitacora-asignacion-3.md.
 
 Read docs/requirements/README.md first. Requirement sources in that directory:
 notifications.md, reports.md, design-rules.md, permissions.md, access-control.md,
@@ -47,13 +189,13 @@ Audit RF-NOT-01 through 13 and RF-REP-01 through 05, especially RD-02, RD-03,
 RD-06, RD-07, RD-08, RD-10 and RD-11. Regression tests follow RD-12.
 Preserve previous requirements through the six accumulated regression fronts.
 
-Original criteria: docs/criterios-notificaciones-reportes.md.
-Business rules: docs/reglas-operativas-practica-5.md.
-Report definitions: docs/business-report-contract.md.
+Original criteria: docs/hitos/practica-5/criterios-notificaciones-reportes.md.
+Business rules: docs/hitos/practica-5/reglas-operativas-practica-5.md.
+Report definitions: docs/hitos/practica-5/business-report-contract.md.
 Previous assignment: docs/assignments/practica-5.md.
 Relevant decisions: ADR 023 through 035 and earlier ADRs used by a tested flow.
-Historical evidence: docs/aceptacion-practica-5.md and
-docs/verificacion-docker-practica-5.md. Recheck behavior during this assignment.
+Historical evidence: docs/hitos/practica-5/aceptacion-practica-5.md and
+docs/hitos/practica-5/verificacion-docker-practica-5.md. Recheck behavior during this assignment.
 
 ## Baseline and Git workflow
 

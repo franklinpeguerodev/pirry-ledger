@@ -16,11 +16,13 @@ internal sealed class SessionScenario
     private const string ValidPassword = "abc12345";
     private const string UserEmail = "empleado@ejemplo.com";
 
-    public SessionScenario(DateTime? now = null)
+    public SessionScenario(DateTime? now = null, TimeSpan? sessionLifetime = null)
     {
         var start = now ?? new DateTime(2026, 10, 1, 12, 0, 0, DateTimeKind.Utc);
 
         Clock = new FakeClock(start);
+        AuditWriter = new RecordingAuditWriter();
+        Transaction = new ImmediateApplicationTransaction();
         Users = new FakeUserRepository();
         Sessions = new FakeSessionRepository();
 
@@ -36,11 +38,14 @@ internal sealed class SessionScenario
         // de Permissions. Un doble local que devuelve false para todos los permisos
         // basta: ninguna ruta de las que prueban estas tests exige AccessLevel.Permission.
         Authenticate = new Authenticate(Sessions, Users, Clock, new FakePermissionAuthority());
-        Login = new Login(Users, Sessions, Hasher, Clock, TimeSpan.FromHours(8));
+        Login = new Login(Users, Sessions, Hasher, Clock, sessionLifetime ?? TimeSpan.FromHours(8));
         Logout = new Logout(Sessions, Clock);
     }
 
     public FakeClock Clock { get; }
+    public RecordingAuditWriter AuditWriter { get; }
+
+    public ImmediateApplicationTransaction Transaction { get; }
 
     public FakeUserRepository Users { get; }
 

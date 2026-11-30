@@ -7,21 +7,25 @@ namespace PirryLedger.Business.Infrastructure.Persistence;
 
 public sealed class OverdueBillingRepository(BusinessDbContext context) : IOverdueBillingRepository
 {
-    private IQueryable<OverdueTransfer> Transfers(Guid? id = null, DateTime? beforeUtc = null) =>
+    private IQueryable<OverdueTransfer> Transfers(Guid? id = null, DateTime? nowUtc = null) =>
         from payment in context.InvoicePayments.AsNoTracking()
         join invoice in context.Invoices.AsNoTracking() on payment.InvoiceId equals invoice.Id
-        where (!id.HasValue || payment.Id == id.Value)
-            && (!beforeUtc.HasValue || (payment.Method == PaymentMethod.Transfer && payment.Status == PaymentStatus.Registered
-                && invoice.State != InvoiceState.Cancelled && payment.RegisteredAtUtc < beforeUtc.Value))
+        where payment.Method == PaymentMethod.Transfer && payment.VerificationDueAtUtc.HasValue
+            && (!id.HasValue || payment.Id == id.Value)
+            && (!nowUtc.HasValue || (payment.Status == PaymentStatus.Registered
+                && invoice.State != InvoiceState.Cancelled && payment.VerificationDueAtUtc.Value < nowUtc.Value))
         select new OverdueTransfer(payment.Id, invoice.Id, invoice.BranchId, invoice.BranchName,
-            payment.Amount, payment.Method, payment.Status, invoice.State, payment.RegisteredAtUtc);
+            payment.Amount, payment.Method, payment.Status, invoice.State, payment.RegisteredAtUtc,
+            payment.VerificationDueAtUtc!.Value);
 
-    public async Task<IReadOnlyList<OverdueTransfer>> FindPendingTransfersAsync(DateTime beforeUtc, CancellationToken cancellationToken) =>
-        await Transfers(beforeUtc: beforeUtc).ToListAsync(cancellationToken);
+    public async Task<IReadOnlyList<OverdueTransfer>> FindDuePendingTransfersAsync(DateTime nowUtc, CancellationToken cancellationToken) =>
+        await Transfers(nowUtc: nowUtc).ToListAsync(cancellationToken);
 
-    public async Task<IReadOnlyList<OverdueBusinessDay>> FindOpenDaysAsync(DateOnly beforeDate, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<OverdueBusinessDay>> FindDueOpenDaysAsync(DateTime nowUtc, CancellationToken cancellationToken)
     {
-        var days = await context.BusinessDays.AsNoTracking().Where(day => day.IsOpen && day.BusinessDate < beforeDate).ToListAsync(cancellationToken);
+        var days = await context.BusinessDays.AsNoTracking()
+            .Where(day => day.IsOpen && day.IssueDeadlineUtc <= nowUtc)
+            .ToListAsync(cancellationToken);
         var result = new List<OverdueBusinessDay>();
         foreach (var day in days) result.Add(new(day, await BranchNameAsync(day, cancellationToken)));
         return result;

@@ -5,6 +5,19 @@
 - **Requisitos:** RF-NEG-06, RD-03, RD-04, RD-06, RD-09, RD-11, RD-12
 - **Decide:** Franklin. **Redacta:** el agente, con autorización expresa.
 
+## Enmienda autorizada por Franklin (2026-11-29)
+
+El Host exige la zona IANA del negocio y la hora local de corte del día
+siguiente. La plantilla indica `America/Santo_Domingo` y `16:00`. Al abrir
+una jornada, Billing guarda su fecha comercial y su corte como un instante
+UTC. Emisión y reapertura usan ese corte. Los cambios de zona y horario se
+aplican a las aperturas nuevas. La migración reconstruye los cortes de las
+jornadas existentes con la regla original.
+
+Si el reloj local omite la hora de corte, el límite se coloca en el primer
+minuto válido posterior. Si repite esa hora, se toma la primera ocurrencia.
+La transacción y el bloqueo por sucursal siguen coordinando la apertura.
+
 ## Contexto
 
 La jornada pertenece a sucursal; varios Estándar pueden emitir y cualquiera
@@ -43,9 +56,8 @@ Una anulación pendiente se consulta mediante IPendingInvoiceCancellations:
 Permisos consulta sus propias tablas y devuelve únicamente IDs solicitados.
 El cierre guarda esa situación al calcular; resolución posterior no lo reescribe.
 
-La fecha comercial se calcula con America/Santo_Domingo; límite a las 16:00
-locales del siguiente día. El reloj único inyectado entrega UTC. Al límite se
-bloquea emisión, pero se permite resolver pendientes y cerrar.
+El reloj único inyectado entrega UTC. Al llegar al corte guardado se bloquea
+la emisión. Los usuarios pueden resolver pendientes y cerrar la jornada.
 
 ## Alternativas consideradas
 

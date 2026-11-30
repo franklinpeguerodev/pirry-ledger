@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using PirryLedger.Core.Contracts.Auth;
 using PirryLedger.Core.Contracts.Time;
 
 namespace PirryLedger.Core.AccessControl.Api;
@@ -13,8 +14,8 @@ namespace PirryLedger.Core.AccessControl.Api;
 // endpoint resuelto y su RequestRateLimitMetadata, y se salta entero las rutas
 // que no lo declaran.
 //
-// El reloj entra por IClock (RD-11) y no por DateTime.UtcNow: asi la ventana de
-// diez minutos se puede recorrer en una prueba sin esperar diez minutos.
+// El middleware consulta IClock (RD-11). La ventana fija empieza con la
+// primera solicitud y las pruebas avanzan el reloj hasta su vencimiento.
 //
 // Limitacion conocida y deliberada: la IP es la de la conexion. Detras de un
 // proxy inverso habria que confiar en X-Forwarded-For, y hoy el despliegue es
@@ -44,7 +45,7 @@ public sealed class RequestRateLimitMiddleware
     public async Task InvokeAsync(HttpContext context)
     {
         var endpoint = context.GetEndpoint();
-        var limit = endpoint?.Metadata.GetMetadata<RequestRateLimitMetadata>()?.Limit;
+        var limit = endpoint?.Metadata.GetMetadata<RequestRateLimitMetadata>();
 
         // Ruta sin limite declarado: no se toca nada. La mayoria de las rutas
         // caen aqui, y por eso el middleware no tiene una lista de rutas.
@@ -76,11 +77,15 @@ public sealed class RequestRateLimitMiddleware
                 _windows[key] = window;
             }
 
-            window.Count++;
-
-            remaining = window.Count <= limit.MaxRequests
-                ? TimeSpan.Zero
-                : window.ExpiresAtUtc - now;
+            if (window.Count < limit.MaxRequests)
+            {
+                window.Count++;
+                remaining = TimeSpan.Zero;
+            }
+            else
+            {
+                remaining = window.ExpiresAtUtc - now;
+            }
         }
 
         if (remaining == TimeSpan.Zero)

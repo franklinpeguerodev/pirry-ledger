@@ -88,6 +88,8 @@ public sealed class ProcessEmailQueueTests
 
     private sealed class InMemoryTransporter : IEmailTransporter
     {
+        public bool IsConfigured => true;
+
         public List<(string Recipient, string Subject, string Body)> Sent { get; } = [];
 
         public Exception? Error { get; init; }

@@ -5,6 +5,14 @@
 - **Requisitos:** RF-CA-09, RF-CA-10, RF-CA-11, RF-CA-13, RF-CA-22; RF-GP-01, RF-GP-03, RF-GP-05, RF-GP-07; RD-03, RD-11; toca ADR 008 y ADR 011
 - **Decide:** Franklin. **Redacta:** el agente.
 
+## Enmienda autorizada por Franklin (2026-11-29)
+
+El Host exige `PIRRY_LEDGER_RECOVERY_CODE_HOURS` en horas enteras positivas.
+La plantilla propone cuatro horas. El emisor usa el mismo plazo para la fecha
+de vencimiento guardada y el texto del correo, tanto en la recuperación
+administrativa como al emitir el código después de aprobar una solicitud.
+Cada código ya emitido conserva su fecha de vencimiento.
+
 ## Contexto
 
 Hoy un `Standard` con sesión cambia su contraseña con

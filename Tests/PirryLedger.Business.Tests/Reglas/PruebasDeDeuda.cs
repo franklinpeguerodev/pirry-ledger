@@ -180,7 +180,7 @@ public sealed class PruebasDeDeuda
     {
         // Arrange
         var factura = FacturaEmitida();
-        factura.Collect(new[] { InvoicePayment.Transfer(500m, Ahora, Cajero) });
+        factura.Collect(new[] { InvoicePayment.Transfer(500m, Ahora, Cajero, Ahora.AddDays(4)) });
         Assert.Equal(InvoiceState.PendingVerification, factura.State);
 
         // Act
@@ -198,7 +198,7 @@ public sealed class PruebasDeDeuda
         var factura = FacturaEmitida();
         // Transferencia parcial: 200 de un total de 500. La factura queda en
         // verificacion pendiente porque hay una transferencia.
-        factura.Collect(new[] { InvoicePayment.Transfer(200m, Ahora, Cajero) });
+        factura.Collect(new[] { InvoicePayment.Transfer(200m, Ahora, Cajero, Ahora.AddDays(4)) });
 
         // Act + Assert
         Assert.Throws<InvoiceConditionNotMetException>(() => factura.ConfirmTransfer());
@@ -222,7 +222,7 @@ public sealed class PruebasDeDeuda
     {
         // Arrange
         var factura = FacturaEmitida();
-        factura.Collect(new[] { InvoicePayment.Transfer(500m, Ahora, Cajero) });
+        factura.Collect(new[] { InvoicePayment.Transfer(500m, Ahora, Cajero, Ahora.AddDays(4)) });
 
         // Act
         factura.RejectTransfer("Juan", reason: "No llegó");

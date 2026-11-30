@@ -14,6 +14,9 @@ public interface ISessionRepository
     // token de activacion).
     Task<Session?> FindByHashAsync(string tokenHash, CancellationToken cancellationToken = default);
 
+    Task<Session?> FindCurrentByHashAsync(string tokenHash, CancellationToken cancellationToken = default) =>
+        FindByHashAsync(tokenHash, cancellationToken);
+
     // RF-CA-18: Close una Session sin conocer el User devuelve false si el
     // token no existe o ya estaba cerrado, para que el endpoint responda siempre
     // igual.

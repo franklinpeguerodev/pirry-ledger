@@ -15,12 +15,10 @@ namespace PirryLedger.Core.AccessControl.Api;
 // esta capa (RD-02).
 public static class EndpointRegistration
 {
-    // Decision propia: el enlace de activacion caduca en 24 horas. entities.md no
-    // lo fija. Es tiempo de sobra para que el destinatario lo abra y corto para
-    // que un enlace olvidado en un Email no sirva dentro de un mes.
-    private static readonly TimeSpan TokenValidity = TimeSpan.FromHours(24);
-
-    public static IEndpointRouteBuilder MapAccessControl(this IEndpointRouteBuilder endpoints)
+    public static IEndpointRouteBuilder MapAccessControl(
+        this IEndpointRouteBuilder endpoints,
+        TimeSpan activationLifetime,
+        RequestRateLimitMetadata authEmailRateLimit)
     {
         // RF-CA-16: abrir el enlace activa la cuenta.
         endpoints.MapGet("/activate", async (
@@ -59,7 +57,7 @@ public static class EndpointRegistration
         {
             await resend.ExecuteAsync(
                 request.Email,
-                TokenValidity,
+                activationLifetime,
                 cancellationToken);
 
             return Results.Json(
@@ -69,7 +67,7 @@ public static class EndpointRegistration
         .WithAccess(Operation.ResendActivation)
         // RF-CA-09: este endpoint manda un correo a una direccion que elige el
         // cliente. Sin limite, se puede usar para inundar un buzon.
-        .RequireRequestRateLimit(RequestRateLimit.ActivationResend);
+        .RequireRequestRateLimit(authEmailRateLimit);
 
         endpoints.MapPost("/api/auth/recovery", async (
             PasswordRecoveryRequest request,
@@ -82,7 +80,7 @@ public static class EndpointRegistration
         .WithAccess(Operation.RequestRecovery)
         // RF-CA-09: mismo motivo que el reenvio, y ademas cada solicitud de un
         // Standard crea una solicitud de permiso pendiente.
-        .RequireRequestRateLimit(RequestRateLimit.PasswordRecovery);
+        .RequireRequestRateLimit(authEmailRateLimit);
 
         endpoints.MapPost("/api/auth/reset-password", async (
             ResetPasswordRequest request,
@@ -199,7 +197,7 @@ public static class EndpointRegistration
         })
         .WithAccess(Operation.QueryOwnSession);
 
-        MapUserAdministration(endpoints);
+        MapUserAdministration(endpoints, activationLifetime);
 
         endpoints.MapPost("/api/auth/change-password", async (
             ChangePasswordRequest request,
@@ -254,7 +252,7 @@ public static class EndpointRegistration
     // de retorno, mas dificil de leer que el try catch que se ve. Ademas el 401
     // tiene que salir antes que el 403 en todas, que es justo el orden que la
     // rubrica revisa.
-    private static void MapUserAdministration(IEndpointRouteBuilder endpoints)
+    private static void MapUserAdministration(IEndpointRouteBuilder endpoints, TimeSpan activationLifetime)
     {
         endpoints.MapPost("/api/admin/branches", async (
             BranchRequest request,
@@ -363,7 +361,7 @@ public static class EndpointRegistration
                     request.Email,
                     request.Password,
                     request.BranchId,
-                    TokenValidity,
+                    activationLifetime,
                     cancellationToken);
 
                 return Results.Json(

@@ -21,7 +21,9 @@ public sealed class RecoveryCode
         Guid userId,
         string codeHash,
         DateTime issuedAtUtc,
-        DateTime expiresAtUtc)
+        DateTime expiresAtUtc,
+        PasswordResetOrigin? origin,
+        Guid? initiatedByUserId)
     {
         Id = id;
         UserId = userId;
@@ -29,6 +31,8 @@ public sealed class RecoveryCode
         IssuedAtUtc = issuedAtUtc;
         ExpiresAtUtc = expiresAtUtc;
         UsedAtUtc = null;
+        Origin = origin;
+        InitiatedByUserId = initiatedByUserId;
     }
 
     public Guid Id { get; private set; }
@@ -43,6 +47,10 @@ public sealed class RecoveryCode
     public DateTime ExpiresAtUtc { get; private set; }
 
     public DateTime? UsedAtUtc { get; private set; }
+
+    public PasswordResetOrigin? Origin { get; private set; }
+
+    public Guid? InitiatedByUserId { get; private set; }
 
     public bool IsUsed => UsedAtUtc is not null;
 
@@ -63,9 +71,17 @@ public sealed class RecoveryCode
         Guid userId,
         string codeHash,
         DateTime utcNow,
-        TimeSpan validityDuration)
+        TimeSpan validityDuration,
+        PasswordResetOrigin origin,
+        Guid initiatedByUserId)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(codeHash);
+        if (!Enum.IsDefined(origin))
+            throw new ArgumentOutOfRangeException(nameof(origin));
+        if (initiatedByUserId == Guid.Empty)
+            throw new ArgumentException("El restablecimiento necesita al usuario iniciador.", nameof(initiatedByUserId));
+        if (origin == PasswordResetOrigin.Self && initiatedByUserId != userId)
+            throw new ArgumentException("La recuperación propia debe identificar al titular como iniciador.", nameof(initiatedByUserId));
 
         if (validityDuration <= TimeSpan.Zero)
         {
@@ -78,6 +94,8 @@ public sealed class RecoveryCode
             userId,
             codeHash,
             utcNow,
-            utcNow.Add(validityDuration));
+            utcNow.Add(validityDuration),
+            origin,
+            initiatedByUserId);
     }
 }

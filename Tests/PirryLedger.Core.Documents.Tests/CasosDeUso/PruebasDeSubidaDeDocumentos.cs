@@ -1,6 +1,5 @@
 using PirryLedger.Core.Documents.Application.Exceptions;
 using PirryLedger.Core.Documents.Domain.Exceptions;
-using PirryLedger.Core.Documents.Domain.Rules;
 
 namespace PirryLedger.Core.Documents.Tests.CasosDeUso;
 
@@ -17,9 +16,7 @@ public sealed class PruebasDeSubidaDeDocumentos
         var scenario = new EscenarioDeDocumentos();
         var token = await scenario.OpenStandardSessionAsync();
 
-        var document = await scenario.NewUpload().ExecuteAsync(
-            token,
-            "factura.pdf",
+        var document = await scenario.NewUpload(token).ExecuteAsync("factura.pdf",
             "application/pdf",
             Content);
 
@@ -28,6 +25,16 @@ public sealed class PruebasDeSubidaDeDocumentos
         Assert.Equal(Content.LongLength, document.SizeBytes);
         Assert.Equal(scenario.Clock.UtcNow, document.UploadedAtUtc);
         Assert.Equal(scenario.Standard.Id, document.UploadedByUserId);
+        var audit = Assert.Single(scenario.AuditWriter.Events);
+        Assert.Equal(scenario.Standard.Id, audit.ActorId);
+        Assert.Equal("DocumentUploaded", audit.Action);
+        Assert.Equal("Document", audit.Entity);
+        Assert.Equal(document.Id, audit.EntityId);
+        Assert.Equal(document.UploadedAtUtc, audit.OccurredAtUtc);
+        Assert.False(audit.BeforeValue.GetProperty("exists").GetBoolean());
+        Assert.True(audit.AfterValue.GetProperty("exists").GetBoolean());
+        Assert.Equal("factura.pdf", audit.AfterValue.GetProperty("name").GetString());
+        Assert.DoesNotContain("storageKey", audit.AfterValue.ToString(), StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -36,7 +43,7 @@ public sealed class PruebasDeSubidaDeDocumentos
         var scenario = new EscenarioDeDocumentos();
         var token = await scenario.OpenStandardSessionAsync();
 
-        var document = await scenario.NewUpload().ExecuteAsync(token, "factura.pdf", "application/pdf", Content);
+        var document = await scenario.NewUpload(token).ExecuteAsync("factura.pdf", "application/pdf", Content);
 
         Assert.Equal(EscenarioDeDocumentos.StandardBranch, document.BranchId);
     }
@@ -47,7 +54,7 @@ public sealed class PruebasDeSubidaDeDocumentos
         var scenario = new EscenarioDeDocumentos();
         var token = await scenario.OpenAdminSessionAsync();
 
-        var document = await scenario.NewUpload().ExecuteAsync(token, "factura.pdf", "application/pdf", Content);
+        var document = await scenario.NewUpload(token).ExecuteAsync("factura.pdf", "application/pdf", Content);
 
         Assert.Equal(PirryLedger.Core.AccessControl.Domain.Entities.Branch.AllId, document.BranchId);
     }
@@ -58,7 +65,7 @@ public sealed class PruebasDeSubidaDeDocumentos
         var scenario = new EscenarioDeDocumentos();
         var token = await scenario.OpenStandardSessionAsync();
 
-        await scenario.NewUpload().ExecuteAsync(token, "factura confidencial.pdf", "application/pdf", Content);
+        await scenario.NewUpload(token).ExecuteAsync("factura confidencial.pdf", "application/pdf", Content);
 
         var key = Assert.Single(scenario.Store.Objects.Keys);
         Assert.StartsWith("documents/", key, StringComparison.Ordinal);
@@ -73,10 +80,11 @@ public sealed class PruebasDeSubidaDeDocumentos
         var token = await scenario.OpenStandardSessionAsync();
 
         await Assert.ThrowsAsync<EmptyDocumentException>(
-            () => scenario.NewUpload().ExecuteAsync(token, "vacio.pdf", "application/pdf", []));
+            () => scenario.NewUpload(token).ExecuteAsync("vacio.pdf", "application/pdf", []));
 
         Assert.Equal(0, scenario.Store.PutCount);
         Assert.Equal(0, scenario.Documents.SaveCount);
+        Assert.Empty(scenario.AuditWriter.Events);
     }
 
     [Fact]
@@ -84,10 +92,10 @@ public sealed class PruebasDeSubidaDeDocumentos
     {
         var scenario = new EscenarioDeDocumentos();
         var token = await scenario.OpenStandardSessionAsync();
-        var tooLarge = new byte[DocumentRules.DefaultMaxSizeBytes + 1];
+        var tooLarge = new byte[EscenarioDeDocumentos.TestUploadLimitBytes + 1];
 
         await Assert.ThrowsAsync<DocumentTooLargeException>(
-            () => scenario.NewUpload().ExecuteAsync(token, "grande.zip", "application/zip", tooLarge));
+            () => scenario.NewUpload(token).ExecuteAsync("grande.zip", "application/zip", tooLarge));
 
         Assert.Equal(0, scenario.Store.PutCount);
         Assert.Equal(0, scenario.Documents.SaveCount);
@@ -101,7 +109,7 @@ public sealed class PruebasDeSubidaDeDocumentos
         scenario.Store.Mode = StoreMode.NotConfigured;
 
         await Assert.ThrowsAsync<DocumentStorageNotConfiguredException>(
-            () => scenario.NewUpload().ExecuteAsync(token, "factura.pdf", "application/pdf", Content));
+            () => scenario.NewUpload(token).ExecuteAsync("factura.pdf", "application/pdf", Content));
 
         Assert.Equal(0, scenario.Documents.SaveCount);
     }
@@ -114,7 +122,7 @@ public sealed class PruebasDeSubidaDeDocumentos
         scenario.Store.Mode = StoreMode.Unavailable;
 
         await Assert.ThrowsAsync<DocumentStorageUnavailableException>(
-            () => scenario.NewUpload().ExecuteAsync(token, "factura.pdf", "application/pdf", Content));
+            () => scenario.NewUpload(token).ExecuteAsync("factura.pdf", "application/pdf", Content));
 
         Assert.Equal(0, scenario.Documents.SaveCount);
     }

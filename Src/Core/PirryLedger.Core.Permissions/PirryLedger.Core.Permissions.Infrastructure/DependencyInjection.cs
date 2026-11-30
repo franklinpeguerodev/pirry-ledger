@@ -3,8 +3,8 @@ using PirryLedger.Core.Contracts.Notifications;
 using PirryLedger.Core.Contracts.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using PirryLedger.Core.AccessControl.Application;
 using PirryLedger.Core.Contracts.Auth;
+using PirryLedger.Core.Contracts.Audit;
 using PirryLedger.Core.Contracts.Permissions;
 using PirryLedger.Core.Contracts.Time;
 using PirryLedger.Core.Permissions.Application.Ports;
@@ -52,43 +52,44 @@ public static class DependencyInjection
         services.AddScoped<IPermissionRequestGateway, PermissionRequestGateway>();
 
         // Casos de uso. Cada uno recibe sus dependencias por el constructor;
-        // aqui se conectan los puertos a sus implementaciones y los servicios
-        // de Application de AccessControl (Authenticate, IClock) que la pieza
-        // reusa via Core.Contracts.
+        // los puertos compartidos se resuelven mediante Core.Contracts.
         services.AddScoped<CreatePermissionRequest>(provider => new CreatePermissionRequest(
             provider.GetRequiredService<IPermissionRequestRepository>(),
             provider.GetRequiredService<IPermissionAuthority>(),
-            provider.GetRequiredService<Authenticate>(),
+            provider.GetRequiredService<ICurrentOperationAuthorization>(),
+            provider.GetRequiredService<IBranchDirectory>(),
             provider.GetRequiredService<IClock>(),
             provider.GetRequiredService<INotificationPublisher>(),
             provider.GetRequiredService<IApplicationTransaction>()));
 
         services.AddScoped<ListOwnPermissionRequests>(provider => new ListOwnPermissionRequests(
             provider.GetRequiredService<IPermissionRequestRepository>(),
-            provider.GetRequiredService<Authenticate>()));
+            provider.GetRequiredService<ICurrentOperationAuthorization>()));
 
         services.AddScoped<ListPendingPermissionRequests>(provider => new ListPendingPermissionRequests(
             provider.GetRequiredService<IPermissionRequestRepository>(),
-            provider.GetRequiredService<Authenticate>()));
+            provider.GetRequiredService<ICurrentOperationAuthorization>()));
 
         services.AddScoped<ApprovePermissionRequest>(provider => new ApprovePermissionRequest(
             provider.GetRequiredService<IPermissionRequestRepository>(),
             provider.GetRequiredService<IPermissionGrantRepository>(),
-            provider.GetRequiredService<Authenticate>(),
+            provider.GetRequiredService<ICurrentOperationAuthorization>(),
             // ADR 014: AccessControl registra la implementacion de este contrato.
             // Permissions solo lo pide; no conoce PasswordResetIssuer.
             provider.GetRequiredService<IPasswordResetIssuer>(),
             provider.GetRequiredService<IClock>(),
+            provider.GetRequiredService<IAuditWriter>(),
+            provider.GetRequiredService<IApplicationTransaction>(),
             provider.GetService<IApprovedInvoiceCancellation>(),
-            provider.GetRequiredService<INotificationPublisher>(),
-            provider.GetRequiredService<IApplicationTransaction>()));
+            provider.GetRequiredService<INotificationPublisher>()));
 
         services.AddScoped<RejectPermissionRequest>(provider => new RejectPermissionRequest(
             provider.GetRequiredService<IPermissionRequestRepository>(),
-            provider.GetRequiredService<Authenticate>(),
+            provider.GetRequiredService<ICurrentOperationAuthorization>(),
             provider.GetRequiredService<IClock>(),
-            provider.GetRequiredService<INotificationPublisher>(),
-            provider.GetRequiredService<IApplicationTransaction>()));
+            provider.GetRequiredService<IAuditWriter>(),
+            provider.GetRequiredService<IApplicationTransaction>(),
+            provider.GetRequiredService<INotificationPublisher>()));
 
         return services;
     }

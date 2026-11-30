@@ -5,6 +5,14 @@
 - **Requisitos:** RF-CA-01, RF-CA-15, RF-CA-19, RF-CA-21; RD-06, RD-07, RD-08; toca ADR 002
 - **Decide:** Franklin. **Redacta:** el agente.
 
+## Enmienda autorizada por Franklin (2026-11-29)
+
+`PIRRY_LEDGER_ACTIVATION_TOKEN_HOURS` es obligatoria al arrancar y expresa
+la vigencia en horas enteras positivas. La plantilla propone 24. El alta
+administrativa y el reenvío usan el mismo ajuste. El cambio de configuración
+aplica a emisiones nuevas. El reenvío invalida el enlace anterior y cada
+enlace sigue siendo de un solo uso.
+
 ## Contexto
 
 Hasta hoy el alta es pública: `POST /api/auth/register` no exige sesión. Cualquiera

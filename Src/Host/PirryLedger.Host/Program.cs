@@ -1,5 +1,7 @@
 using PirryLedger.Core.Reports.Api;
 using PirryLedger.Core.Reports.Infrastructure;
+using PirryLedger.Core.Audit.Api;
+using PirryLedger.Core.Audit.Infrastructure;
 using PirryLedger.Core.Notifications.Api;
 using PirryLedger.Core.Notifications.Application;
 using PirryLedger.Core.AccessControl.Api;
@@ -13,11 +15,15 @@ using PirryLedger.Core.Documents.Infrastructure;
 using PirryLedger.Core.Documents.Infrastructure.Storage;
 using PirryLedger.Business.Infrastructure;
 using PirryLedger.Business.Api;
+using PirryLedger.Business.Application;
+using System.Globalization;
 // Host: composicion y arranque. Sin logica de negocio (RD-02) y sin controllers:
 // cada pieza expone los suyos (RD-01).
 using DotNetEnv;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Http.Features;
+using PirryLedger.Core.Contracts.Auth;
+using PirryLedger.Core.Contracts.Audit;
 using PirryLedger.Core.Contracts.Persistence;
 using PirryLedger.Core.Contracts.Time;
 using PirryLedger.Core.Notifications.Infrastructure;
@@ -57,7 +63,8 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 
 // Un solo reloj en todo el sistema (RD-11): las dos piezas reciben IClock y
 // ninguna llama a DateTime.UtcNow por su cuenta.
-builder.Services.AddSingleton<IClock, SystemClock>();
+IClock clock = new SystemClock();
+builder.Services.AddSingleton(clock);
 
 // Las dos piezas reciben la misma cadena de conexion: una sola base de datos,
 // tablas separadas por prefijo. Ninguna de las dos ve los contextos de la otra.
@@ -67,25 +74,38 @@ var baseUrl = ReadRequiredBaseUrl(builder.Configuration);
 var port = ReadRequiredPort(builder.Configuration);
 builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
 
-builder.Services.AddAccessControl(connection, baseUrl);
+var nowUtc = clock.UtcNow;
+var sessionLifetime = ReadRequiredLifetime(
+    builder.Configuration, EnvironmentConfiguration.SessionHoursVariable, "la sesión", nowUtc);
+var activationLifetime = ReadRequiredLifetime(
+    builder.Configuration, EnvironmentConfiguration.ActivationTokenHoursVariable, "el enlace de activación", nowUtc);
+var recoveryLifetime = ReadRequiredLifetime(
+    builder.Configuration, EnvironmentConfiguration.RecoveryCodeHoursVariable, "el código de recuperación", nowUtc);
+var authEmailRateLimit = ReadRequiredRateLimit(
+    builder.Configuration, EnvironmentConfiguration.AuthEmailMaxRequestsVariable,
+    EnvironmentConfiguration.AuthEmailWindowMinutesVariable, "los correos de acceso");
+var imageSyncRateLimit = ReadRequiredRateLimit(
+    builder.Configuration, EnvironmentConfiguration.ImageSyncMaxRequestsVariable,
+    EnvironmentConfiguration.ImageSyncWindowMinutesVariable, "la sincronización de imágenes");
+var businessZone = ReadRequiredBusinessZone(builder.Configuration);
+var businessDayCalendar = new BusinessDayCalendar(businessZone, ReadRequiredBusinessDayCutoff(builder.Configuration));
+var transferWindow = ReadRequiredTransferWindow(builder.Configuration, nowUtc);
+builder.Services.AddAccessControl(connection, baseUrl, sessionLifetime, recoveryLifetime);
+builder.Services.AddOperationRevalidation();
 builder.Services.AddNotifications(
     connection,
-    EnvironmentConfiguration.ReadSmtp(builder.Configuration) ?? SmtpConfiguration.Empty);
+    EnvironmentConfiguration.ReadSmtp(builder.Configuration));
 builder.Services.AddPermissions(connection);
-builder.Services.AddReports();
+builder.Services.AddReports(businessZone);
 
 // Almacenamiento de imagenes (ADR 015). Las siete variables son obligatorias:
-// si falta una, la aplicacion no arranca y dice cual. Se lee antes de
+// si falta una, la aplicacion indica que hay que revisar las imagenes. Se lee antes de
 // construir el contenedor para no registrar un modulo a medio configurar.
-var imageStorage = EnvironmentConfiguration.ReadImageStorage(
-    builder.Configuration,
-    out var missingImageVariable);
+var imageStorage = EnvironmentConfiguration.ReadImageStorage(builder.Configuration);
 
 if (imageStorage is null)
 {
-    Console.Error.WriteLine(
-        $"Falta la variable de entorno {missingImageVariable}. " +
-        "El README explica como definirla.");
+    Console.Error.WriteLine("Para iniciar el servicio, completa la configuración del almacenamiento y los límites de las imágenes del catálogo.");
     Environment.Exit(1);
 }
 
@@ -98,14 +118,21 @@ builder.WebHost.ConfigureKestrel(options =>
     options.Limits.MaxRequestBodySize = 1024 * 1024;
 });
 
-// El cuerpo de un formulario multipart tiene su propio limite: el maximo de
-// la imagen mas el margen de las cabeceras del formulario.
+var documentUpload = EnvironmentConfiguration.ReadDocumentUploadOptions(builder.Configuration);
+if (documentUpload is null)
+{
+    Console.Error.WriteLine("Para iniciar el servicio, indica un tamaño máximo de documento mayor que cero y dentro del intervalo admitido.");
+    Environment.Exit(1);
+}
+
+// Cada ruta impone su límite de archivo. El lector multipart debe admitir
+// el mayor de ellos más el margen de las cabeceras del formulario.
 builder.Services.Configure<FormOptions>(options =>
 {
-    options.MultipartBodyLengthLimit = imageStorage.MaxBytes + (64 * 1024);
+    options.MultipartBodyLengthLimit = Math.Max(imageStorage.MaxBytes, documentUpload.MaxBytes) + (64 * 1024);
 });
 
-builder.Services.AddBusiness(connection, imageStorage);
+builder.Services.AddBusiness(connection, imageStorage, businessDayCalendar, transferWindow);
 
 // Manejador de documentos (RF-DOC-01..04, ADR 017). La configuracion del
 // almacenamiento es opcional: si falta, la aplicacion arranca y las operaciones
@@ -113,9 +140,16 @@ builder.Services.AddBusiness(connection, imageStorage);
 builder.Services.AddDocuments(
     connection,
     EnvironmentConfiguration.ReadDocumentStorage(builder.Configuration),
-    EnvironmentConfiguration.ReadDocumentUploadOptions(builder.Configuration));
+    documentUpload);
+builder.Services.AddAudit(connection, businessZone);
 
 var app = builder.Build();
+
+await using (var compositionScope = app.Services.CreateAsyncScope())
+{
+    _ = compositionScope.ServiceProvider.GetRequiredService<IAuditWriter>();
+    _ = compositionScope.ServiceProvider.GetRequiredService<IApplicationTransaction>();
+}
 
 // ADR 018: aplica el esquema de todas las piezas y termina. Es el comando que
 // ejecuta el servicio "migrate" de la composicion, antes de que arranque la
@@ -126,13 +160,24 @@ if (args.Any(argument => string.Equals(argument, MigrateCommand, StringCompariso
     return;
 }
 
-await EnsureGlobalBranchSeed(app);
+// Validar la configuración antes de escribir los datos iniciales (ADR 002).
+(string Name, string Email, string Password)? firstAdministrator;
+try
+{
+    firstAdministrator = EnvironmentConfiguration.ReadFirstAdministrator(app.Configuration);
+}
+catch (FirstAdministratorNotSeededException error)
+{
+    Console.Error.WriteLine($"Para iniciar el servicio, revisa los datos del primer administrador. {error.Message}");
+    Environment.ExitCode = 1;
+    return;
+}
 
-// Primer Administrator (docs/adr/002-first-administrator.md). Se ejecuta en el
-// arranque y es idempotente: si ya hay un Administrator, no hace nada y la
-// aplicacion sigue igual. Solo corre si estan las variables, para que una base
-// de desarrollo sin ellas no produzca ruido en cada arranque.
-await SeedFirstAdministrator(app);
+await EnsureGlobalBranchSeed(app);
+if (firstAdministrator is { } settings)
+{
+    await SeedFirstAdministratorAsync(app, settings);
+}
 
 if (args.Any(argument => string.Equals(argument, ProcessNotificationsCommand, StringComparison.OrdinalIgnoreCase)))
 {
@@ -142,7 +187,7 @@ if (args.Any(argument => string.Equals(argument, ProcessNotificationsCommand, St
         var result = await scope.ServiceProvider.GetRequiredService<ProcessNotifications>().ExecuteAsync();
         PrintOverdueResult(result.Overdue);
         PrintEmailResult(result.Email);
-        if (result.Overdue.Failures > 0) Environment.ExitCode = 1;
+        if (result.Overdue.Failures > 0 || result.Email.SendingDisabled) Environment.ExitCode = 1;
     }
     catch (Exception)
     {
@@ -187,6 +232,7 @@ if (args.Any(argument => string.Equals(argument, SendMailCommand, StringComparis
     }
 
     PrintEmailResult(result);
+    if (result.SendingDisabled) Environment.ExitCode = 1;
     return;
 }
 
@@ -199,6 +245,12 @@ static void PrintOverdueResult(OverdueProcessingResult result)
 
 static void PrintEmailResult(ProcessingResult result)
 {
+    if (result.SendingDisabled)
+    {
+        Console.Error.WriteLine("El envío de correos está deshabilitado. Pide al administrador que revise el servicio de correo.");
+        return;
+    }
+
     if (result.AlreadyRunning)
     {
         Console.WriteLine("Ya hay un enviador de correos activo; esta ejecución no tomó mensajes.");
@@ -245,7 +297,7 @@ static void PrintEmailResult(ProcessingResult result)
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    app.MapOpenApi().AllowInfrastructureRoute();
 }
 
 // El proxy de Render termina TLS y reenvía por HTTP a Kestrel.
@@ -262,9 +314,8 @@ if (app.Environment.IsDevelopment())
 app.UseRouting();
 app.Use(ApiErrorHandling.HandleErrorsAsync);
 
-// RF-CA-05: una ruta de negocio sin ConAcceso no se ejecuta. Va despues del
-// enrutado (para que endpoint ya este resuelto) y antes de los endpoints.
-app.Use(PirryLedger.Core.AccessControl.Api.AccessFilter.RequireDeclaredOperationAsync);
+// RF-CA-05: toda ruta de negocio declara su operación y pertenece al grupo protegido.
+app.Use(AccessFilter.RequireDeclaredOperationAsync);
 
 // RF-CA-09: limite de solicitudes por IP en los flujos que mandan correo. Va
 // despues del enrutado porque lee el RequestRateLimitMetadata del endpoint
@@ -272,12 +323,14 @@ app.Use(PirryLedger.Core.AccessControl.Api.AccessFilter.RequireDeclaredOperation
 // se sabe que la peticion se rechaza.
 app.UseMiddleware<PirryLedger.Core.AccessControl.Api.RequestRateLimitMiddleware>();
 
-app.MapAccessControl();
-app.MapNotifications();
-app.MapPermissions();
-app.MapReports();
-app.MapBusiness();
-app.MapDocuments();
+var routes = app.MapAuthorizedRoutes();
+routes.MapAccessControl(activationLifetime, authEmailRateLimit);
+routes.MapNotifications();
+routes.MapPermissions();
+routes.MapReports();
+routes.MapBusiness(imageSyncRateLimit);
+routes.MapDocuments();
+routes.MapAudit();
 
 app.Run();
 
@@ -342,17 +395,14 @@ static void LoadEnvFile()
 }
 
 // Lee la cadena de conexion de ConnectionStrings__PirryLedger. Si falta, avisa
-// por el Name de la variable y para: un error de configuracion no puede ser
-// una excepcion con traza (RD-08).
+// con una indicación para el operador, sin exponer detalles internos (RD-08).
 static string ReadRequiredConnection(IConfiguration configuration)
 {
     var value = configuration.GetConnectionString(DatabaseConfiguration.ConnectionName);
 
     if (string.IsNullOrWhiteSpace(value))
     {
-        Console.Error.WriteLine(
-            $"Falta la variable de entorno {DatabaseConfiguration.ConnectionVariable}. " +
-            "El README explica como definirla.");
+        Console.Error.WriteLine("Para iniciar el servicio, completa la conexión a la base de datos.");
         Environment.Exit(1);
     }
 
@@ -372,11 +422,82 @@ static string ReadRequiredBaseUrl(IConfiguration configuration)
         !string.IsNullOrEmpty(uri.Fragment))
     {
         Console.Error.WriteLine(
-            $"Define {EnvironmentConfiguration.BaseUrlVariable} con una URL pública HTTP o HTTPS sin credenciales, consulta ni fragmento.");
+            "Para iniciar el servicio, indica una dirección pública HTTP o HTTPS válida, sin credenciales, consulta ni fragmento.");
         Environment.Exit(1);
     }
 
     return value.Trim().TrimEnd('/');
+}
+
+static TimeSpan ReadRequiredLifetime(IConfiguration configuration, string key, string credential, DateTime nowUtc)
+{
+    var maximumHours = (DateTime.MaxValue - nowUtc).Ticks / TimeSpan.TicksPerHour;
+    if (!int.TryParse(configuration[key], out var hours) || hours < 1 || hours > maximumHours)
+    {
+        Console.Error.WriteLine($"Para iniciar el servicio, indica en horas la vigencia de {credential}. Usa un número entero positivo dentro del intervalo admitido.");
+        Environment.Exit(1);
+    }
+
+    return TimeSpan.FromHours(hours);
+}
+
+static RequestRateLimitMetadata ReadRequiredRateLimit(
+    IConfiguration configuration, string maximumKey, string windowKey, string operation)
+{
+    if (!int.TryParse(configuration[maximumKey], out var maximum) || maximum < 1)
+    {
+        Console.Error.WriteLine($"Para iniciar el servicio, indica el máximo de solicitudes por IP para {operation}. Usa un número entero positivo.");
+        Environment.Exit(1);
+    }
+
+    // Retry-After se expresa en segundos como un entero de 32 bits.
+    const int maximumMinutes = int.MaxValue / 60;
+    if (!int.TryParse(configuration[windowKey], out var minutes) || minutes is < 1 or > maximumMinutes)
+    {
+        Console.Error.WriteLine($"Para iniciar el servicio, indica la duración de la ventana para {operation}. Usa un número entero de minutos entre 1 y {maximumMinutes}.");
+        Environment.Exit(1);
+    }
+
+    return new RequestRateLimitMetadata(maximum, TimeSpan.FromMinutes(minutes));
+}
+
+static TimeZoneInfo ReadRequiredBusinessZone(IConfiguration configuration)
+{
+    var id = configuration[EnvironmentConfiguration.BusinessTimeZoneVariable]?.Trim() ?? string.Empty;
+    if (!TimeZoneInfo.TryFindSystemTimeZoneById(id, out var zone) ||
+        !zone.HasIanaId)
+    {
+        Console.Error.WriteLine("Para iniciar el servicio, indica una zona horaria IANA válida para el negocio.");
+        Environment.Exit(1);
+    }
+
+    return zone;
+}
+
+static TimeOnly ReadRequiredBusinessDayCutoff(IConfiguration configuration)
+{
+    if (!TimeOnly.TryParseExact(configuration[EnvironmentConfiguration.BusinessDayCutoffVariable],
+            "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var cutoff))
+    {
+        Console.Error.WriteLine("Para iniciar el servicio, indica la hora local de corte de la jornada en formato HH:mm de 24 horas.");
+        Environment.Exit(1);
+    }
+
+    return cutoff;
+}
+
+static TransferVerificationWindow ReadRequiredTransferWindow(IConfiguration configuration, DateTime nowUtc)
+{
+    var maximumDays = (DateTime.MaxValue - nowUtc).Ticks / TimeSpan.TicksPerDay;
+    if (!int.TryParse(configuration[EnvironmentConfiguration.TransferOverdueDaysVariable], out var days)
+        || days < 1 || days > maximumDays)
+    {
+        Console.Error.WriteLine(
+            "Para iniciar el servicio, indica el plazo de verificación de transferencias en días enteros positivos dentro del intervalo admitido.");
+        Environment.Exit(1);
+    }
+
+    return new TransferVerificationWindow(TimeSpan.FromDays(days));
 }
 
 static int ReadRequiredPort(IConfiguration configuration)
@@ -386,39 +507,17 @@ static int ReadRequiredPort(IConfiguration configuration)
     if (!int.TryParse(value, out var port) || port is < 1 or > 65535)
     {
         Console.Error.WriteLine(
-            $"Define {EnvironmentConfiguration.PortVariable} con un puerto entero entre 1 y 65535.");
+            "Para iniciar el servicio, indica un puerto de escucha entre 1 y 65535.");
         Environment.Exit(1);
     }
 
     return port;
 }
 
-// Si PIRRY_LEDGER_FIRST_ADMIN_EMAIL y ..._PASSWORD estan definidas, crea el
-// primer Administrator. Es opcional a proposito: sin ellas no hay
-// Administrator, que es justo lo que el seed viene a resolver, asi que exigir
-// las variables solo molestaria a quien solo quiere registrarse.
-//
-// Los tres valores van por una variable cada uno y el Name no se imprime con
-// su valor (RD-08, RD-10). El Name por defecto es "Administrator" para que
-// basten dos variables, aunque el Name se puede cambiar por una tercera.
-static async Task SeedFirstAdministrator(WebApplication app)
+static async Task SeedFirstAdministratorAsync(
+    WebApplication app,
+    (string Name, string Email, string Password) settings)
 {
-    var email = app.Configuration[EnvironmentConfiguration.FirstAdminEmailVariable];
-    var password = app.Configuration[EnvironmentConfiguration.FirstAdminPasswordVariable];
-
-    if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
-    {
-        return;
-    }
-
-    var defaultName = "Administrator";
-    var name = app.Configuration[EnvironmentConfiguration.FirstAdminNameVariable];
-
-    if (string.IsNullOrWhiteSpace(name))
-    {
-        name = defaultName;
-    }
-
     // Ambito propio porque IUserRepository es scoped y el caso de uso recibe un
     // IUserRepository ya resuelto.
     await using var scope = app.Services.CreateAsyncScope();
@@ -427,23 +526,20 @@ static async Task SeedFirstAdministrator(WebApplication app)
 
     try
     {
-        var created = await seeder.ExecuteAsync(name, email, password);
+        var created = await seeder.ExecuteAsync(settings.Name, settings.Email, settings.Password);
 
         // Un solo mensaje. En el caso normal no dice nada, para no ensuciar el
         // arranque de una base que ya tiene su Administrator.
         if (created)
         {
-            Console.WriteLine("Se creo el primer Administrator desde las variables de entorno.");
+            Console.WriteLine("Se creó el primer administrador.");
         }
     }
 
     catch (FirstAdministratorNotSeededException error)
     {
-        // El mensaje de la excepcion ya es apto para ver: dice el problema sin el
-        // Email ni la contrasena (RD-08). No se aborta el arranque, porque la
-        // aplicacion sirve igual para registrarse; lo que no habra es
-        // Administrator.
-        Console.Error.WriteLine($"No se pudo crear el primer Administrator: {error.Message}");
+        // Puede existir una cuenta Estándar con el correo elegido.
+        Console.Error.WriteLine($"No se pudo crear el primer administrador. {error.Message}");
     }
 }
 

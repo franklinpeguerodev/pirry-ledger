@@ -24,10 +24,10 @@ public sealed class PruebasDeCreatePermissionRequest
         var token = await escenario.OpenStandardSessionAsync();
         var requests = new FakePermissionRequestRepository();
         var caso = new CreatePermissionRequest(
-            requests, escenario.Authority, escenario.Authenticate, escenario.Clock);
+            requests, escenario.Authority, escenario.Authorization, escenario.Branches, escenario.Clock);
 
         // Act
-        var id = await caso.ExecuteAsync(token, PermissionName, CancellationToken.None);
+        var id = await escenario.EjecutarAsync(caso, token, PermissionName, CancellationToken.None);
 
         // Assert: la solicitud existe, nace en Pendiente y lleva el
         // solicitante y la fecha del reloj inyectado.
@@ -57,9 +57,9 @@ public sealed class PruebasDeCreatePermissionRequest
         escenario.Standard.ChangeRole(PirryLedger.Core.AccessControl.Domain.Enums.Role.Administrator);
         var token = await escenario.OpenStandardSessionAsync();
         var requests = new FakePermissionRequestRepository();
-        var caso = new CreatePermissionRequest(requests, escenario.Authority, escenario.Authenticate, escenario.Clock);
+        var caso = new CreatePermissionRequest(requests, escenario.Authority, escenario.Authorization, escenario.Branches, escenario.Clock);
 
-        var id = await caso.ExecuteAsync(token, PermissionName);
+        var id = await escenario.EjecutarAsync(caso, token, PermissionName);
 
         Assert.Equal(PirryLedger.Core.AccessControl.Domain.Entities.Branch.AllId, (await requests.FindByIdAsync(id))!.BranchId);
     }
@@ -72,12 +72,12 @@ public sealed class PruebasDeCreatePermissionRequest
         var token = await escenario.OpenStandardSessionAsync();
         var requests = new FakePermissionRequestRepository();
         var caso = new CreatePermissionRequest(
-            requests, escenario.Authority, escenario.Authenticate, escenario.Clock);
+            requests, escenario.Authority, escenario.Authorization, escenario.Branches, escenario.Clock);
 
         // Act + Assert: un permiso que no esta en el catalogo se rechaza y no
         // queda ninguna solicitud guardada.
         var error = await Assert.ThrowsAsync<PermissionRequestRejectedException>(
-            () => caso.ExecuteAsync(token, "PermisoInventado", CancellationToken.None));
+            () => escenario.EjecutarAsync(caso, token, "PermisoInventado", CancellationToken.None));
 
         Assert.Equal("El permiso solicitado no existe.", error.Message);
         Assert.Equal(0, requests.SavedCount);

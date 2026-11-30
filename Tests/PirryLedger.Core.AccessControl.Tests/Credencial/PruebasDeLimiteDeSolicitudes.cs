@@ -1,3 +1,4 @@
+using PirryLedger.Core.Contracts.Auth;
 using System.Net;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -44,25 +45,23 @@ public sealed class PruebasDeLimiteDeSolicitudes
     }
 
     [Fact]
-    public async Task LaVentanaSeReiniciaAlCumplirseLosDiezMinutos()
+    public async Task LaVentanaSeReiniciaJustoAlCumplirseElPlazoConfigurado()
     {
-        var escenario = new Escenario();
+        var ventana = TimeSpan.FromMinutes(3);
+        var escenario = new Escenario(new RequestRateLimitMetadata(2, ventana));
 
-        for (var intento = 0; intento < 5; intento++)
-        {
-            await escenario.EjecutarAsync(IpA, Recovery);
-        }
+        Assert.Equal(StatusCodes.Status200OK, (await escenario.EjecutarAsync(IpA, Recovery)).StatusCode);
+        Assert.Equal(StatusCodes.Status200OK, (await escenario.EjecutarAsync(IpA, Recovery)).StatusCode);
+        escenario.Clock.Advance(ventana - TimeSpan.FromTicks(1));
+        var antes = await escenario.EjecutarAsync(IpA, Recovery);
 
-        await escenario.EjecutarAsync(IpA, Recovery);
-        Assert.Equal(5, escenario.Passed);
-
-        // Act: justo al cumplirse la ventana, el contador vuelve a cero.
-        escenario.Clock.Advance(TimeSpan.FromMinutes(10));
+        escenario.Clock.Advance(TimeSpan.FromTicks(1));
         var despues = await escenario.EjecutarAsync(IpA, Recovery);
 
-        // Assert
+        Assert.Equal(StatusCodes.Status429TooManyRequests, antes.StatusCode);
+        Assert.Equal("1", antes.Headers.RetryAfter.ToString());
         Assert.Equal(StatusCodes.Status200OK, despues.StatusCode);
-        Assert.Equal(6, escenario.Passed);
+        Assert.Equal(3, escenario.Passed);
     }
 
     [Fact]
@@ -150,8 +149,9 @@ public sealed class PruebasDeLimiteDeSolicitudes
         private readonly Dictionary<string, Endpoint> _endpoints;
         private int _passed;
 
-        public Escenario()
+        public Escenario(RequestRateLimitMetadata? authEmailRateLimit = null)
         {
+            var limit = authEmailRateLimit ?? new RequestRateLimitMetadata(5, TimeSpan.FromMinutes(10));
             _clock = new FakeClock(utcNow);
             _middleware = new RequestRateLimitMiddleware(_ =>
             {
@@ -161,8 +161,8 @@ public sealed class PruebasDeLimiteDeSolicitudes
 
             _endpoints = new Dictionary<string, Endpoint>
             {
-                [Recovery] = CrearEndpoint(Recovery, RequestRateLimit.PasswordRecovery),
-                [ResendActivation] = CrearEndpoint(ResendActivation, RequestRateLimit.ActivationResend),
+                [Recovery] = CrearEndpoint(Recovery, limit),
+                [ResendActivation] = CrearEndpoint(ResendActivation, limit),
                 [Login] = CrearEndpoint(Login, limit: null),
             };
         }
@@ -200,11 +200,11 @@ public sealed class PruebasDeLimiteDeSolicitudes
             return reader.ReadToEnd();
         }
 
-        private static Endpoint CrearEndpoint(string path, RequestRateLimit? limit)
+        private static Endpoint CrearEndpoint(string path, RequestRateLimitMetadata? limit)
         {
             var metadata = limit is null
                 ? new EndpointMetadataCollection()
-                : new EndpointMetadataCollection(new RequestRateLimitMetadata(limit));
+                : new EndpointMetadataCollection(limit);
 
             return new Endpoint(_ => Task.CompletedTask, metadata, path);
         }

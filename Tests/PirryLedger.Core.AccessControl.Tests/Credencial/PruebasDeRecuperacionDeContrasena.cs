@@ -14,7 +14,7 @@ namespace PirryLedger.Core.AccessControl.Tests.Credencial;
 //   solicitud ResetPassword y el codigo sale cuando un Administrator la aprueba.
 // - Un Administrator esta exento y recibe su codigo de inmediato, porque con un
 //   solo Administrator RF-GP-07 haria imposible aprobar su propia solicitud.
-// - El codigo vale cuatro horas, no quince minutos.
+// - El código vence con la vigencia que recibe el emisor.
 // - Completar la recuperacion consume la concesion una sola vez.
 public sealed class PruebasDeRecuperacionDeContrasena
 {
@@ -24,7 +24,7 @@ public sealed class PruebasDeRecuperacionDeContrasena
     private const string OldPassword = "old12345";
     private const string NewPassword = "new12345";
 
-    private static Escenario CrearEscenario(Role role = Role.Standard)
+    private static Escenario CrearEscenario(Role role = Role.Standard, TimeSpan? validity = null)
     {
         var clock = new FakeClock(utcNow);
         var users = new FakeUserRepository();
@@ -34,15 +34,17 @@ public sealed class PruebasDeRecuperacionDeContrasena
         var queue = new InMemoryEmailQueue();
         var hasher = new FakePasswordHasher();
         var issuer = new PasswordResetIssuer(
-            users, codes, queue, clock, RecoveryCodePolicy.Validity);
+            users, codes, queue, clock, validity ?? TimeSpan.FromHours(4), new ImmediateApplicationTransaction());
         var permissions = new FakePermissionAuthority(
             PermissionNames.ResetPassword,
             PermissionNames.ChangePassword);
         var requests = new FakePermissionRequestGateway();
+        var auditWriter = new RecordingAuditWriter();
         var caso = new PasswordRecovery(
-            users, codes, issuer, permissions, requests, clock, hasher);
+            users, codes, issuer, permissions, requests, clock, hasher,
+            auditWriter, new ImmediateApplicationTransaction());
 
-        return new Escenario(clock, users, user, codes, queue, permissions, requests, issuer, caso);
+        return new Escenario(clock, users, user, codes, queue, permissions, requests, issuer, caso, auditWriter);
     }
 
     // Extrae el codigo en claro del cuerpo del correo. Solo vive ahi.
@@ -77,7 +79,9 @@ public sealed class PruebasDeRecuperacionDeContrasena
         // ADR 014, decision 6: el Administrator esta exento.
         var correo = Assert.Single(escenario.Queue.Emails);
         Assert.Equal(AdminEmail, correo.Recipient);
-        Assert.Single(escenario.Codes.Saved);
+        var code = Assert.Single(escenario.Codes.Saved);
+        Assert.Equal(PasswordResetOrigin.Self, code.Origin);
+        Assert.Equal(escenario.User.Id, code.InitiatedByUserId);
         Assert.Empty(escenario.Requests.Pending);
 
         // El texto del correo sigue la duracion real, no un numero escrito a mano.
@@ -87,17 +91,55 @@ public sealed class PruebasDeRecuperacionDeContrasena
         await escenario.Caso.CompleteAsync(CodigoDelCorreo(correo), NewPassword);
 
         Assert.Equal($"hash:{NewPassword}", escenario.User.PasswordHash);
+        var audit = Assert.Single(escenario.AuditWriter.Events);
+        Assert.Equal(escenario.User.Id, audit.ActorId);
+        Assert.Equal("PasswordResetCompleted", audit.Action);
+        Assert.Equal("User", audit.Entity);
+        Assert.Equal(escenario.User.Id, audit.EntityId);
+        Assert.Equal(escenario.Clock.UtcNow, audit.OccurredAtUtc);
+        Assert.Equal("Self", audit.BeforeValue.GetProperty("origin").GetString());
+        Assert.Equal("Self", audit.AfterValue.GetProperty("origin").GetString());
+        Assert.Equal("not-completed", audit.BeforeValue.GetProperty("resetStatus").GetString());
+        Assert.Equal("completed", audit.AfterValue.GetProperty("resetStatus").GetString());
+        Assert.Equal(escenario.User.Id, audit.BeforeValue.GetProperty("initiatedByUserId").GetGuid());
+        Assert.Equal(escenario.User.Id, audit.AfterValue.GetProperty("initiatedByUserId").GetGuid());
+        var values = audit.BeforeValue.ToString() + audit.AfterValue;
+        Assert.DoesNotContain("password", values, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("hash", values, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("code", values, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
-    public async Task ElCodigoEsDeUnSoloUsoYExpiraEnCuatroHoras()
+    public async Task UnCodigoReemplazadoMientrasSeBloqueaLaCuentaNoCambiaLaContrasena()
     {
         var escenario = CrearEscenario(Role.Administrator);
+        await escenario.Caso.RequestAsync(AdminEmail);
+        var anterior = CodigoDelCorreo(Assert.Single(escenario.Queue.Emails));
+        escenario.Users.BeforeFindForUpdate = id =>
+        {
+            escenario.Users.BeforeFindForUpdate = null;
+            return escenario.Issuer.IssueForcedAsync(id, Guid.NewGuid());
+        };
+
+        await Assert.ThrowsAsync<RecoveryRejectedException>(
+            () => escenario.Caso.CompleteAsync(anterior, NewPassword));
+
+        Assert.Equal($"hash:{OldPassword}", escenario.User.PasswordHash);
+        Assert.Empty(escenario.AuditWriter.Events);
+        Assert.Equal(PasswordResetOrigin.Administrator, Assert.Single(escenario.Codes.Saved).Origin);
+    }
+
+    [Fact]
+    public async Task ElCodigoEsDeUnSoloUsoYVenceEnElInstanteConfigurado()
+    {
+        var vigencia = TimeSpan.FromHours(1);
+        var escenario = CrearEscenario(Role.Administrator, vigencia);
 
         // Primer codigo: se usa una vez y no sirve una segunda.
         await escenario.Caso.RequestAsync(AdminEmail);
         var primero = CodigoDelCorreo(escenario.Queue.Emails[0]);
 
+        escenario.Clock.Advance(vigencia - TimeSpan.FromTicks(1));
         await escenario.Caso.CompleteAsync(primero, NewPassword);
         await Assert.ThrowsAsync<RecoveryRejectedException>(
             () => escenario.Caso.CompleteAsync(primero, "other123"));
@@ -107,9 +149,9 @@ public sealed class PruebasDeRecuperacionDeContrasena
         var segundo = CodigoDelCorreo(escenario.Queue.Emails[1]);
         var codigoGuardado = escenario.Codes.Saved.Single(code => !code.IsUsed);
 
-        Assert.Equal(utcNow.Add(TimeSpan.FromHours(4)), codigoGuardado.ExpiresAtUtc);
-
-        escenario.Clock.Advance(TimeSpan.FromHours(4));
+        Assert.Equal(escenario.Clock.UtcNow.Add(vigencia), codigoGuardado.ExpiresAtUtc);
+        Assert.Contains("1 hora", escenario.Queue.Emails[1].Body);
+        escenario.Clock.Advance(vigencia);
 
         await Assert.ThrowsAsync<RecoveryRejectedException>(
             () => escenario.Caso.CompleteAsync(segundo, "other123"));
@@ -125,7 +167,7 @@ public sealed class PruebasDeRecuperacionDeContrasena
         // Simula la aprobacion: el Administrator concedio ResetPassword y el
         // codigo se emitio entonces (ApprovePermissionRequest lo hace).
         escenario.Permissions.Grant(escenario.User.Id, PermissionNames.ResetPassword);
-        await escenario.Issuer.IssueAsync(escenario.User.Id);
+        await escenario.Issuer.IssueSelfAsync(escenario.User.Id);
 
         var codigo = CodigoDelCorreo(Assert.Single(escenario.Queue.Emails));
 
@@ -152,13 +194,12 @@ public sealed class PruebasDeRecuperacionDeContrasena
         Assert.Empty(escenario.Requests.Pending);
     }
 
-    // ADR 014, decision 7: la duracion es una sola constante y el texto del
-    // correo se deriva de ella.
-    [Fact]
-    public void LaVigenciaDelCodigoEsDeCuatroHoras()
+    [Theory]
+    [InlineData(1, "1 hora")]
+    [InlineData(4, "4 horas")]
+    public void ElTextoDescribeLasHorasConfiguradas(int horas, string texto)
     {
-        Assert.Equal(TimeSpan.FromHours(4), RecoveryCodePolicy.Validity);
-        Assert.Equal("4 horas", RecoveryCodePolicy.Describe(RecoveryCodePolicy.Validity));
+        Assert.Equal(texto, RecoveryCodePolicy.Describe(TimeSpan.FromHours(horas)));
     }
 
     private sealed record Escenario(
@@ -170,5 +211,6 @@ public sealed class PruebasDeRecuperacionDeContrasena
         FakePermissionAuthority Permissions,
         FakePermissionRequestGateway Requests,
         PasswordResetIssuer Issuer,
-        PasswordRecovery Caso);
+        PasswordRecovery Caso,
+        RecordingAuditWriter AuditWriter);
 }

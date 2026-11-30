@@ -36,6 +36,25 @@ internal sealed class UserRepository : IUserRepository
             .FirstOrDefaultAsync(user => user.Id == userId, cancellationToken);
     }
 
+    public async Task<User?> FindByIdForUpdateAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        if (_context.Database.CurrentTransaction is null)
+            throw new InvalidOperationException("La búsqueda bloqueada requiere una transacción activa.");
+
+        var tracked = _context.Users.Local.FirstOrDefault(user => user.Id == userId);
+        if (tracked is not null)
+        {
+            var entry = _context.Entry(tracked);
+            if (entry.State != EntityState.Unchanged)
+                throw new InvalidOperationException("El usuario tiene cambios pendientes de guardar.");
+            entry.State = EntityState.Detached;
+        }
+
+        return await _context.Users.FromSqlInterpolated($"""
+            SELECT * FROM ac_users WHERE id = {userId} FOR UPDATE
+            """).FirstOrDefaultAsync(cancellationToken);
+    }
+
     public Task<User?> FindCurrentByIdAsync(Guid userId, CancellationToken cancellationToken = default) =>
         _context.Users.AsNoTracking().FirstOrDefaultAsync(user => user.Id == userId, cancellationToken);
 

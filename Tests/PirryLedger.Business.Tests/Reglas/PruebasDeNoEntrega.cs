@@ -47,7 +47,7 @@ public sealed class PruebasDeNoEntrega
     {
         // Arrange
         var factura = FacturaEmitida(isDelivery: false);
-        factura.Collect(new[] { InvoicePayment.Transfer(500m, Ahora, Guid.Parse("11111111-1111-1111-1111-111111111111")) });
+        factura.Collect(new[] { InvoicePayment.Transfer(500m, Ahora, Guid.Parse("11111111-1111-1111-1111-111111111111"), Ahora.AddDays(4)) });
 
         // Act + Assert
         Assert.Throws<InvalidInvoiceTransitionException>(() => factura.MarkAsNotDelivered());

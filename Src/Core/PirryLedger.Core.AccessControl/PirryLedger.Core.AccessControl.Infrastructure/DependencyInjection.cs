@@ -5,6 +5,7 @@ using PirryLedger.Core.AccessControl.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using PirryLedger.Core.Contracts.Auth;
+using PirryLedger.Core.Contracts.Audit;
 using PirryLedger.Core.Contracts.Notifications;
 using PirryLedger.Core.Contracts.Permissions;
 using PirryLedger.Core.Contracts.Time;
@@ -15,13 +16,12 @@ namespace PirryLedger.Core.AccessControl.Infrastructure;
 // necesita saber que DbContext, repositorios o casos de uso existen aqui (RD-01).
 public static class DependencyInjection
 {
-    // Decision de Franklin. El ADR justifica por que absoluta y no deslizante.
-    private static readonly TimeSpan SessionDuration = TimeSpan.FromHours(8);
-
     public static IServiceCollection AddAccessControl(
         this IServiceCollection services,
         string connectionString,
-        string baseUrl)
+        string baseUrl,
+        TimeSpan sessionLifetime,
+        TimeSpan recoveryLifetime)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
         ArgumentException.ThrowIfNullOrWhiteSpace(baseUrl);
@@ -63,14 +63,13 @@ public static class DependencyInjection
 
         services.AddScoped<ActivateAccount>();
 
-        // Decision de Franklin (docs/adr/001-session-credential.md): caducidad
-        // ABSOLUTA de 8 horas. La Session no se renueva al usarla.
+        // La sesión vence en la fecha fijada al emitirla (ADR 001).
         services.AddScoped<Login>(provider => new Login(
             provider.GetRequiredService<IUserRepository>(),
             provider.GetRequiredService<ISessionRepository>(),
             provider.GetRequiredService<IPasswordHasher>(),
             provider.GetRequiredService<IClock>(),
-            SessionDuration));
+            sessionLifetime));
 
         services.AddScoped<Logout>();
         services.AddScoped<Authenticate>(provider => new Authenticate(
@@ -111,9 +110,8 @@ public static class DependencyInjection
             provider.GetRequiredService<IRecoveryCodeRepository>(),
             provider.GetRequiredService<IEmailQueue>(),
             provider.GetRequiredService<IClock>(),
-            // ADR 014: la duracion vive en la capa Application para que el texto
-            // del correo y la fecha de vencimiento salgan del mismo valor.
-            RecoveryCodePolicy.Validity));
+            recoveryLifetime,
+            provider.GetRequiredService<IApplicationTransaction>()));
 
         // ADR 014: el contrato que consume la pieza de Permissions al aprobar un
         // ResetPassword. La implementacion es de esta pieza; Permissions solo ve
@@ -128,15 +126,20 @@ public static class DependencyInjection
             provider.GetRequiredService<IPermissionAuthority>(),
             provider.GetRequiredService<IPermissionRequestGateway>(),
             provider.GetRequiredService<IClock>(),
-            provider.GetRequiredService<IPasswordHasher>()));
+            provider.GetRequiredService<IPasswordHasher>(),
+            provider.GetRequiredService<IAuditWriter>(),
+            provider.GetRequiredService<IApplicationTransaction>()));
 
         services.AddScoped<ForcePasswordReset>(provider => new ForcePasswordReset(
             provider.GetRequiredService<IUserRepository>(),
+            provider.GetRequiredService<IRecoveryCodeRepository>(),
             provider.GetRequiredService<Authenticate>(),
             provider.GetRequiredService<IPermissionAuthority>(),
             provider.GetRequiredService<IPasswordResetIssuer>(),
             provider.GetRequiredService<IClock>(),
-            provider.GetRequiredService<IPasswordHasher>()));
+            provider.GetRequiredService<IPasswordHasher>(),
+            provider.GetRequiredService<IAuditWriter>(),
+            provider.GetRequiredService<IApplicationTransaction>()));
 
         services.AddScoped<ChangeOwnPassword>();
 

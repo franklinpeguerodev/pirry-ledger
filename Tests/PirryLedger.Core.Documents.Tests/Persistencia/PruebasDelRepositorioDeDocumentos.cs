@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using PirryLedger.Core.Documents.Domain.Entities;
-using PirryLedger.Core.Documents.Domain.Rules;
 using PirryLedger.Core.Documents.Infrastructure.Persistence;
 
 namespace PirryLedger.Core.Documents.Tests.Persistencia;
@@ -99,5 +98,5 @@ public sealed class PruebasDelRepositorioDeDocumentos
             Branch,
             $"documents/{Guid.NewGuid()}",
             UploadedAt,
-            DocumentRules.DefaultMaxSizeBytes);
+            EscenarioDeDocumentos.TestUploadLimitBytes);
 }

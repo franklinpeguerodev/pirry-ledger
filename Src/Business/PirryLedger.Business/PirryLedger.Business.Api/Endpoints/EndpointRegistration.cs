@@ -10,20 +10,18 @@ using PirryLedger.Business.Application.UseCases;
 using PirryLedger.Business.Domain.Enums;
 using PirryLedger.Business.Domain.Rules;
 using PirryLedger.Business.Domain.StateMachines;
-using PirryLedger.Core.AccessControl.Api;
-using PirryLedger.Core.AccessControl.Application;
 using PirryLedger.Core.Contracts.Auth;
-using PirryLedger.Core.AccessControl.Domain.Enums;
 
 namespace PirryLedger.Business.Api;
 
 // RF-NEG-02 + RF-NEG-06: las rutas del negocio pertenecen al modulo del negocio
 // (RD-01). Aqui solo se traduce HTTP a una llamada de caso de uso: ninguna regla
-// vive en esta capa (RD-02). El acceso lo declara WithAccess y lo resuelve la
-// tabla de RoleRequirements; el endpoint no compara roles.
+// vive en esta capa (RD-02). El acceso se declara con OperationMetadata y lo resuelve la
+// tabla de RoleRequirements.
 public static class EndpointRegistration
 {
-    public static IEndpointRouteBuilder MapBusiness(this IEndpointRouteBuilder endpoints)
+    public static IEndpointRouteBuilder MapBusiness(
+        this IEndpointRouteBuilder endpoints, RequestRateLimitMetadata imageSyncRateLimit)
     {
         endpoints.MapBusinessDays();
         endpoints.MapDebts();
@@ -31,26 +29,26 @@ public static class EndpointRegistration
             [Microsoft.AspNetCore.Mvc.FromServices] RecoverUndeliveredInvoice useCase,
             CancellationToken cancellationToken) => RunAsync(async () =>
                 Results.Ok(InvoiceResponse.From(await useCase.ExecuteAsync(id, ToPayments(body.Payments), cancellationToken)))))
-            .WithAccess(Operation.RecoverUndeliveredInvoice);
+            .WithMetadata(new OperationMetadata(Operation.RecoverUndeliveredInvoice));
         endpoints.MapGet("/api/billing/categories", (ManageClassification useCase, CancellationToken ct) =>
             RunAsync(async () => Results.Ok(await useCase.ListAsync(ct))))
-            .WithAccess(Operation.ListProductClassification);
+            .WithMetadata(new OperationMetadata(Operation.ListProductClassification));
 
         endpoints.MapPost("/api/admin/categories", (ClassificationBody body, ManageClassification useCase, CancellationToken ct) =>
             RunAsync(async () => Results.Json(await useCase.SaveCategoryAsync(null, body.Name ?? string.Empty, ct), statusCode: 201)))
-            .WithAccess(Operation.ManageProductClassification);
+            .WithMetadata(new OperationMetadata(Operation.ManageProductClassification));
 
         endpoints.MapPut("/api/admin/categories/{id:guid}", (Guid id, ClassificationBody body, ManageClassification useCase, CancellationToken ct) =>
             RunAsync(async () => Results.Ok(await useCase.SaveCategoryAsync(id, body.Name ?? string.Empty, ct))))
-            .WithAccess(Operation.ManageProductClassification);
+            .WithMetadata(new OperationMetadata(Operation.ManageProductClassification));
 
         endpoints.MapPost("/api/admin/categories/{categoryId:guid}/subcategories", (Guid categoryId, ClassificationBody body, ManageClassification useCase, CancellationToken ct) =>
             RunAsync(async () => Results.Json(await useCase.SaveSubcategoryAsync(categoryId, null, body.Name ?? string.Empty, ct), statusCode: 201)))
-            .WithAccess(Operation.ManageProductClassification);
+            .WithMetadata(new OperationMetadata(Operation.ManageProductClassification));
 
         endpoints.MapPut("/api/admin/categories/{categoryId:guid}/subcategories/{id:guid}", (Guid categoryId, Guid id, ClassificationBody body, ManageClassification useCase, CancellationToken ct) =>
             RunAsync(async () => Results.Ok(await useCase.SaveSubcategoryAsync(categoryId, id, body.Name ?? string.Empty, ct))))
-            .WithAccess(Operation.ManageProductClassification);
+            .WithMetadata(new OperationMetadata(Operation.ManageProductClassification));
 
         endpoints.MapPost("/api/admin/products", (
             ProductBody body,
@@ -73,7 +71,7 @@ public static class EndpointRegistration
                     ProductResponse.From(product, image),
                     statusCode: StatusCodes.Status201Created);
             }))
-        .WithAccess(Operation.CreateProduct);
+        .WithMetadata(new OperationMetadata(Operation.CreateProduct));
 
         endpoints.MapPut("/api/admin/products/{id:guid}", (
             Guid id,
@@ -94,7 +92,7 @@ public static class EndpointRegistration
 
                 return Results.Ok(ProductResponse.From(product, image));
             }))
-        .WithAccess(Operation.UpdateProduct);
+        .WithMetadata(new OperationMetadata(Operation.UpdateProduct));
 
         endpoints.MapPost("/api/admin/products/{id:guid}/active", (
             Guid id,
@@ -109,7 +107,7 @@ public static class EndpointRegistration
 
                 return Results.Ok(ProductResponse.From(product, image));
             }))
-        .WithAccess(Operation.SetProductActive);
+        .WithMetadata(new OperationMetadata(Operation.SetProductActive));
 
         endpoints.MapGet("/api/billing/products", (
             ListProducts useCase,
@@ -122,7 +120,7 @@ public static class EndpointRegistration
                 var products = await useCase.ExecuteAsync(cancellationToken, categoryId, subcategoryId, unclassified ?? false);
                 return Results.Ok(products.Select(ProductResponse.From).ToList());
             }))
-        .WithAccess(Operation.ListProducts);
+        .WithMetadata(new OperationMetadata(Operation.ListProducts));
 
         // ADR 015: la imagen de un producto. Solo el Administrador la sube,
         // la reemplaza o la quita.
@@ -146,7 +144,7 @@ public static class EndpointRegistration
 
                 return Results.Ok(ProductImageResponse.From(image));
             }))
-        .WithAccess(Operation.SetProductImage);
+        .WithMetadata(new OperationMetadata(Operation.SetProductImage));
 
         endpoints.MapDelete("/api/admin/products/{id:guid}/image", (
             Guid id,
@@ -158,7 +156,7 @@ public static class EndpointRegistration
 
                 return Results.NoContent();
             }))
-        .WithAccess(Operation.RemoveProductImage);
+        .WithMetadata(new OperationMetadata(Operation.RemoveProductImage));
 
         // ADR 015: la sincronizacion de las imagenes. El cliente manda el
         // cursor que el servidor le dio y recibe lo que cambio: las altas con
@@ -179,25 +177,24 @@ public static class EndpointRegistration
 
                 return Results.Ok(ProductImageSyncResponse.From(result));
             }))
-        .WithAccess(Operation.SyncProductImages)
-        .RequireRequestRateLimit(RequestRateLimit.ProductImageSync);
+        .WithMetadata(new OperationMetadata(Operation.SyncProductImages))
+        .WithMetadata(imageSyncRateLimit);
 
         // RF-NEG-02: emitir una factura. El borrador vive solo en el cliente, asi
         // que se guarda ya emitida. Responde 201 con la factura creada.
         endpoints.MapPost("/api/billing/invoices", (
             IssueInvoiceBody body,
             IssueInvoice useCase,
-            Authenticate authenticate,
+            ICurrentOperationAuthorization authorization,
             IBranchDirectory branches,
-            HttpRequest httpRequest,
             CancellationToken cancellationToken) =>
             RunAsync(async () =>
             {
-                var caller = await authenticate.ExecuteAsync(
-                    TokenBearer.Read(httpRequest) ?? string.Empty,
+                var caller = await authorization.RevalidateAsync(
+                    Operation.IssueInvoice,
                     cancellationToken);
 
-                var branchId = caller.Role == Role.Administrator
+                var branchId = caller.IsAdministrator
                     ? body.BranchId
                     : caller.BranchId;
                 var branch = await branches.FindAsync(branchId, cancellationToken)
@@ -222,7 +219,7 @@ public static class EndpointRegistration
                     InvoiceResponse.From(invoice),
                     statusCode: StatusCodes.Status201Created);
             }))
-        .WithAccess(Operation.IssueInvoice);
+        .WithMetadata(new OperationMetadata(Operation.IssueInvoice));
 
         // RF-NEG-02: cobrar la factura. El cajero que cobra sale de la sesion,
         // nunca del cuerpo de la peticion.
@@ -230,13 +227,12 @@ public static class EndpointRegistration
             Guid id,
             CollectPaymentBody body,
             CollectInvoicePayment useCase,
-            Authenticate authenticate,
-            HttpRequest httpRequest,
+            ICurrentOperationAuthorization authorization,
             CancellationToken cancellationToken) =>
             RunAsync(async () =>
             {
-                var caller = await authenticate.ExecuteAsync(
-                    TokenBearer.Read(httpRequest) ?? string.Empty,
+                var caller = await authorization.RevalidateAsync(
+                    Operation.CollectInvoicePayment,
                     cancellationToken);
 
                 var invoice = await useCase.ExecuteAsync(
@@ -247,20 +243,19 @@ public static class EndpointRegistration
 
                 return Results.Ok(InvoiceResponse.From(invoice));
             }))
-        .WithAccess(Operation.CollectInvoicePayment);
+        .WithMetadata(new OperationMetadata(Operation.CollectInvoicePayment));
 
         // RF-NEG-02: dejar la factura como deuda, con o sin pago parcial.
         endpoints.MapPost("/api/billing/invoices/{id:guid}/debt", (
             Guid id,
             LeaveAsDebtBody body,
             LeaveInvoiceAsDebt useCase,
-            Authenticate authenticate,
-            HttpRequest httpRequest,
+            ICurrentOperationAuthorization authorization,
             CancellationToken cancellationToken) =>
             RunAsync(async () =>
             {
-                var caller = await authenticate.ExecuteAsync(
-                    TokenBearer.Read(httpRequest) ?? string.Empty,
+                var caller = await authorization.RevalidateAsync(
+                    Operation.LeaveInvoiceAsDebt,
                     cancellationToken);
 
                 var payments = body.Payments is null ? null : ToPayments(body.Payments);
@@ -274,7 +269,7 @@ public static class EndpointRegistration
 
                 return Results.Ok(InvoiceResponse.From(invoice));
             }))
-        .WithAccess(Operation.LeaveInvoiceAsDebt);
+        .WithMetadata(new OperationMetadata(Operation.LeaveInvoiceAsDebt));
 
         // RF-NEG-02: editar los items de una factura emitida. Solo desde Issued;
         // el historial y el aviso al Administrator los resuelve el agregado.
@@ -282,13 +277,12 @@ public static class EndpointRegistration
             Guid id,
             EditItemsBody body,
             EditInvoiceItems useCase,
-            Authenticate authenticate,
-            HttpRequest httpRequest,
+            ICurrentOperationAuthorization authorization,
             CancellationToken cancellationToken) =>
             RunAsync(async () =>
             {
-                var caller = await authenticate.ExecuteAsync(
-                    TokenBearer.Read(httpRequest) ?? string.Empty,
+                var caller = await authorization.RevalidateAsync(
+                    Operation.EditInvoiceItems,
                     cancellationToken);
 
                 var invoice = await useCase.ExecuteAsync(
@@ -299,7 +293,7 @@ public static class EndpointRegistration
 
                 return Results.Ok(InvoiceResponse.From(invoice));
             }))
-        .WithAccess(Operation.EditInvoiceItems);
+        .WithMetadata(new OperationMetadata(Operation.EditInvoiceItems));
 
         // RF-NEG-02: marcar una factura de delivery como no entregada.
         endpoints.MapPost("/api/billing/invoices/{id:guid}/not-delivered", (
@@ -312,7 +306,7 @@ public static class EndpointRegistration
 
                 return Results.Ok(InvoiceResponse.From(invoice));
             }))
-        .WithAccess(Operation.MarkInvoiceAsNotDelivered);
+        .WithMetadata(new OperationMetadata(Operation.MarkInvoiceAsNotDelivered));
 
         // RF-NEG-06: anular. Desde Issued no pide permiso; desde Paid o InDebt
         // consume la concesion y, si no la hay, pide el permiso y rechaza con 403
@@ -320,20 +314,19 @@ public static class EndpointRegistration
         endpoints.MapPost("/api/billing/invoices/{id:guid}/cancel", (
             Guid id,
             CancelInvoice useCase,
-            Authenticate authenticate,
-            HttpRequest httpRequest,
+            ICurrentOperationAuthorization authorization,
             CancellationToken cancellationToken) =>
             RunAsync(async () =>
             {
-                var caller = await authenticate.ExecuteAsync(
-                    TokenBearer.Read(httpRequest) ?? string.Empty,
+                var caller = await authorization.RevalidateAsync(
+                    Operation.CancelInvoice,
                     cancellationToken);
 
                 var invoice = await useCase.ExecuteAsync(id, caller.Id, cancellationToken);
 
                 return Results.Ok(InvoiceResponse.From(invoice));
             }))
-        .WithAccess(Operation.CancelInvoice);
+        .WithMetadata(new OperationMetadata(Operation.CancelInvoice));
 
         // RF-NEG-02: el Administrator confirma que la transferencia llego.
         endpoints.MapPost("/api/billing/invoices/{id:guid}/transfers/confirm", (
@@ -346,7 +339,7 @@ public static class EndpointRegistration
 
                 return Results.Ok(InvoiceResponse.From(invoice));
             }))
-        .WithAccess(Operation.ConfirmInvoiceTransfer);
+        .WithMetadata(new OperationMetadata(Operation.ConfirmInvoiceTransfer));
 
         // RF-NEG-02: el Administrator rechaza una transferencia que no llego.
         endpoints.MapPost("/api/billing/invoices/{id:guid}/transfers/reject", (
@@ -365,20 +358,19 @@ public static class EndpointRegistration
 
                 return Results.Ok(InvoiceResponse.From(invoice));
             }))
-        .WithAccess(Operation.RejectInvoiceTransfer);
+        .WithMetadata(new OperationMetadata(Operation.RejectInvoiceTransfer));
 
         // RF-NEG-02: Estándar de la sucursal o Administrador registra un abono.
         endpoints.MapPost("/api/billing/invoices/{id:guid}/payments", (
             Guid id,
             DebtPaymentBody body,
             [Microsoft.AspNetCore.Mvc.FromServices] RegisterDebtPayment useCase,
-            Authenticate authenticate,
-            HttpRequest httpRequest,
+            ICurrentOperationAuthorization authorization,
             CancellationToken cancellationToken) =>
             RunAsync(async () =>
             {
-                var caller = await authenticate.ExecuteAsync(
-                    TokenBearer.Read(httpRequest) ?? string.Empty,
+                var caller = await authorization.RevalidateAsync(
+                    Operation.RegisterDebtPayment,
                     cancellationToken);
 
                 var invoice = await useCase.ExecuteAsync(
@@ -390,47 +382,45 @@ public static class EndpointRegistration
 
                 return Results.Ok(DebtSummary.From(invoice));
             }))
-        .WithAccess(Operation.RegisterDebtPayment);
+        .WithMetadata(new OperationMetadata(Operation.RegisterDebtPayment));
 
         // RF-NEG-02: consultar facturas. Cualquier sesion valida.
         endpoints.MapGet("/api/billing/invoices", (
             ListInvoices useCase,
-            Authenticate authenticate,
-            HttpRequest httpRequest,
+            ICurrentOperationAuthorization authorization,
             CancellationToken cancellationToken) =>
             RunAsync(async () =>
             {
-                var caller = await authenticate.ExecuteAsync(
-                    TokenBearer.Read(httpRequest) ?? string.Empty,
+                var caller = await authorization.RevalidateAsync(
+                    Operation.ListInvoices,
                     cancellationToken);
-                Guid? branchId = caller.Role == Role.Administrator
+                Guid? branchId = caller.IsAdministrator
                     ? null
                     : caller.BranchId;
                 var invoices = await useCase.ExecuteAsync(branchId, cancellationToken);
 
-                return Results.Ok(invoices.Select(invoice => InvoiceResponse.From(invoice, caller.Role == Role.Administrator)).ToList());
+                return Results.Ok(invoices.Select(invoice => InvoiceResponse.From(invoice, caller.IsAdministrator)).ToList());
             }))
-        .WithAccess(Operation.ListInvoices);
+        .WithMetadata(new OperationMetadata(Operation.ListInvoices));
 
         endpoints.MapGet("/api/billing/invoices/{id:guid}", (
             Guid id,
             GetInvoice useCase,
-            Authenticate authenticate,
-            HttpRequest httpRequest,
+            ICurrentOperationAuthorization authorization,
             CancellationToken cancellationToken) =>
             RunAsync(async () =>
             {
-                var caller = await authenticate.ExecuteAsync(
-                    TokenBearer.Read(httpRequest) ?? string.Empty,
+                var caller = await authorization.RevalidateAsync(
+                    Operation.GetInvoice,
                     cancellationToken);
-                Guid? branchId = caller.Role == Role.Administrator
+                Guid? branchId = caller.IsAdministrator
                     ? null
                     : caller.BranchId;
                 var invoice = await useCase.ExecuteAsync(id, branchId, cancellationToken);
 
-                return Results.Ok(InvoiceResponse.From(invoice, caller.Role == Role.Administrator));
+                return Results.Ok(InvoiceResponse.From(invoice, caller.IsAdministrator));
             }))
-        .WithAccess(Operation.GetInvoice);
+        .WithMetadata(new OperationMetadata(Operation.GetInvoice));
 
         // RF-NEG-02: el historial de edicion es solo del Administrator.
         endpoints.MapGet("/api/billing/invoices/{id:guid}/edits", (
@@ -443,7 +433,7 @@ public static class EndpointRegistration
 
                 return Results.Ok(edits.Select(InvoiceEditResponse.From).ToList());
             }))
-        .WithAccess(Operation.ListInvoiceEdits);
+        .WithMetadata(new OperationMetadata(Operation.ListInvoiceEdits));
 
         return endpoints;
     }

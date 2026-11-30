@@ -1,7 +1,7 @@
 # Criterios de aceptación — Notificaciones y reportes
 
 Preparados antes de implementar el motor nuevo. No constituyen evidencia de ejecución.
-Fuente: `assignments/practica-5.md`; reglas: `reglas-operativas-practica-5.md`.
+Fuente: [assignments/practica-5.md](../../assignments/practica-5.md); reglas: [reglas-operativas-practica-5.md](reglas-operativas-practica-5.md).
 Escenarios automatizados con dobles y reloj falso; recepción real y persistencia
 se verifican aparte mediante instrucciones ejecutadas del README.
 
@@ -114,7 +114,7 @@ se verifican aparte mediante instrucciones ejecutadas del README.
 
 ## Contrato del negocio — RF-REP-02/03/04/05
 
-- Las nueve consultas de business-report-contract.md rechazan 401/403 antes de datos.
+- Las nueve consultas de [business-report-contract.md](business-report-contract.md) rechazan 401/403 antes de datos.
 - Consulta con nombre exacto A incluye líneas A; a es otro nombre. No se usa catálogo actual.
 - Subconjunto de productos omite Methods en JSON, también con datos vacíos.
 - Conteo global de facturas no suma conteos por producto.
@@ -137,7 +137,7 @@ No elimina la desviación RF-NOT-06 ni sustituye la revisión final.
 
 ## Ampliaciones de Asignación 3 — 2026-11-28
 
-Agregadas después de reproducir los hallazgos de `auditoria-asignacion-3.md`.
+Agregadas después de reproducir los hallazgos de [auditoria-asignacion-3.md](../asignacion-3/auditoria-asignacion-3.md).
 Los criterios anteriores siguen consultables en `62cfc86`. Estas ampliaciones
 definen la comprobación de las correcciones aprobadas por Franklin.
 

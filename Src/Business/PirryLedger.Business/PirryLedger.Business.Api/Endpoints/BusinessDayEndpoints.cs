@@ -5,7 +5,6 @@ using Microsoft.AspNetCore.Routing;
 using PirryLedger.Business.Application.UseCases;
 using PirryLedger.Business.Domain.Entities;
 using PirryLedger.Business.Domain.Rules;
-using PirryLedger.Core.AccessControl.Api;
 using PirryLedger.Core.Contracts.Auth;
 
 namespace PirryLedger.Business.Api;
@@ -17,15 +16,15 @@ public static class BusinessDayEndpoints
         endpoints.MapGet("/api/billing/branches/{branchId:guid}/business-days/current",
             (Guid branchId, [FromServices] ManageBusinessDays days, CancellationToken ct) =>
                 Run(async () => Results.Ok(Response(await days.CurrentAsync(branchId, ct)))))
-            .WithAccess(Operation.GetBusinessDay);
+            .WithMetadata(new OperationMetadata(Operation.GetBusinessDay));
         endpoints.MapPost("/api/billing/branches/{branchId:guid}/business-days/{id:guid}/close",
             (Guid branchId, Guid id, [FromServices] ManageBusinessDays days, CancellationToken ct) =>
                 Run(async () => Results.Ok(Response(await days.CloseAsync(branchId, id, ct)))))
-            .WithAccess(Operation.CloseBusinessDay);
+            .WithMetadata(new OperationMetadata(Operation.CloseBusinessDay));
         endpoints.MapPost("/api/billing/branches/{branchId:guid}/business-days/{id:guid}/reopen",
             (Guid branchId, Guid id, [FromServices] ManageBusinessDays days, CancellationToken ct) =>
                 Run(async () => Results.Ok(Response(await days.ReopenAsync(branchId, id, ct)))))
-            .WithAccess(Operation.ReopenBusinessDay);
+            .WithMetadata(new OperationMetadata(Operation.ReopenBusinessDay));
     }
 
     private static object? Response(BusinessDay? day) => day is null ? null : new

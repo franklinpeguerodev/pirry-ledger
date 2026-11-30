@@ -1,6 +1,5 @@
 using PirryLedger.Core.Contracts.Notifications;
 using PirryLedger.Core.Contracts.Persistence;
-using PirryLedger.Core.AccessControl.Application;
 using PirryLedger.Core.Contracts.Auth;
 using PirryLedger.Core.Contracts.Permissions;
 using PirryLedger.Core.Contracts.Time;
@@ -25,19 +24,22 @@ public sealed class CreatePermissionRequest
 
     private readonly IPermissionRequestRepository _requests;
     private readonly IPermissionAuthority _permissions;
-    private readonly Authenticate _authenticate;
+    private readonly ICurrentOperationAuthorization _authorization;
+    private readonly IBranchDirectory _branches;
     private readonly IClock _clock;
 
     public CreatePermissionRequest(
         IPermissionRequestRepository requests,
         IPermissionAuthority permissions,
-        Authenticate authenticate,
+        ICurrentOperationAuthorization authorization,
+        IBranchDirectory branches,
         IClock clock,
         INotificationPublisher? notifications = null, IApplicationTransaction? transaction = null)
     {
         _requests = requests;
         _permissions = permissions;
-        _authenticate = authenticate;
+        _authorization = authorization;
+        _branches = branches;
         _clock = clock;
         _notifications = notifications;
         _transaction = transaction;
@@ -47,13 +49,11 @@ public sealed class CreatePermissionRequest
     // responder 202 Accepted con Location al recurso. La solicitud todavia
     // esta en Pending: aprobar y aplicar ocurren en otra operacion.
     public Task<Guid> ExecuteAsync(
-        string plainToken,
         string requestedPermission,
         CancellationToken cancellationToken = default) =>
-        _transaction is null ? ExecuteCoreAsync(plainToken, requestedPermission, cancellationToken) : _transaction.ExecuteAsync(() => ExecuteCoreAsync(plainToken, requestedPermission, cancellationToken), cancellationToken);
+        _transaction is null ? ExecuteCoreAsync(requestedPermission, cancellationToken) : _transaction.ExecuteAsync(() => ExecuteCoreAsync(requestedPermission, cancellationToken), cancellationToken);
 
     private async Task<Guid> ExecuteCoreAsync(
-        string plainToken,
         string requestedPermission,
         CancellationToken cancellationToken = default)
     {
@@ -66,17 +66,18 @@ public sealed class CreatePermissionRequest
         // "no pidas un permiso que no existe" se valida contra el catalogo
         // antes de crear la solicitud, para no tener que limpiar filas
         // despues.
-        var caller = await _authenticate.ExecuteAsync(plainToken, cancellationToken);
+        var caller = await _authorization.RevalidateAsync(Operation.CreatePermissionRequest, cancellationToken);
 
         if (!_permissions.IsKnown(requestedPermission))
         {
             throw new PermissionRequestRejectedException("El permiso solicitado no existe.");
         }
 
+        var branchId = await PermissionRequestBranch.ResolveAsync(_branches, caller.IsAdministrator, caller.BranchId, cancellationToken);
         var request = PermissionRequest.Create(
             caller.Id,
             requestedPermission,
-            _clock.UtcNow, PermissionRequestBranch.Resolve(caller.Role == PirryLedger.Core.AccessControl.Domain.Enums.Role.Administrator, caller.BranchId));
+            _clock.UtcNow, branchId);
 
         await _requests.SaveAsync(request, cancellationToken);
         if (_notifications is not null)

@@ -1,4 +1,7 @@
 # PirryLedger — verificación manual completa de la Práctica 2.
+# Guion histórico de la etiqueta practica-2. El registro público y los
+# resultados esperados corresponden a esa versión. Para el alta vigente
+# por un Administrador, usa PirryLedger.Host.http (ADR 013).
 #
 # Qué es este archivo: el guion que recorre, contra la API real, todo lo que la
 # Práctica 2 pide comprobar. Está ordenado en las mismas secciones del brief
@@ -75,10 +78,9 @@
 
 # --- Entradas (completar una sola vez) ----------------------------------------
 
-# Host de la API. Coincide con el valor por defecto de
-# PIRRY_LEDGER_PUBLIC_BASE_URL (README, paso 4): esa variable fija a la vez el
-# host:puerto donde escucha la API y la dirección de los enlaces de activación.
-@host = http://localhost:5243
+# API local con PORT=8090, como en el README. Si usas otro PORT, ajusta @host.
+# PIRRY_LEDGER_PUBLIC_BASE_URL define la URL de los enlaces de activación.
+@host = http://localhost:8090
 
 # Usuario Estándar de la práctica. Es distinto del fixture de la Práctica 1
 # (ana@ejemplo.com) para que este guion no dependa del estado que dejen los
@@ -904,7 +906,7 @@ Content-Type: application/json
 # Si las etiquetas todavía no están creadas (fase 6 de la entrega), el mismo
 # control se hace plantando el cambio a mano: el anexo
 # docs/assignments/practica-2-defectos.md trae el cambio exacto de cada uno, y
-# la Entrada 4 de docs/bitacora-practica-2.md, el mapeo y cómo se obtuvo.
+# la Entrada 4 de docs/bitacoras/bitacora-practica-2.md, el mapeo y cómo se obtuvo.
 #
 # La comprobación que vale es `dotnet test`. Además, con el defecto plantado y
 # la API reiniciada, el síntoma por HTTP sería este (no hace falta para

@@ -1,3 +1,5 @@
+using PirryLedger.Core.AccessControl.Application;
+using PirryLedger.Core.Contracts.Auth;
 using PirryLedger.Core.Documents.Application.Exceptions;
 using PirryLedger.Core.Documents.Domain.Entities;
 
@@ -7,6 +9,23 @@ namespace PirryLedger.Core.Documents.Tests.CasosDeUso;
 // regla de propiedad y el rechazo de los eliminados.
 public sealed class PruebasDeListadoYDescargaDeDocumentos
 {
+    [Fact]
+    public async Task SesionRevocadaAntesDeEliminarConservaElRegistroYLosBytes()
+    {
+        var scenario = new EscenarioDeDocumentos();
+        var token = await scenario.OpenStandardSessionAsync();
+        var document = await scenario.NewUpload(token).ExecuteAsync("factura.pdf", "application/pdf", Content);
+        await scenario.Authenticate.AuthorizeOperationAsync(token, Operation.DeleteDocument);
+        var delete = scenario.NewDelete(token);
+        await new Logout(scenario.Sessions, scenario.Clock).ExecuteAsync(token);
+
+        await Assert.ThrowsAsync<InvalidSessionException>(() => delete.ExecuteAsync(document.Id));
+
+        Assert.False((await scenario.Documents.FindAsync(document.Id))!.IsDeleted);
+        Assert.Equal(1, scenario.Documents.SaveCount);
+        Assert.Equal(Content, Assert.Single(scenario.Store.Objects.Values));
+    }
+
     private static readonly byte[] Content = [1, 2, 3, 4];
 
     [Fact]
@@ -16,10 +35,10 @@ public sealed class PruebasDeListadoYDescargaDeDocumentos
         var standardToken = await scenario.OpenStandardSessionAsync();
         var otherToken = await scenario.OpenOtherSessionAsync();
 
-        await scenario.NewUpload().ExecuteAsync(standardToken, "mio.pdf", "application/pdf", Content);
-        await scenario.NewUpload().ExecuteAsync(otherToken, "ajeno.pdf", "application/pdf", Content);
+        await scenario.NewUpload(standardToken).ExecuteAsync("mio.pdf", "application/pdf", Content);
+        await scenario.NewUpload(otherToken).ExecuteAsync("ajeno.pdf", "application/pdf", Content);
 
-        var documents = await scenario.NewList().ExecuteAsync(standardToken);
+        var documents = await scenario.NewList(standardToken).ExecuteAsync();
 
         var document = Assert.Single(documents);
         Assert.Equal("mio.pdf", document.Name);
@@ -33,10 +52,10 @@ public sealed class PruebasDeListadoYDescargaDeDocumentos
         var otherToken = await scenario.OpenOtherSessionAsync();
         var adminToken = await scenario.OpenAdminSessionAsync();
 
-        await scenario.NewUpload().ExecuteAsync(standardToken, "mio.pdf", "application/pdf", Content);
-        await scenario.NewUpload().ExecuteAsync(otherToken, "ajeno.pdf", "application/pdf", Content);
+        await scenario.NewUpload(standardToken).ExecuteAsync("mio.pdf", "application/pdf", Content);
+        await scenario.NewUpload(otherToken).ExecuteAsync("ajeno.pdf", "application/pdf", Content);
 
-        var documents = await scenario.NewList().ExecuteAsync(adminToken);
+        var documents = await scenario.NewList(adminToken).ExecuteAsync();
 
         Assert.Equal(2, documents.Count);
     }
@@ -46,10 +65,10 @@ public sealed class PruebasDeListadoYDescargaDeDocumentos
     {
         var scenario = new EscenarioDeDocumentos();
         var token = await scenario.OpenStandardSessionAsync();
-        var document = await scenario.NewUpload().ExecuteAsync(token, "factura.pdf", "application/pdf", Content);
+        var document = await scenario.NewUpload(token).ExecuteAsync("factura.pdf", "application/pdf", Content);
 
-        await scenario.NewDelete().ExecuteAsync(token, document.Id);
-        var documents = await scenario.NewList().ExecuteAsync(token);
+        await scenario.NewDelete(token).ExecuteAsync(document.Id);
+        var documents = await scenario.NewList(token).ExecuteAsync();
 
         Assert.Empty(documents);
     }
@@ -59,9 +78,9 @@ public sealed class PruebasDeListadoYDescargaDeDocumentos
     {
         var scenario = new EscenarioDeDocumentos();
         var token = await scenario.OpenStandardSessionAsync();
-        var document = await scenario.NewUpload().ExecuteAsync(token, "factura.pdf", "application/pdf", Content);
+        var document = await scenario.NewUpload(token).ExecuteAsync("factura.pdf", "application/pdf", Content);
 
-        var content = await scenario.NewDownload().ExecuteAsync(token, document.Id);
+        var content = await scenario.NewDownload(token).ExecuteAsync(document.Id);
 
         Assert.Equal(Content, content.Content);
         Assert.Equal("factura.pdf", content.Name);
@@ -74,10 +93,10 @@ public sealed class PruebasDeListadoYDescargaDeDocumentos
         var scenario = new EscenarioDeDocumentos();
         var ownerToken = await scenario.OpenStandardSessionAsync();
         var otherToken = await scenario.OpenOtherSessionAsync();
-        var document = await scenario.NewUpload().ExecuteAsync(ownerToken, "factura.pdf", "application/pdf", Content);
+        var document = await scenario.NewUpload(ownerToken).ExecuteAsync("factura.pdf", "application/pdf", Content);
 
         await Assert.ThrowsAsync<DocumentAccessDeniedException>(
-            () => scenario.NewDownload().ExecuteAsync(otherToken, document.Id));
+            () => scenario.NewDownload(otherToken).ExecuteAsync(document.Id));
 
         var stored = await scenario.Documents.FindAsync(document.Id);
         Assert.False(stored!.IsDeleted);
@@ -90,9 +109,9 @@ public sealed class PruebasDeListadoYDescargaDeDocumentos
         var scenario = new EscenarioDeDocumentos();
         var ownerToken = await scenario.OpenStandardSessionAsync();
         var adminToken = await scenario.OpenAdminSessionAsync();
-        var document = await scenario.NewUpload().ExecuteAsync(ownerToken, "factura.pdf", "application/pdf", Content);
+        var document = await scenario.NewUpload(ownerToken).ExecuteAsync("factura.pdf", "application/pdf", Content);
 
-        var content = await scenario.NewDownload().ExecuteAsync(adminToken, document.Id);
+        var content = await scenario.NewDownload(adminToken).ExecuteAsync(document.Id);
 
         Assert.Equal(Content, content.Content);
     }
@@ -102,11 +121,11 @@ public sealed class PruebasDeListadoYDescargaDeDocumentos
     {
         var scenario = new EscenarioDeDocumentos();
         var token = await scenario.OpenStandardSessionAsync();
-        var document = await scenario.NewUpload().ExecuteAsync(token, "factura.pdf", "application/pdf", Content);
-        await scenario.NewDelete().ExecuteAsync(token, document.Id);
+        var document = await scenario.NewUpload(token).ExecuteAsync("factura.pdf", "application/pdf", Content);
+        await scenario.NewDelete(token).ExecuteAsync(document.Id);
 
         await Assert.ThrowsAsync<DocumentNotFoundException>(
-            () => scenario.NewDownload().ExecuteAsync(token, document.Id));
+            () => scenario.NewDownload(token).ExecuteAsync(document.Id));
     }
 
     [Fact]
@@ -114,9 +133,9 @@ public sealed class PruebasDeListadoYDescargaDeDocumentos
     {
         var scenario = new EscenarioDeDocumentos();
         var token = await scenario.OpenStandardSessionAsync();
-        var document = await scenario.NewUpload().ExecuteAsync(token, "factura.pdf", "application/pdf", Content);
+        var document = await scenario.NewUpload(token).ExecuteAsync("factura.pdf", "application/pdf", Content);
 
-        await scenario.NewDelete().ExecuteAsync(token, document.Id);
+        await scenario.NewDelete(token).ExecuteAsync(document.Id);
 
         var stored = await scenario.Documents.FindAsync(document.Id);
         Assert.NotNull(stored);
@@ -124,6 +143,15 @@ public sealed class PruebasDeListadoYDescargaDeDocumentos
         Assert.Equal(scenario.Standard.Id, stored.DeletedByUserId);
         Assert.Equal(scenario.Clock.UtcNow, stored.DeletedAtUtc);
         Assert.Single(scenario.Store.Objects);
+        Assert.Equal(2, scenario.AuditWriter.Events.Count);
+        var audit = scenario.AuditWriter.Events[1];
+        Assert.Equal(scenario.Standard.Id, audit.ActorId);
+        Assert.Equal("DocumentDeleted", audit.Action);
+        Assert.Equal("Document", audit.Entity);
+        Assert.Equal(document.Id, audit.EntityId);
+        Assert.Equal(stored.DeletedAtUtc, audit.OccurredAtUtc);
+        Assert.False(audit.BeforeValue.GetProperty("deleted").GetBoolean());
+        Assert.True(audit.AfterValue.GetProperty("deleted").GetBoolean());
     }
 
     [Fact]
@@ -132,14 +160,15 @@ public sealed class PruebasDeListadoYDescargaDeDocumentos
         var scenario = new EscenarioDeDocumentos();
         var ownerToken = await scenario.OpenStandardSessionAsync();
         var otherToken = await scenario.OpenOtherSessionAsync();
-        var document = await scenario.NewUpload().ExecuteAsync(ownerToken, "factura.pdf", "application/pdf", Content);
+        var document = await scenario.NewUpload(ownerToken).ExecuteAsync("factura.pdf", "application/pdf", Content);
 
         await Assert.ThrowsAsync<DocumentAccessDeniedException>(
-            () => scenario.NewDelete().ExecuteAsync(otherToken, document.Id));
+            () => scenario.NewDelete(otherToken).ExecuteAsync(document.Id));
 
         var stored = await scenario.Documents.FindAsync(document.Id);
         Assert.NotNull(stored);
         Assert.False(stored!.IsDeleted);
+        Assert.Single(scenario.AuditWriter.Events);
     }
 
     [Fact]
@@ -148,9 +177,9 @@ public sealed class PruebasDeListadoYDescargaDeDocumentos
         var scenario = new EscenarioDeDocumentos();
         var ownerToken = await scenario.OpenStandardSessionAsync();
         var adminToken = await scenario.OpenAdminSessionAsync();
-        var document = await scenario.NewUpload().ExecuteAsync(ownerToken, "factura.pdf", "application/pdf", Content);
+        var document = await scenario.NewUpload(ownerToken).ExecuteAsync("factura.pdf", "application/pdf", Content);
 
-        await scenario.NewDelete().ExecuteAsync(adminToken, document.Id);
+        await scenario.NewDelete(adminToken).ExecuteAsync(document.Id);
 
         var stored = await scenario.Documents.FindAsync(document.Id);
         Assert.True(stored!.IsDeleted);
@@ -164,6 +193,6 @@ public sealed class PruebasDeListadoYDescargaDeDocumentos
         var token = await scenario.OpenStandardSessionAsync();
 
         await Assert.ThrowsAsync<DocumentNotFoundException>(
-            () => scenario.NewDownload().ExecuteAsync(token, Guid.NewGuid()));
+            () => scenario.NewDownload(token).ExecuteAsync(Guid.NewGuid()));
     }
 }

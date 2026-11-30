@@ -124,7 +124,7 @@ public sealed class PruebasDeRecuperacionPorHttp
             Admin = Server.TokenDeAdministrator();
             var owner = Server.Usuarios.FindByEmailAsync("ana@ejemplo.com").GetAwaiter().GetResult()!;
             var issued = Server.Clock.UtcNow.AddDays(-1);
-            var day = BusinessDay.Open(branch, issued);
+            var day = CalendarioDePrueba.Predeterminado.OpenDay(branch, issued);
             Invoice = PirryLedger.Business.Domain.Entities.Invoice.Create();
             Invoice.Issue([InvoiceItem.Create("Combo", 500m, 1)], true, issued, branch,
                 "Sucursal", "Dirección", owner.Id, owner.Name);

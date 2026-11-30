@@ -122,6 +122,8 @@ public sealed class PruebasDeRevalidacionDeCorreo
 
     private sealed class Transporte : IEmailTransporter
     {
+        public bool IsConfigured => true;
+
         public int Calls { get; private set; }
         public Task SendAsync(string recipient, string subject, string body, CancellationToken cancellationToken = default)
         {

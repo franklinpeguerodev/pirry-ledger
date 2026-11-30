@@ -31,4 +31,10 @@ Related design rules: RD-04 (transitions are resolved in a single point of the c
 
 ## Context
 
-The business module has its own state machine, independent from the Core's permission requests one. The project has two state machines tested separately, so there are two test suites, not one. The cancellation of a `Paid` or `InDebt` invoice needs a permission granted by Gestión de permisos, but the permission is not part of the machine: the use case consults it in a single line and the machine only decides the transition.
+InvoiceStateMachine, PermissionRequestStateMachine and BusinessDayStateMachine
+centralize their respective transitions and have independent tests. The Practice 3
+counts above describe that delivery; ADR 028 extends Invoice to thirteen allowed
+and thirty-six forbidden pairs. The current tables are in docs/maquina-de-estados.md.
+Approving a cancellation request applies the invoice cancellation through the
+Core contract (ADR 022). Previously issued grants retain the consumption path
+of ADR 011. InvoiceStateMachine decides the transition using domain facts.

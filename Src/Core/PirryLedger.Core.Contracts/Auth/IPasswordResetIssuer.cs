@@ -12,8 +12,7 @@ namespace PirryLedger.Core.Contracts.Auth;
 // aprueba) y pasa la identidad del usuario destino.
 public interface IPasswordResetIssuer
 {
-    // Invalida los codigos pendientes del usuario, genera uno nuevo de un solo
-    // uso y lo encola por correo (RF-NOT-08). El codigo en claro solo existe
-    // dentro del cuerpo del correo.
-    Task IssueAsync(Guid userId, CancellationToken cancellationToken = default);
+    Task IssueSelfAsync(Guid userId, CancellationToken cancellationToken = default);
+
+    Task IssueForcedAsync(Guid userId, Guid administratorId, CancellationToken cancellationToken = default);
 }
