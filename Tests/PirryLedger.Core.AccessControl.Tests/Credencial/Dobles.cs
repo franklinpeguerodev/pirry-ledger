@@ -80,8 +80,14 @@ internal sealed class FakeUserRepository : IUserRepository
     public Task<User?> FindByIdAsync(Guid userId, CancellationToken cancellationToken = default) =>
         Task.FromResult(_users.FirstOrDefault(user => user.Id == userId));
 
-    public Task<User?> FindByIdForUpdateAsync(Guid userId, CancellationToken cancellationToken = default) =>
-        FindByIdAsync(userId, cancellationToken);
+    public Func<Guid, Task>? BeforeFindForUpdate { get; set; }
+
+    public async Task<User?> FindByIdForUpdateAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        if (BeforeFindForUpdate is not null)
+            await BeforeFindForUpdate(userId);
+        return await FindByIdAsync(userId, cancellationToken);
+    }
 
     public Task<int> CountActiveByBranchAsync(Guid branchId, CancellationToken cancellationToken = default) =>
         Task.FromResult(_users.Count(user => user.BranchId == branchId && user.Active));

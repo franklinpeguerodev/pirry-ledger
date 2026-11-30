@@ -34,7 +34,7 @@ public sealed class PruebasDeRecuperacionDeContrasena
         var queue = new InMemoryEmailQueue();
         var hasher = new FakePasswordHasher();
         var issuer = new PasswordResetIssuer(
-            users, codes, queue, clock, validity ?? TimeSpan.FromHours(4));
+            users, codes, queue, clock, validity ?? TimeSpan.FromHours(4), new ImmediateApplicationTransaction());
         var permissions = new FakePermissionAuthority(
             PermissionNames.ResetPassword,
             PermissionNames.ChangePassword);
@@ -103,6 +103,26 @@ public sealed class PruebasDeRecuperacionDeContrasena
         Assert.DoesNotContain("password", values, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("hash", values, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("code", values, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task UnCodigoReemplazadoMientrasSeBloqueaLaCuentaNoCambiaLaContrasena()
+    {
+        var escenario = CrearEscenario(Role.Administrator);
+        await escenario.Caso.RequestAsync(AdminEmail);
+        var anterior = CodigoDelCorreo(Assert.Single(escenario.Queue.Emails));
+        escenario.Users.BeforeFindForUpdate = id =>
+        {
+            escenario.Users.BeforeFindForUpdate = null;
+            return escenario.Issuer.IssueForcedAsync(id, Guid.NewGuid());
+        };
+
+        await Assert.ThrowsAsync<RecoveryRejectedException>(
+            () => escenario.Caso.CompleteAsync(anterior, NewPassword));
+
+        Assert.Equal($"hash:{OldPassword}", escenario.User.PasswordHash);
+        Assert.Empty(escenario.AuditWriter.Events);
+        Assert.Equal(PasswordResetOrigin.Administrator, Assert.Single(escenario.Codes.Saved).Origin);
     }
 
     [Fact]

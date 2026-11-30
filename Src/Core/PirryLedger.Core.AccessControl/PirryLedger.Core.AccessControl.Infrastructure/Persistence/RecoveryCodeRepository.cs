@@ -21,7 +21,7 @@ internal sealed class RecoveryCodeRepository : IRecoveryCodeRepository
         }
 
         var normalized = codeHash.Trim().ToLowerInvariant();
-        return _context.RecoveryCodes
+        return _context.RecoveryCodes.AsNoTracking()
             .FirstOrDefaultAsync(code => code.CodeHash == normalized, cancellationToken);
     }
 

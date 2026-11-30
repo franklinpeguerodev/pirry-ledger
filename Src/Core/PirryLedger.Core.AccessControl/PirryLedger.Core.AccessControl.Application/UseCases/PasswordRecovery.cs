@@ -108,12 +108,22 @@ public sealed class PasswordRecovery
 
         await _transaction.ExecuteAsync(async () =>
         {
+            if (string.IsNullOrWhiteSpace(plainCode))
+                throw new RecoveryRejectedException();
+
+            var hash = OneTimeCodeGenerator.CalculateHash(plainCode.Trim());
+            var candidate = await _codes.FindByHashAsync(hash, cancellationToken);
+            if (candidate is null)
+                throw new RecoveryRejectedException();
+
+            // La emisión y la finalización bloquean primero la cuenta.
+            var user = await _users.FindByIdForUpdateAsync(candidate.UserId, cancellationToken);
+            if (user is null)
+                throw new RecoveryRejectedException();
+
+            var code = await _codes.FindByHashForUpdateAsync(hash, cancellationToken);
             var now = _clock.UtcNow;
-            var code = await FindValidCodeAsync(plainCode, now, cancellationToken);
-            var user = code is null
-                ? null
-                : await _users.FindByIdForUpdateAsync(code.UserId, cancellationToken);
-            if (code is null || user is null)
+            if (code is null || code.IsUsed || code.HasExpired(now))
                 throw new RecoveryRejectedException();
 
             if (user.Role == Role.Standard
@@ -149,21 +159,5 @@ public sealed class PasswordRecovery
                 })), cancellationToken);
             return true;
         }, cancellationToken);
-    }
-
-    private async Task<RecoveryCode?> FindValidCodeAsync(
-        string? plainCode,
-        DateTime now,
-        CancellationToken cancellationToken)
-    {
-        if (string.IsNullOrWhiteSpace(plainCode))
-        {
-            return null;
-        }
-
-        var code = await _codes.FindByHashForUpdateAsync(
-            OneTimeCodeGenerator.CalculateHash(plainCode.Trim()),
-            cancellationToken);
-        return code is null || code.IsUsed || code.HasExpired(now) ? null : code;
     }
 }

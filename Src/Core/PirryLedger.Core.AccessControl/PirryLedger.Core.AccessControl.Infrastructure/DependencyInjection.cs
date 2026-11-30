@@ -110,7 +110,8 @@ public static class DependencyInjection
             provider.GetRequiredService<IRecoveryCodeRepository>(),
             provider.GetRequiredService<IEmailQueue>(),
             provider.GetRequiredService<IClock>(),
-            recoveryLifetime));
+            recoveryLifetime,
+            provider.GetRequiredService<IApplicationTransaction>()));
 
         // ADR 014: el contrato que consume la pieza de Permissions al aprobar un
         // ResetPassword. La implementacion es de esta pieza; Permissions solo ve

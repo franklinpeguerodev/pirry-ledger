@@ -35,7 +35,7 @@ public sealed class PruebasDeReinicioForzadoDeContrasena
         var codes = new InMemoryRecoveryCodeRepository();
         var queue = new InMemoryEmailQueue();
         var issuer = new PasswordResetIssuer(
-            scenario.Users, codes, queue, scenario.Clock, TimeSpan.FromHours(4));
+            scenario.Users, codes, queue, scenario.Clock, TimeSpan.FromHours(4), new ImmediateApplicationTransaction());
         var permissions = new FakePermissionAuthority(
             PermissionNames.ResetPassword,
             PermissionNames.ChangePassword);
