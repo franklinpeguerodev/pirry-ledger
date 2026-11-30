@@ -1,3 +1,4 @@
+using PirryLedger.Core.Contracts.Audit;
 using PirryLedger.Core.AccessControl.Api;
 using PirryLedger.Core.AccessControl.Application;
 using PirryLedger.Core.AccessControl.Domain.Entities;
@@ -165,5 +166,46 @@ public sealed class PruebasDeRolYEstado
         Assert.Equal(Role.Standard, rolQueExigeLaOperacion);
         await Assert.ThrowsAsync<InsufficientRoleException>(
             () => scenario.Authenticate.ExecuteWithRoleAsync(token, rolQueExigeLaOperacion));
+    }
+
+    [Theory]
+    [InlineData(AuditAction.UserRoleChanged)]
+    [InlineData(AuditAction.UserDeactivated)]
+    [InlineData(AuditAction.UserReactivated)]
+    public async Task AdministrarUsuarioRegistraActorFechaYValores(AuditAction action)
+    {
+        var scenario = new SessionScenario();
+        var admin = scenario.Users.Create("Admin", "admin@ejemplo.com", scenario.Hasher.Hash("admin12345"),
+            scenario.Clock.UtcNow, active: true, role: Role.Administrator);
+        var token = await scenario.Login.ExecuteAsync(admin.Email, "admin12345");
+        var audit = new HistorialEnMemoria();
+        var role = new ChangeUserRole(scenario.Users, scenario.Authenticate, audit, clock: scenario.Clock);
+        var state = new DeactivateUser(scenario.Users, scenario.Authenticate, audit, clock: scenario.Clock);
+        if (action == AuditAction.UserReactivated)
+            scenario.User.Deactivate();
+
+        await (action switch
+        {
+            AuditAction.UserRoleChanged => role.ExecuteAsync(token, scenario.User.Id, "Administrator"),
+            AuditAction.UserDeactivated => state.ExecuteAsync(token, scenario.User.Id),
+            _ => state.ReactivateAsync(token, scenario.User.Id)
+        });
+
+        var entry = Assert.Single(audit.Entries);
+        Assert.Equal(admin.Id, entry.ActorId);
+        Assert.Equal(action, entry.Action);
+        Assert.Equal(AuditEntity.User, entry.Entity);
+        Assert.Equal(scenario.User.Id, entry.EntityId);
+        Assert.Equal(scenario.Clock.UtcNow, entry.OccurredAtUtc);
+        if (action == AuditAction.UserRoleChanged)
+        {
+            Assert.Equal("Standard", entry.Before.GetProperty("Role").GetString());
+            Assert.Equal("Administrator", entry.After.GetProperty("Role").GetString());
+        }
+        else
+        {
+            Assert.Equal(action == AuditAction.UserDeactivated, entry.Before.GetProperty("Active").GetBoolean());
+            Assert.Equal(action == AuditAction.UserReactivated, entry.After.GetProperty("Active").GetBoolean());
+        }
     }
 }

@@ -114,9 +114,17 @@ namespace PirryLedger.Core.AccessControl.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("expires_at_utc");
 
+                    b.Property<Guid?>("InitiatedByAdministratorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("initiated_by_administrator_id");
+
                     b.Property<DateTime>("IssuedAtUtc")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("issued_at_utc");
+
+                    b.Property<bool>("OriginRecorded")
+                        .HasColumnType("boolean")
+                        .HasColumnName("origin_recorded");
 
                     b.Property<DateTime?>("UsedAtUtc")
                         .HasColumnType("timestamp with time zone")

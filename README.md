@@ -84,6 +84,38 @@ Los correos sin aviso conservan su cuerpo literal y Sent sigue terminal.
 `PruebasDeTextoPlanoEnCola` cubre cuatro casos. La solución con H-01 pasó 713
 pruebas; las 742 corresponden a la composición anterior a la revisión de H-02.
 
+## Auditoría
+
+La Pieza 6 guarda el actor, la acción, la entidad y su identificador, el instante UTC
+y los valores anterior y nuevo. El historial se conserva en PostgreSQL. Para reproducir
+los eventos, inicia sesión con el rol indicado y usa los mismos cuerpos y credenciales
+de las secciones de permisos, documentos y acceso de este README.
+
+| Evento | Cómo provocarlo |
+| --- | --- |
+| Aprobación o rechazo | Crea dos solicitudes pendientes con un Estándar. Como Administrador llama a `POST /api/permissions/requests/{id}/approve` y a `POST /api/permissions/requests/{id}/reject` con un cuerpo JSON que incluya `reason` para la segunda. |
+| Subida y eliminación | Sube un archivo con `POST /api/documents` en el campo multipart `file`, conserva el ID devuelto y llama a `DELETE /api/documents/{id}` como propietario o Administrador. |
+| Cambio de rol | Como Administrador llama a `POST /api/admin/users/{id}/role` con un rol distinto. Para asignar el rol Estándar se requiere la sucursal física. |
+| Desactivación y reactivación | Como Administrador llama a `POST /api/admin/users/{id}/deactivate` y luego a `POST /api/admin/users/{id}/reactivate` sobre la misma cuenta. |
+| Recuperación propia | Llama a `POST /api/auth/recovery` con el correo del titular. En una cuenta Estándar, el Administrador aprueba la solicitud de permiso. Envía en `POST /api/auth/reset-password` el código recibido (`code`) y la contraseña nueva (`password`). La finalización muestra `Self`. |
+| Restablecimiento forzado | Como Administrador llama a `POST /api/admin/users/{id}/force-reset`. Consulta `PasswordResetForced` y, cuando el titular use el código en `POST /api/auth/reset-password`, consulta `PasswordResetCompleted`. Ambos conservan el iniciador administrativo. |
+
+Con la cabecera `Authorization: Bearer <credencial>` de Administrador, consulta:
+
+| Consulta | Ruta |
+| --- | --- |
+| Página inicial | `GET /api/audit` |
+| Usuario que ejecutó la acción | `GET /api/audit?actorId=<id-del-actor>` |
+| Tipo de entidad | `GET /api/audit?entity=Document` (valores `Document`, `PermissionRequest`, `User`) |
+| Rango local con último día incluido | `GET /api/audit?from=2026-11-29&to=2026-11-29` |
+| Siguiente página | Repite los mismos filtros y añade `offset` con el valor de `nextOffset`. |
+
+Los filtros se pueden combinar. Usa el día en que ejecutaste los cambios. Las fechas se interpretan
+en `PIRRY_LEDGER_BUSINESS_TIME_ZONE`. Una sesión Estándar obtiene 403, y un filtro inválido devuelve 400.
+Para verificar persistencia en un entorno de prueba, consulta una entrada, ejecuta
+`docker compose down` y `docker compose up --build`, y vuelve a consultar el mismo registro
+con una sesión de Administrador. Consulta la sección **Pruebas** para ejecutar toda la suite.
+
 ## Auditoría — Asignación 3
 
 La auditoría de `62cfc86` reprodujo tres hallazgos, contenido HTML visible en

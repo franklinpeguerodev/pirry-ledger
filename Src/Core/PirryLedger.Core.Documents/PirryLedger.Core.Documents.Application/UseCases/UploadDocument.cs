@@ -1,3 +1,5 @@
+using PirryLedger.Core.Contracts.Audit;
+using PirryLedger.Core.Contracts.Persistence;
 using PirryLedger.Core.Contracts.Auth;
 using PirryLedger.Core.Contracts.Time;
 using PirryLedger.Core.Documents.Application.Ports;
@@ -15,6 +17,8 @@ namespace PirryLedger.Core.Documents.Application.UseCases;
 // apunte a un objeto que no existe.
 public sealed class UploadDocument
 {
+    private readonly IAuditWriter? _audit;
+    private readonly IApplicationTransaction? _transaction;
     private readonly IDocumentRepository _repository;
     private readonly IDocumentStore _store;
     private readonly ICurrentOperationAuthorization _authorization;
@@ -26,8 +30,10 @@ public sealed class UploadDocument
         IDocumentStore store,
         ICurrentOperationAuthorization authorization,
         IClock clock,
-        DocumentUploadOptions options)
+        DocumentUploadOptions options, IAuditWriter? audit = null, IApplicationTransaction? transaction = null)
     {
+        _audit = audit;
+        _transaction = transaction;
         _repository = repository;
         _store = store;
         _authorization = authorization;
@@ -59,7 +65,14 @@ public sealed class UploadDocument
             _options.MaxBytes);
 
         await _store.PutAsync(storageKey, content, document.ContentType, cancellationToken);
-        await _repository.AddAsync(document, cancellationToken);
+        await _transaction.ExecuteMutationAsync(async () =>
+        {
+            await _repository.AddAsync(document, cancellationToken);
+            if (_audit is not null)
+                await _audit.AppendAsync(AuditEvent.Create(caller.Id, AuditAction.DocumentUploaded, AuditEntity.Document,
+                    document.Id, document.UploadedAtUtc, new { Status = "Absent" },
+                    new { Status = "Available", document.Name, document.ContentType }), cancellationToken);
+        }, cancellationToken);
 
         return DocumentViewMapper.From(document);
     }

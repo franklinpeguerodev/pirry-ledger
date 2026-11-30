@@ -1,3 +1,4 @@
+using PirryLedger.Core.Contracts.Audit;
 using PirryLedger.Core.Permissions.Application.Exceptions;
 using PirryLedger.Core.Permissions.Application.UseCases;
 using PirryLedger.Core.Permissions.Domain.Enums;
@@ -84,5 +85,30 @@ public sealed class PruebasDeRejectPermissionRequest
 
         var sinTocar = await requests.FindByIdAsync(requestId);
         Assert.Equal(PermissionRequestState.Pending, sinTocar!.State);
+    }
+
+    [Fact]
+    public async Task RechazarRegistraActorSolicitudFechaYEstados()
+    {
+        var scenario = new EscenarioDePermisos();
+        var standard = await scenario.OpenStandardSessionAsync();
+        var admin = await scenario.OpenAdminSessionAsync();
+        var requests = new FakePermissionRequestRepository();
+        var create = new CreatePermissionRequest(requests, scenario.Authority, scenario.Authorization, scenario.Branches, scenario.Clock);
+        var id = await scenario.EjecutarAsync(create, standard, PermissionName, CancellationToken.None);
+        var audit = new HistorialEnMemoria();
+        var reject = new RejectPermissionRequest(requests, scenario.Authorization, scenario.Clock, audit: audit);
+
+        await scenario.EjecutarAsync(reject, admin, id, "Motivo de prueba", CancellationToken.None);
+
+        var entry = Assert.Single(audit.Entries);
+        Assert.Equal(scenario.Admin.Id, entry.ActorId);
+        Assert.Equal(AuditAction.PermissionRejected, entry.Action);
+        Assert.Equal(AuditEntity.PermissionRequest, entry.Entity);
+        Assert.Equal(id, entry.EntityId);
+        Assert.Equal(scenario.Clock.UtcNow, entry.OccurredAtUtc);
+        Assert.Equal("Pending", entry.Before.GetProperty("State").GetString());
+        Assert.Equal("Rejected", entry.After.GetProperty("State").GetString());
+        Assert.Equal("Motivo de prueba", entry.After.GetProperty("RejectionReason").GetString());
     }
 }

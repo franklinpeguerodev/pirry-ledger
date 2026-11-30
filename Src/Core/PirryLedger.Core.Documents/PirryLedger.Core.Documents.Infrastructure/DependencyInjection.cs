@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using PirryLedger.Core.Contracts.Persistence;
 using Microsoft.Extensions.DependencyInjection;
 using PirryLedger.Core.Documents.Application;
 using PirryLedger.Core.Documents.Application.Ports;
@@ -21,8 +22,13 @@ public static class DependencyInjection
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
 
-        services.AddDbContext<DocumentDbContext>(options =>
-            options.UseNpgsql(connectionString));
+        services.AddDbContext<DocumentDbContext>((provider, options) =>
+        {
+            var shared = provider.GetService<IModuleDatabaseConnection>();
+            if (shared is null) options.UseNpgsql(connectionString);
+            else options.UseNpgsql(shared.Connection);
+        });
+        services.AddScoped<IModuleTransactionParticipant>(provider => provider.GetRequiredService<DocumentDbContext>());
 
         // ADR 018: el paso de migracion de la pieza.
         services.AddScoped<PirryLedger.Core.Contracts.Persistence.IModuleMigration, DocumentsMigration>();

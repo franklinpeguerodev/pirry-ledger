@@ -36,6 +36,19 @@ internal sealed class UserRepository : IUserRepository
             .FirstOrDefaultAsync(user => user.Id == userId, cancellationToken);
     }
 
+    public async Task<User?> FindForUpdateAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        if (_context.Database.CurrentTransaction is null)
+            return await FindByIdAsync(userId, cancellationToken);
+
+        var tracked = _context.Users.Local.FirstOrDefault(user => user.Id == userId);
+        if (tracked is not null)
+            _context.Entry(tracked).State = EntityState.Detached;
+
+        return await _context.Users.FromSqlInterpolated(
+            $"SELECT * FROM ac_users WHERE id = {userId} FOR UPDATE").FirstOrDefaultAsync(cancellationToken);
+    }
+
     public Task<User?> FindCurrentByIdAsync(Guid userId, CancellationToken cancellationToken = default) =>
         _context.Users.AsNoTracking().FirstOrDefaultAsync(user => user.Id == userId, cancellationToken);
 

@@ -37,6 +37,9 @@ internal sealed class RecoveryCodeConfiguration : IEntityTypeConfiguration<Recov
         builder.Property(code => code.UsedAtUtc)
             .HasColumnName("used_at_utc");
 
+        builder.Property(code => code.InitiatedByAdministratorId).HasColumnName("initiated_by_administrator_id");
+        builder.Property(code => code.OriginRecorded).HasColumnName("origin_recorded");
+
         builder.HasIndex(code => code.CodeHash)
             .IsUnique()
             .HasDatabaseName("ix_ac_recovery_codes_hash");

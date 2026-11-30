@@ -1,3 +1,5 @@
+using PirryLedger.Core.Audit.Api;
+using PirryLedger.Core.Audit.Infrastructure;
 using PirryLedger.Core.Reports.Api;
 using PirryLedger.Core.Reports.Infrastructure;
 using PirryLedger.Core.Notifications.Api;
@@ -94,6 +96,7 @@ builder.Services.AddNotifications(
     EnvironmentConfiguration.ReadSmtp(builder.Configuration));
 builder.Services.AddPermissions(connection);
 builder.Services.AddReports(businessZone);
+builder.Services.AddAudit(businessZone);
 
 // Almacenamiento de imagenes (ADR 015). Las siete variables son obligatorias:
 // si falta una, la aplicacion indica que hay que revisar las imagenes. Se lee antes de
@@ -320,6 +323,7 @@ routes.MapPermissions();
 routes.MapReports();
 routes.MapBusiness(imageSyncRateLimit);
 routes.MapDocuments();
+routes.MapAudit();
 
 app.Run();
 

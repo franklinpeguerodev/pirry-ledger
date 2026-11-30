@@ -1,3 +1,4 @@
+using PirryLedger.Core.Contracts.Audit;
 using PirryLedger.Core.AccessControl.Application;
 using PirryLedger.Core.AccessControl.Domain.Enums;
 using PirryLedger.Core.Contracts.Notifications;
@@ -19,7 +20,7 @@ public sealed class PruebasDeReinicioForzadoDeContrasena
     private const string AdminPassword = "admin12345";
     private const string NewPassword = "nueva12345";
 
-    private static async Task<Escenario> CrearEscenarioAsync()
+    private static async Task<Escenario> CrearEscenarioAsync(IAuditWriter? audit = null)
     {
         var scenario = new SessionScenario(utcNow);
         scenario.Users.Create(
@@ -47,10 +48,10 @@ public sealed class PruebasDeReinicioForzadoDeContrasena
             permissions,
             issuer,
             scenario.Clock,
-            scenario.Hasher);
+            scenario.Hasher, audit);
 
         var recuperacion = new PasswordRecovery(
-            scenario.Users, codes, issuer, permissions, requests, scenario.Clock, scenario.Hasher);
+            scenario.Users, codes, issuer, permissions, requests, scenario.Clock, scenario.Hasher, audit);
 
         return new Escenario(
             scenario, tokenAdmin, codes, queue, permissions, requests, caso, recuperacion);
@@ -165,4 +166,56 @@ public sealed class PruebasDeReinicioForzadoDeContrasena
         FakePermissionRequestGateway Requests,
         ForcePasswordReset Caso,
         PasswordRecovery Recuperacion);
+
+    [Theory]
+    [InlineData("Force")]
+    [InlineData("CompleteForced")]
+    [InlineData("CompleteSelf")]
+    public async Task RestablecerRegistraOrigenActorYValoresSinSecretos(string flow)
+    {
+        var audit = new HistorialEnMemoria();
+        var scenario = await CrearEscenarioAsync(audit);
+        var user = scenario.Scenario.User;
+        var admin = await scenario.Scenario.Authenticate.ExecuteAsync(scenario.TokenAdmin);
+        string? code = null;
+
+        if (flow == "CompleteSelf")
+        {
+            await scenario.Permissions.GrantAsync(user.Id, PermissionNames.ResetPassword, admin.Id);
+            var issuer = new PasswordResetIssuer(scenario.Scenario.Users, scenario.Codes, scenario.Queue,
+                scenario.Scenario.Clock, TimeSpan.FromHours(4));
+            await issuer.IssueAsync(user.Id);
+        }
+        else
+        {
+            await scenario.Caso.ExecuteAsync(scenario.TokenAdmin, user.Id);
+        }
+
+        if (flow != "Force")
+        {
+            code = CodigoDelCorreo(Assert.Single(scenario.Queue.Emails));
+            await scenario.Recuperacion.CompleteAsync(code, NewPassword);
+        }
+
+        Assert.Equal(flow == "CompleteForced" ? 2 : 1, audit.Entries.Count);
+        var entry = audit.Entries[^1];
+        Assert.Equal(flow == "Force" ? admin.Id : user.Id, entry.ActorId);
+        Assert.Equal(flow == "Force" ? AuditAction.PasswordResetForced : AuditAction.PasswordResetCompleted, entry.Action);
+        Assert.Equal(AuditEntity.User, entry.Entity);
+        Assert.Equal(user.Id, entry.EntityId);
+        Assert.Equal(utcNow, entry.OccurredAtUtc);
+        var before = entry.Before.GetProperty("PasswordChangedAtUtc");
+        if (flow == "CompleteForced")
+            Assert.Equal(utcNow, before.GetDateTime());
+        else
+            Assert.Equal(System.Text.Json.JsonValueKind.Null, before.ValueKind);
+        Assert.Equal(utcNow, entry.After.GetProperty("PasswordChangedAtUtc").GetDateTime());
+        Assert.Equal(flow == "CompleteSelf" ? "Self" : "Administrator", entry.After.GetProperty("InitiatedBy").GetString());
+        Assert.Equal(flow == "CompleteSelf" ? user.Id : admin.Id, entry.After.GetProperty("InitiatorId").GetGuid());
+        var json = entry.Before.GetRawText() + entry.After.GetRawText();
+        Assert.DoesNotContain(NewPassword, json);
+        Assert.DoesNotContain(user.PasswordHash, json);
+        if (code is not null)
+            Assert.DoesNotContain(code, json);
+    }
 }

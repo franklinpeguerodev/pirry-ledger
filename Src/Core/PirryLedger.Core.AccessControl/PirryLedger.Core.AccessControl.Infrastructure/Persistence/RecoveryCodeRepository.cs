@@ -25,6 +25,10 @@ internal sealed class RecoveryCodeRepository : IRecoveryCodeRepository
             .FirstOrDefaultAsync(code => code.CodeHash == normalized, cancellationToken);
     }
 
+    public Task<RecoveryCode?> ReadByHashAsync(string codeHash, CancellationToken cancellationToken = default) =>
+        _context.RecoveryCodes.AsNoTracking()
+            .FirstOrDefaultAsync(code => code.CodeHash == codeHash, cancellationToken);
+
     public async Task InvalidatePendingAsync(Guid userId, CancellationToken cancellationToken = default)
     {
         await _context.RecoveryCodes

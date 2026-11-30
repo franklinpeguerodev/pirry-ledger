@@ -1,3 +1,4 @@
+using PirryLedger.Core.Contracts.Audit;
 using PirryLedger.Core.Contracts.Notifications;
 using PirryLedger.Core.Contracts.Persistence;
 using System.Transactions;
@@ -23,6 +24,7 @@ namespace PirryLedger.Core.Permissions.Application.UseCases;
 // como exige current-iteration.md punto 2.
 public sealed class ApprovePermissionRequest
 {
+    private readonly IAuditWriter? _audit;
     private readonly INotificationPublisher? _notifications;
     private readonly IApplicationTransaction? _transaction;
 
@@ -40,7 +42,7 @@ public sealed class ApprovePermissionRequest
         IPasswordResetIssuer passwordResetIssuer,
         IClock clock,
         IApprovedInvoiceCancellation? invoiceCancellation = null,
-        INotificationPublisher? notifications = null, IApplicationTransaction? transaction = null)
+        INotificationPublisher? notifications = null, IApplicationTransaction? transaction = null, IAuditWriter? audit = null)
     {
         _requests = requests;
         _grants = grants;
@@ -49,6 +51,7 @@ public sealed class ApprovePermissionRequest
         _clock = clock;
         _notifications = notifications;
         _transaction = transaction;
+        _audit = audit;
         _invoiceCancellation = invoiceCancellation;
     }
 
@@ -114,6 +117,11 @@ public sealed class ApprovePermissionRequest
             request.Approve(caller.Id, now);
             request.MarkApplied(now);
             await _requests.SaveAsync(request, cancellationToken);
+            if (_audit is not null)
+                await _audit.AppendAsync(AuditEvent.Create(caller.Id, AuditAction.PermissionApproved,
+                    AuditEntity.PermissionRequest, request.Id, request.ApprovedAtUtc!.Value,
+                    new { State = "Pending", request.RequesterId, request.RequestedPermission },
+                    new { State = request.State.ToString(), request.RejectionReason }), cancellationToken);
             if (_notifications is not null)
                 await _notifications.PublishAsync(new NotificationEvent(NotificationEventKind.PermissionApproved, request.Id,
                     $"Su solicitud de {request.RequestedPermission} fue aprobada.", request.RequesterId, request.BranchId), cancellationToken);
@@ -143,6 +151,11 @@ public sealed class ApprovePermissionRequest
 
         await _grants.SaveAsync(grant, cancellationToken);
         await _requests.SaveAsync(request, cancellationToken);
+        if (_audit is not null)
+            await _audit.AppendAsync(AuditEvent.Create(caller.Id, AuditAction.PermissionApproved,
+                AuditEntity.PermissionRequest, request.Id, request.ApprovedAtUtc!.Value,
+                new { State = "Pending", request.RequesterId, request.RequestedPermission },
+                new { State = request.State.ToString(), request.RejectionReason }), cancellationToken);
         if (_notifications is not null)
             await _notifications.PublishAsync(new NotificationEvent(NotificationEventKind.PermissionApproved, request.Id,
                 $"Su solicitud de {request.RequestedPermission} fue aprobada.", request.RequesterId, request.BranchId), cancellationToken);

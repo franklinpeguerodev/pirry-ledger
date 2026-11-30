@@ -1,3 +1,4 @@
+using PirryLedger.Core.Contracts.Audit;
 using PirryLedger.Core.AccessControl.Application;
 using PirryLedger.Core.AccessControl.Domain.Entities;
 using PirryLedger.Core.AccessControl.Domain.Enums;
@@ -74,8 +75,8 @@ internal sealed class EscenarioDeDocumentos
 
     public Task<string> OpenOtherSessionAsync() => Login.ExecuteAsync(OtherEmailValue, ValidPassword);
 
-    public UploadDocument NewUpload(string token) =>
-        new(Documents, Store, new AutorizacionDeDocumento(Authenticate, token, Operation.UploadDocument), Clock, Options);
+    public UploadDocument NewUpload(string token, IAuditWriter? audit = null) =>
+        new(Documents, Store, new AutorizacionDeDocumento(Authenticate, token, Operation.UploadDocument), Clock, Options, audit);
 
     public ListDocuments NewList(string token) =>
         new(Documents, new AutorizacionDeDocumento(Authenticate, token, Operation.ListDocuments));
@@ -83,8 +84,8 @@ internal sealed class EscenarioDeDocumentos
     public DownloadDocument NewDownload(string token) =>
         new(Documents, Store, new AutorizacionDeDocumento(Authenticate, token, Operation.DownloadDocument));
 
-    public DeleteDocument NewDelete(string token) =>
-        new(Documents, new AutorizacionDeDocumento(Authenticate, token, Operation.DeleteDocument), Clock);
+    public DeleteDocument NewDelete(string token, IAuditWriter? audit = null) =>
+        new(Documents, new AutorizacionDeDocumento(Authenticate, token, Operation.DeleteDocument), Clock, audit);
 
     private sealed class AutorizacionDeDocumento(Authenticate authenticate, string token, Operation authorized)
         : ICurrentOperationAuthorization

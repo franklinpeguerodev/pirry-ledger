@@ -1,3 +1,6 @@
+using PirryLedger.Core.Contracts.Audit;
+using PirryLedger.Core.Contracts.Time;
+using PirryLedger.Core.Contracts.Persistence;
 using PirryLedger.Core.AccessControl.Domain.Entities;
 using PirryLedger.Core.AccessControl.Domain.Enums;
 using PirryLedger.Core.Contracts.Auth;
@@ -24,16 +27,25 @@ namespace PirryLedger.Core.AccessControl.Application;
 //    forma de arreglarlo por la API, solo por intervencion manual en la base.
 public sealed class DeactivateUser
 {
+    private readonly IClock? _clock;
+    private readonly IAuditWriter? _audit;
+    private readonly IApplicationTransaction? _transaction;
     private readonly IUserRepository _users;
     private readonly Authenticate _authenticate;
 
-    public DeactivateUser(IUserRepository users, Authenticate authenticate)
+    public DeactivateUser(IUserRepository users, Authenticate authenticate, IAuditWriter? audit = null, IApplicationTransaction? transaction = null, IClock? clock = null)
     {
+        _audit = audit;
+        _clock = clock;
+        _transaction = transaction;
         _users = users;
         _authenticate = authenticate;
     }
 
-    public async Task ExecuteAsync(
+    public Task ExecuteAsync(string plainToken, Guid userId, CancellationToken cancellationToken = default) =>
+        _transaction.ExecuteMutationAsync(() => ExecuteAsyncCore(plainToken, userId, cancellationToken), cancellationToken);
+
+    private async Task ExecuteAsyncCore(
         string plainToken,
         Guid userId,
         CancellationToken cancellationToken = default)
@@ -49,7 +61,7 @@ public sealed class DeactivateUser
                 "Un Administrator no puede desactivar su propia cuenta.");
         }
 
-        var user = await _users.FindByIdAsync(userId, cancellationToken);
+        var user = await _users.FindForUpdateAsync(userId, cancellationToken);
 
         if (user is null)
         {
@@ -112,23 +124,29 @@ public sealed class DeactivateUser
         }
 
         await _users.SaveAsync(user, cancellationToken);
+        if (_audit is not null)
+            await _audit.AppendAsync(AuditEvent.Create(caller.Id, AuditAction.UserDeactivated, AuditEntity.User,
+                user.Id, _clock!.UtcNow, new { Active = true }, new { Active = user.Active }), cancellationToken);
     }
 
     // Reactivate es la misma operation vista al reves, y por eso comparte caso de
     // uso. Lo que NO comparte son las reglas: Reactivate no tiene los dos
     // rechazos de Deactivate, porque no hay nada que romper al devolver una
     // cuenta a la vida.
-    public async Task ReactivateAsync(
+    public Task ReactivateAsync(string plainToken, Guid userId, CancellationToken cancellationToken = default) =>
+        _transaction.ExecuteMutationAsync(() => ReactivateAsyncCore(plainToken, userId, cancellationToken), cancellationToken);
+
+    private async Task ReactivateAsyncCore(
         string plainToken,
         Guid userId,
         CancellationToken cancellationToken = default)
     {
-        await _authenticate.ExecuteWithRoleAsync(
+        var caller = await _authenticate.ExecuteWithRoleAsync(
             plainToken,
             RoleRequirements.RequiredRole(Operation.ReactivateUser),
             cancellationToken);
 
-        var user = await _users.FindByIdAsync(userId, cancellationToken);
+        var user = await _users.FindForUpdateAsync(userId, cancellationToken);
 
         if (user is null)
         {
@@ -153,5 +171,8 @@ public sealed class DeactivateUser
         }
 
         await _users.SaveAsync(user, cancellationToken);
+        if (_audit is not null)
+            await _audit.AppendAsync(AuditEvent.Create(caller.Id, AuditAction.UserReactivated, AuditEntity.User,
+                user.Id, _clock!.UtcNow, new { Active = false }, new { Active = user.Active }), cancellationToken);
     }
 }

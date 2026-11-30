@@ -1,3 +1,5 @@
+using PirryLedger.Core.Audit.Api;
+using PirryLedger.Core.Audit.Application;
 using PirryLedger.Core.AccessControl.Api;
 using PirryLedger.Core.AccessControl.Application;
 using PirryLedger.Core.AccessControl.Domain.Entities;
@@ -200,6 +202,7 @@ public class PruebasDelPuntoUnicoDeAcceso
         typeof(PirryLedger.Core.Documents.Application.UseCases.DownloadDocument),
         typeof(PirryLedger.Core.Documents.Application.UseCases.DeleteDocument),
         typeof(PirryLedger.Core.Documents.Application.DocumentUploadOptions),
+        typeof(QueryAudit),
     ];
 
     // Las rutas reales, leidas de la aplicacion construida. No hay ningun array de
@@ -224,6 +227,7 @@ public class PruebasDelPuntoUnicoDeAcceso
         routes.MapPermissions();
         routes.MapBusiness(new RequestRateLimitMetadata(20, TimeSpan.FromMinutes(10)));
         routes.MapDocuments();
+        routes.MapAudit();
         PirryLedger.Core.Notifications.Api.EndpointRegistration.MapNotifications(routes);
 
         return ((IEndpointRouteBuilder)app).DataSources

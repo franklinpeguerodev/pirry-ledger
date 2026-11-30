@@ -1,3 +1,4 @@
+using PirryLedger.Core.Contracts.Audit;
 using PirryLedger.Core.Documents.Application.Exceptions;
 using PirryLedger.Core.Documents.Domain.Exceptions;
 
@@ -114,5 +115,29 @@ public sealed class PruebasDeSubidaDeDocumentos
             () => scenario.NewUpload(token).ExecuteAsync("factura.pdf", "application/pdf", Content));
 
         Assert.Equal(0, scenario.Documents.SaveCount);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task GuardarOEliminarRegistraUsuarioDocumentoFechaYEstados(bool delete)
+    {
+        var scenario = new EscenarioDeDocumentos();
+        var token = await scenario.OpenStandardSessionAsync();
+        var audit = new HistorialEnMemoria();
+
+        var document = await scenario.NewUpload(token, delete ? null : audit)
+            .ExecuteAsync("factura.pdf", "application/pdf", Content);
+        if (delete)
+            await scenario.NewDelete(token, audit).ExecuteAsync(document.Id);
+
+        var entry = Assert.Single(audit.Entries);
+        Assert.Equal(scenario.Standard.Id, entry.ActorId);
+        Assert.Equal(delete ? AuditAction.DocumentDeleted : AuditAction.DocumentUploaded, entry.Action);
+        Assert.Equal(AuditEntity.Document, entry.Entity);
+        Assert.Equal(document.Id, entry.EntityId);
+        Assert.Equal(scenario.Clock.UtcNow, entry.OccurredAtUtc);
+        Assert.Equal(delete ? "Available" : "Absent", entry.Before.GetProperty("Status").GetString());
+        Assert.Equal(delete ? "Deleted" : "Available", entry.After.GetProperty("Status").GetString());
     }
 }

@@ -21,7 +21,7 @@ public sealed class RecoveryCode
         Guid userId,
         string codeHash,
         DateTime issuedAtUtc,
-        DateTime expiresAtUtc)
+        DateTime expiresAtUtc, Guid? administratorId)
     {
         Id = id;
         UserId = userId;
@@ -29,6 +29,8 @@ public sealed class RecoveryCode
         IssuedAtUtc = issuedAtUtc;
         ExpiresAtUtc = expiresAtUtc;
         UsedAtUtc = null;
+        InitiatedByAdministratorId = administratorId;
+        OriginRecorded = true;
     }
 
     public Guid Id { get; private set; }
@@ -43,6 +45,10 @@ public sealed class RecoveryCode
     public DateTime ExpiresAtUtc { get; private set; }
 
     public DateTime? UsedAtUtc { get; private set; }
+
+    public Guid? InitiatedByAdministratorId { get; private set; }
+
+    public bool OriginRecorded { get; private set; }
 
     public bool IsUsed => UsedAtUtc is not null;
 
@@ -63,7 +69,7 @@ public sealed class RecoveryCode
         Guid userId,
         string codeHash,
         DateTime utcNow,
-        TimeSpan validityDuration)
+        TimeSpan validityDuration, Guid? administratorId = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(codeHash);
 
@@ -78,6 +84,6 @@ public sealed class RecoveryCode
             userId,
             codeHash,
             utcNow,
-            utcNow.Add(validityDuration));
+            utcNow.Add(validityDuration), administratorId);
     }
 }

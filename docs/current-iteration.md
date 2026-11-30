@@ -1,4 +1,20 @@
-# Current iteration — Environment configuration
+# Current iteration — Assignment 4: Audit history
+
+- Base: develop `483a073` (PR 141 integrated), branch `feature/core-audit-history`.
+- Brief: [Assignment 4](assignments/asignacion-4.md).
+- Scope: Core Audit, audited changes in Permissions, Documents and AccessControl,
+  and administrator-only query. Requirements: RF-AUD-01 to RF-AUD-07 and
+  RD-03, RD-06, RD-07, RD-09, RD-11 and RD-12.
+- Requirement sources: audit.md, design-rules.md and access-control.md.
+- Definition of done: validate every required event and its fields, reject
+  invalid queries and Standard sessions, verify read-only audit routes and
+  persistence through a Compose restart, run the Release suite, and document
+  reproduction steps in the README.
+- Out of scope: retroactive audit, audit of reads and additional Billing events.
+- Logbook: docs/bitacora-asignacion-4.md.
+- Design: [ADR 038](adr/038-transactional-audit-history.md).
+
+## Environment configuration closure
 
 - Base: develop `7c69696`. Plan: [environment configuration](hitos/configuracion/plan-configuracion-entorno.md).
 - Planning PR 134 integrated into develop as `80466ea`.

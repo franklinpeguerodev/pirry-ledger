@@ -19,6 +19,9 @@ public interface IDocumentRepository
     // que un eliminado es "no encontrado" al descargar o al volver a eliminar.
     Task<Document?> FindAsync(Guid id, CancellationToken cancellationToken = default);
 
+    Task<Document?> FindForUpdateAsync(Guid id, CancellationToken cancellationToken = default) =>
+        FindAsync(id, cancellationToken);
+
     Task<IReadOnlyList<Document>> ListByOwnerAsync(Guid ownerId, CancellationToken cancellationToken = default);
 
     Task<IReadOnlyList<Document>> ListAllAsync(CancellationToken cancellationToken = default);

@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -54,5 +54,8 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../Src/Core/PirryLedger.Core.Reports/PirryLedger.Core.Reports.Api/PirryLedger.Core.Reports.Api.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../Src/Core/PirryLedger.Core.Audit/PirryLedger.Core.Audit.Api/PirryLedger.Core.Audit.Api.csproj" />
   </ItemGroup>
 </Project>

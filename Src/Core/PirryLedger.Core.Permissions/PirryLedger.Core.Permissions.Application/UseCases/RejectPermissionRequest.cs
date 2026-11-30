@@ -1,3 +1,4 @@
+using PirryLedger.Core.Contracts.Audit;
 using PirryLedger.Core.Contracts.Notifications;
 using PirryLedger.Core.Contracts.Persistence;
 using PirryLedger.Core.Contracts.Auth;
@@ -15,6 +16,7 @@ namespace PirryLedger.Core.Permissions.Application.UseCases;
 // muere en Rejected.
 public sealed class RejectPermissionRequest
 {
+    private readonly IAuditWriter? _audit;
     private readonly INotificationPublisher? _notifications;
     private readonly IApplicationTransaction? _transaction;
 
@@ -26,13 +28,14 @@ public sealed class RejectPermissionRequest
         IPermissionRequestRepository requests,
         ICurrentOperationAuthorization authorization,
         IClock clock,
-        INotificationPublisher? notifications = null, IApplicationTransaction? transaction = null)
+        INotificationPublisher? notifications = null, IApplicationTransaction? transaction = null, IAuditWriter? audit = null)
     {
         _requests = requests;
         _authorization = authorization;
         _clock = clock;
         _notifications = notifications;
         _transaction = transaction;
+        _audit = audit;
     }
 
     public async Task ExecuteAsync(
@@ -79,6 +82,11 @@ public sealed class RejectPermissionRequest
         request.Reject(caller.Id, _clock.UtcNow, reason);
 
         await _requests.SaveAsync(request, cancellationToken);
+        if (_audit is not null)
+            await _audit.AppendAsync(AuditEvent.Create(caller.Id, AuditAction.PermissionRejected,
+                AuditEntity.PermissionRequest, request.Id, request.RejectedAtUtc!.Value,
+                new { State = "Pending", request.RequesterId, request.RequestedPermission },
+                new { State = request.State.ToString(), request.RejectionReason }), cancellationToken);
         if (_notifications is not null)
             await _notifications.PublishAsync(new NotificationEvent(NotificationEventKind.PermissionRejected, request.Id,
                 $"Su solicitud de {request.RequestedPermission} fue rechazada. Motivo: {request.RejectionReason}.", request.RequesterId, request.BranchId), cancellationToken);

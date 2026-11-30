@@ -16,6 +16,9 @@ public interface IUserRepository
 
     Task<User?> FindByIdAsync(Guid userId, CancellationToken cancellationToken = default);
 
+    Task<User?> FindForUpdateAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        FindByIdAsync(userId, cancellationToken);
+
     // Los dobles sin seguimiento ya devuelven el estado actual. Persistencia
     // implementa una lectura nueva para revalidar destinatarios entre envíos.
     Task<User?> FindCurrentByIdAsync(Guid userId, CancellationToken cancellationToken = default) =>

@@ -1,3 +1,4 @@
+using PirryLedger.Core.Contracts.Audit;
 using PirryLedger.Core.Contracts.Permissions;
 using PirryLedger.Core.Permissions.Application.Exceptions;
 using PirryLedger.Core.Permissions.Application.UseCases;
@@ -42,7 +43,7 @@ public sealed class PruebasDeApprovePermissionRequest
 
     // Helper: escenario + repositorios + caso de uso de aprobacion.
     private static async Task<(EscenarioDePermisos escenario, FakePermissionRequestRepository requests, FakePermissionGrantRepository grants, FakePasswordResetIssuer issuer, ApprovePermissionRequest caso, string standardToken, string adminToken)>
-        BuildAsync()
+        BuildAsync(IAuditWriter? audit = null)
     {
         var escenario = new EscenarioDePermisos();
         var standardToken = await escenario.OpenStandardSessionAsync();
@@ -51,7 +52,7 @@ public sealed class PruebasDeApprovePermissionRequest
         var grants = new FakePermissionGrantRepository();
         var issuer = new FakePasswordResetIssuer();
         var caso = new ApprovePermissionRequest(
-            requests, grants, escenario.Authorization, issuer, escenario.Clock);
+            requests, grants, escenario.Authorization, issuer, escenario.Clock, audit: audit);
         return (escenario, requests, grants, issuer, caso, standardToken, adminToken);
     }
 
@@ -214,5 +215,24 @@ public sealed class PruebasDeApprovePermissionRequest
 
         // Assert
         Assert.Empty(issuer.IssuedFor);
+    }
+
+    [Fact]
+    public async Task AprobarRegistraActorSolicitudFechaYEstados()
+    {
+        var audit = new HistorialEnMemoria();
+        var (scenario, requests, _, _, useCase, standardToken, adminToken) = await BuildAsync(audit);
+        var requestId = await CreatePendingAsync(scenario, requests, standardToken);
+
+        await scenario.EjecutarAsync(useCase, adminToken, requestId, CancellationToken.None);
+
+        var entry = Assert.Single(audit.Entries);
+        Assert.Equal(scenario.Admin.Id, entry.ActorId);
+        Assert.Equal(AuditAction.PermissionApproved, entry.Action);
+        Assert.Equal(AuditEntity.PermissionRequest, entry.Entity);
+        Assert.Equal(requestId, entry.EntityId);
+        Assert.Equal(scenario.Clock.UtcNow, entry.OccurredAtUtc);
+        Assert.Equal("Pending", entry.Before.GetProperty("State").GetString());
+        Assert.Equal("Applied", entry.After.GetProperty("State").GetString());
     }
 }

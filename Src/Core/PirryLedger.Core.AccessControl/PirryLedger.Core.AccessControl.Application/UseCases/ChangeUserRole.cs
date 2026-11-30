@@ -1,3 +1,6 @@
+using PirryLedger.Core.Contracts.Audit;
+using PirryLedger.Core.Contracts.Time;
+using PirryLedger.Core.Contracts.Persistence;
 using PirryLedger.Core.AccessControl.Domain.Entities;
 using PirryLedger.Core.AccessControl.Domain.Enums;
 using PirryLedger.Core.Contracts.Auth;
@@ -21,16 +24,25 @@ namespace PirryLedger.Core.AccessControl.Application;
 // ahi ya no puede deshacerlo.
 public sealed class ChangeUserRole
 {
+    private readonly IClock? _clock;
+    private readonly IAuditWriter? _audit;
+    private readonly IApplicationTransaction? _transaction;
     private readonly IUserRepository _users;
     private readonly Authenticate _authenticate;
 
-    public ChangeUserRole(IUserRepository users, Authenticate authenticate)
+    public ChangeUserRole(IUserRepository users, Authenticate authenticate, IAuditWriter? audit = null, IApplicationTransaction? transaction = null, IClock? clock = null)
     {
+        _audit = audit;
+        _clock = clock;
+        _transaction = transaction;
         _users = users;
         _authenticate = authenticate;
     }
 
-    public async Task ExecuteAsync(
+    public Task ExecuteAsync(string plainToken, Guid userId, string newRole, Guid? branchId = null, CancellationToken cancellationToken = default) =>
+        _transaction.ExecuteMutationAsync(() => ExecuteAsyncCore(plainToken, userId, newRole, branchId, cancellationToken), cancellationToken);
+
+    private async Task ExecuteAsyncCore(
         string plainToken,
         Guid userId,
         string newRole,
@@ -62,13 +74,14 @@ public sealed class ChangeUserRole
                 "Un Administrator no puede cambiar su propio role.");
         }
 
-        var user = await _users.FindByIdAsync(userId, cancellationToken);
+        var user = await _users.FindForUpdateAsync(userId, cancellationToken);
 
         if (user is null)
         {
             throw new AdministrationOperationRejectedException("No existe ese usuario.");
         }
 
+        var previousRole = user.Role;
         if (role == Role.Standard)
         {
             if (branchId is null || branchId == Guid.Empty || branchId == Branch.AllId)
@@ -87,5 +100,9 @@ public sealed class ChangeUserRole
         }
 
         await _users.SaveAsync(user, cancellationToken);
+        if (_audit is not null && previousRole != user.Role)
+            await _audit.AppendAsync(AuditEvent.Create(caller.Id, AuditAction.UserRoleChanged, AuditEntity.User,
+                user.Id, _clock!.UtcNow, new { Role = previousRole.ToString() }, new { Role = user.Role.ToString() }),
+                cancellationToken);
     }
 }

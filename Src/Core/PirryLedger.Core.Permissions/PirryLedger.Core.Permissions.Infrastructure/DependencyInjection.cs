@@ -79,14 +79,16 @@ public static class DependencyInjection
             provider.GetRequiredService<IClock>(),
             provider.GetService<IApprovedInvoiceCancellation>(),
             provider.GetRequiredService<INotificationPublisher>(),
-            provider.GetRequiredService<IApplicationTransaction>()));
+            provider.GetRequiredService<IApplicationTransaction>(),
+            provider.GetRequiredService<PirryLedger.Core.Contracts.Audit.IAuditWriter>()));
 
         services.AddScoped<RejectPermissionRequest>(provider => new RejectPermissionRequest(
             provider.GetRequiredService<IPermissionRequestRepository>(),
             provider.GetRequiredService<ICurrentOperationAuthorization>(),
             provider.GetRequiredService<IClock>(),
             provider.GetRequiredService<INotificationPublisher>(),
-            provider.GetRequiredService<IApplicationTransaction>()));
+            provider.GetRequiredService<IApplicationTransaction>(),
+            provider.GetRequiredService<PirryLedger.Core.Contracts.Audit.IAuditWriter>()));
 
         return services;
     }

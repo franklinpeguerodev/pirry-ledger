@@ -109,7 +109,8 @@ public static class DependencyInjection
             provider.GetRequiredService<IRecoveryCodeRepository>(),
             provider.GetRequiredService<IEmailQueue>(),
             provider.GetRequiredService<IClock>(),
-            recoveryLifetime));
+            recoveryLifetime,
+            provider.GetRequiredService<PirryLedger.Core.Contracts.Persistence.IApplicationTransaction>()));
 
         // ADR 014: el contrato que consume la pieza de Permissions al aprobar un
         // ResetPassword. La implementacion es de esta pieza; Permissions solo ve
@@ -124,7 +125,9 @@ public static class DependencyInjection
             provider.GetRequiredService<IPermissionAuthority>(),
             provider.GetRequiredService<IPermissionRequestGateway>(),
             provider.GetRequiredService<IClock>(),
-            provider.GetRequiredService<IPasswordHasher>()));
+            provider.GetRequiredService<IPasswordHasher>(),
+            provider.GetRequiredService<PirryLedger.Core.Contracts.Audit.IAuditWriter>(),
+            provider.GetRequiredService<PirryLedger.Core.Contracts.Persistence.IApplicationTransaction>()));
 
         services.AddScoped<ForcePasswordReset>(provider => new ForcePasswordReset(
             provider.GetRequiredService<IUserRepository>(),
@@ -132,7 +135,9 @@ public static class DependencyInjection
             provider.GetRequiredService<IPermissionAuthority>(),
             provider.GetRequiredService<IPasswordResetIssuer>(),
             provider.GetRequiredService<IClock>(),
-            provider.GetRequiredService<IPasswordHasher>()));
+            provider.GetRequiredService<IPasswordHasher>(),
+            provider.GetRequiredService<PirryLedger.Core.Contracts.Audit.IAuditWriter>(),
+            provider.GetRequiredService<PirryLedger.Core.Contracts.Persistence.IApplicationTransaction>()));
 
         services.AddScoped<ChangeOwnPassword>();
 

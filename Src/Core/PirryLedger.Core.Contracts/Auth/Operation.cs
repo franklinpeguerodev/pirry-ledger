@@ -106,6 +106,7 @@ public enum Operation
     ListDocuments,
     DownloadDocument,
     DeleteDocument,
+    ViewAudit,
     ListProductClassification,
     ManageProductClassification,
     GetBusinessDay,

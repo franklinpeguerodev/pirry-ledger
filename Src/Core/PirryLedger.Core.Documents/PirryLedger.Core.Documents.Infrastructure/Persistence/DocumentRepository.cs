@@ -38,6 +38,12 @@ internal sealed class DocumentRepository : IDocumentRepository
     public Task<Document?> FindAsync(Guid id, CancellationToken cancellationToken = default) =>
         _context.Documents.FirstOrDefaultAsync(document => document.Id == id, cancellationToken);
 
+    public Task<Document?> FindForUpdateAsync(Guid id, CancellationToken cancellationToken = default) =>
+        _context.Database.CurrentTransaction is null
+            ? FindAsync(id, cancellationToken)
+            : _context.Documents.FromSqlInterpolated(
+                $"SELECT * FROM doc_documents WHERE id = {id} FOR UPDATE").FirstOrDefaultAsync(cancellationToken);
+
     public async Task<IReadOnlyList<Document>> ListByOwnerAsync(
         Guid ownerId,
         CancellationToken cancellationToken = default) =>

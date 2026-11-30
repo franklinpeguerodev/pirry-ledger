@@ -1,3 +1,5 @@
+using PirryLedger.Core.Contracts.Audit;
+using PirryLedger.Core.Contracts.Persistence;
 using PirryLedger.Core.AccessControl.Domain.Entities;
 using PirryLedger.Core.AccessControl.Domain.Enums;
 using PirryLedger.Core.Contracts.Auth;
@@ -18,6 +20,8 @@ namespace PirryLedger.Core.AccessControl.Application;
 // acumula concesiones.
 public sealed class ForcePasswordReset
 {
+    private readonly IAuditWriter? _audit;
+    private readonly IApplicationTransaction? _transaction;
     private readonly IUserRepository _users;
     private readonly Authenticate _auth;
     private readonly IPermissionAuthority _permissions;
@@ -31,8 +35,10 @@ public sealed class ForcePasswordReset
         IPermissionAuthority permissions,
         IPasswordResetIssuer issuer,
         IClock clock,
-        IPasswordHasher hasher)
+        IPasswordHasher hasher, IAuditWriter? audit = null, IApplicationTransaction? transaction = null)
     {
+        _audit = audit;
+        _transaction = transaction;
         _users = users;
         _auth = auth;
         _permissions = permissions;
@@ -41,27 +47,36 @@ public sealed class ForcePasswordReset
         _hasher = hasher;
     }
 
-    public async Task ExecuteAsync(string token, Guid userId, CancellationToken cancellationToken = default)
+    public Task ExecuteAsync(string token, Guid userId, CancellationToken cancellationToken = default) =>
+        _transaction.ExecuteMutationAsync(() => ExecuteAsyncCore(token, userId, cancellationToken), cancellationToken);
+
+    private async Task ExecuteAsyncCore(string token, Guid userId, CancellationToken cancellationToken = default)
     {
         var caller = await _auth.ExecuteWithRoleAsync(
             token,
             RoleRequirements.RequiredRole(Operation.ForceReset),
             cancellationToken);
 
-        var user = await _users.FindByIdAsync(userId, cancellationToken)
+        var user = await _users.FindForUpdateAsync(userId, cancellationToken)
             ?? throw new AdministrationOperationRejectedException("No existe ese usuario.");
 
         // Se invalida la contrasena anterior de inmediato: el hash se reemplaza
         // por uno aleatorio que nadie conoce. Solo el codigo emitido abajo
         // permite establecer la siguiente contrasena utilizable.
-        user.ChangePassword(_hasher.Hash(OneTimeCodeGenerator.Generate()), _clock.UtcNow);
+        var previousChange = user.PasswordChangedAtUtc;
+        var now = _clock.UtcNow;
+        user.ChangePassword(_hasher.Hash(OneTimeCodeGenerator.Generate()), now);
         await _users.SaveAsync(user, cancellationToken);
 
-        // La concesion va antes de emitir el codigo: el codigo se emite porque
-        // la concesion existe, y reset-password la consume. Si el envio falla
-        // despues, el Administrador repite force-reset.
+        // La concesión se crea antes de emitir el código. La transacción
+        // incluye el correo en cola y el registro de auditoría.
         await _permissions.GrantAsync(user.Id, PermissionNames.ResetPassword, caller.Id, cancellationToken);
 
-        await _issuer.IssueAsync(user.Id, cancellationToken);
+        await _issuer.IssueForcedAsync(user.Id, caller.Id, cancellationToken);
+        if (_audit is not null)
+            await _audit.AppendAsync(AuditEvent.Create(caller.Id, AuditAction.PasswordResetForced, AuditEntity.User,
+                user.Id, now, new { PasswordChangedAtUtc = previousChange },
+                new { user.PasswordChangedAtUtc, State = "ResetRequired", InitiatedBy = "Administrator", InitiatorId = caller.Id }),
+                cancellationToken);
     }
 }

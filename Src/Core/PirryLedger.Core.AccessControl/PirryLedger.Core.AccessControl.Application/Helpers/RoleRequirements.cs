@@ -180,6 +180,7 @@ public static class RoleRequirements
         [Operation.UploadDocument] = new(AccessLevel.AnySession),
         [Operation.ListDocuments] = new(AccessLevel.AnySession),
         [Operation.DownloadDocument] = new(AccessLevel.AnySession),
+        [Operation.ViewAudit] = new(AccessLevel.Administrator),
         [Operation.DeleteDocument] = new(AccessLevel.AnySession),
     };
 
