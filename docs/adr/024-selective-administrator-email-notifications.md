@@ -13,12 +13,20 @@ por operaciones cotidianas. RF-NOT-06 exige ambos canales para toda notificació
 ## Decisión
 
 Administradores activos reciben correo por solicitud de permiso creada,
-transferencia pendiente más de cuatro días y jornada vencida sin cerrar.
+transferencia pendiente después de su vencimiento guardado y jornada vencida
+sin cerrar.
 Demás eventos aprobados mantienen solo aviso interno según matriz operativa.
 Correo habilitado inicialmente, con preferencia individual. Desactivar cancela
 pendientes notificables; reactivar solo afecta nuevos eventos. Bandeja permanece.
 Revalidar antes de enviar; no se retira correo ya entregado a SMTP.
 Activación y recuperación se conservan independientemente de esa preferencia.
+
+## Enmienda autorizada por Franklin (2026-11-29)
+
+El plazo se fija por transferencia al registrarla, en períodos de 24 horas
+desde el registro UTC. Las transferencias históricas conservan cuatro días.
+El detalle del aviso muestra el plazo que se aplicó al pago. La selección de
+destinatarios, las preferencias y los canales siguen la decisión anterior.
 
 ## Alternativas consideradas
 

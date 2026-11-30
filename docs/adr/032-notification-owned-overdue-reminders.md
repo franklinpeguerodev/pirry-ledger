@@ -12,10 +12,17 @@ El candidato usa ese corte como fecha de vencimiento y la revalidación
 vuelve a comparar el mismo dato antes de publicar o enviar. Notifications
 mantiene la clave única por tipo y origen.
 
+Franklin autorizó además guardar el vencimiento UTC de las transferencias de
+ventas y abonos al registrarlas. El Host exige el plazo en días de 24 horas.
+La migración conserva las 96 horas originales para las transferencias existentes.
+Billing compara y revalida el vencimiento guardado y usa ese instante para el
+orden de candidatos. El detalle expresa el plazo aplicado al pago.
+
 ## Contexto
 
-Transferencias pendientes durante más de cuatro días y jornadas abiertas al
-vencer su límite requieren un aviso único. Un reinicio, repetición o ejecución
+Cuando se aprobó el ADR, el plazo de las transferencias era de cuatro días.
+Una transferencia pendiente que supera su plazo o una jornada abierta al
+vencer su límite requiere un aviso único. Un reinicio, repetición o ejecución
 simultánea no debe duplicar el aviso ni su correo. Billing conoce el estado y
 las reglas de vencimiento, pero no debe guardar marcas de notificación.
 
@@ -45,9 +52,9 @@ la revisión en orden de vencimiento y se continúa tras fallos individuales.
 Un fallo global de un origen se informa y no impide intentar los demás orígenes
 ni la cola SMTP. Cancelación de ejecución sí se propaga.
 
-Transferencias: estrictamente más de 96 horas desde registro, tanto venta como
-abono, todavía pendientes y factura no anulada. Una solicitud de anulación
-pendiente no las excluye. Jornadas abiertas entran en la revisión cuando
+Transferencias: estrictamente después de su vencimiento UTC guardado, tanto
+venta como abono, todavía pendientes y con factura no anulada. Una solicitud
+de anulación pendiente no las excluye. Jornadas abiertas entran en la revisión cuando
 llega su corte guardado. El reloj se captura por revisión en UTC.
 No se modifican estados, importes, emisión, jornada, ni cierre del negocio.
 

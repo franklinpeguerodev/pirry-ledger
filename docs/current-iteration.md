@@ -7,14 +7,13 @@
 - SMTP PR 137 integrated into develop as `ef3eb37`.
 - Credential lifetime PR 138 integrated into develop as `6213177`.
 - Request limit PR 139 integrated into develop as `a181f9d`.
-- Active scope: `feature/business-day-settings`. Persist each business day's
-  UTC cutoff, migrate old days with their original rule, and require the
-  business timezone and local cutoff explicitly. Reports interpret calendar
-  filters in the configured timezone and keep stored business dates (RD-09,
-  RD-10, RD-11, ADRs 026, 032 and 033). Keep Domain projects free of project
-  references. Perform timezone conversion in each module's Application layer.
-  Start the next phase after Franklin approves this PR and its changes are
-  integrated into develop.
+- Business calendar PR 140 integrated into develop as `bc88847`.
+- Active scope: `feature/transfer-overdue-settings`, the last planned feature.
+  Require the transfer verification window, persist each sale or debt
+  transfer's UTC deadline, and keep the original 96-hour rule for legacy
+  transfers. Compare and revalidate against the stored deadline, strictly
+  after the deadline (RF-NOT-03, RF-NOT-12, RD-09, RD-10, RD-11, ADRs 024
+  and 032). Keep Domain projects free of project references.
 - Requirement sources: design-rules.md, access-control.md, notifications.md,
   reports.md and business-module.md. Preserve RD-03, RD-07 through RD-12,
   RF-CA-14, RF-CA-19 and the existing notification and report contracts.

@@ -274,14 +274,15 @@ SMTP dentro de la facturación ni notificaciones push en esta entrega.
 
 | Caso | Cuándo corresponde | Destinatarios y canales |
 |---|---|---|
-| Transferencia sin verificar | Estrictamente más de 96 horas desde el registro de ese pago, todavía Registered y factura no anulada | Administradores activos: interno y correo según preferencia |
+| Transferencia sin verificar | Ya superó su vencimiento UTC guardado, sigue en Registered y la factura no está anulada | Administradores activos: interno y correo según preferencia |
 | Jornada sin cerrar | Sigue abierta al llegar su corte UTC guardado | Administradores activos: interno y correo según preferencia |
 
 Incluye transferencias de ventas, pagos parciales al fiar y abonos de deudas.
-Cada pago conserva su propio plazo, aunque la factura sea antigua. Exactamente
-a las 96 horas no avisa. Una solicitud de anulación pendiente no excluye el
-recordatorio; la factura ya anulada sí. Cerrar o resolver pagos no depende del
-trabajador. El bloqueo de emisión se valida al llegar el corte de la jornada.
+Cada transferencia conserva el plazo que tenía al registrarse, aunque la factura
+sea antigua. En el instante exacto del vencimiento todavía no se emite aviso.
+Una solicitud de anulación pendiente permite el recordatorio. Las facturas
+anuladas quedan excluidas. Cerrar o resolver pagos no depende del trabajador.
+El bloqueo de emisión se valida al llegar el corte de la jornada.
 
 OverdueNotificationRecord significa «control de aviso de atraso»: nueva tabla
 not_overdue_notification_records, con id, event_key único y recorded_at_utc.
@@ -329,10 +330,10 @@ intento. Aviso interno y control permanecen. Si falla comprobar la vigencia,
 el correo sigue Pending y esa ejecución SMTP se interrumpe con error controlado;
 no se interpreta el error como resolución. No se retira un correo ya aceptado.
 
-Para provocar los eventos: registrar una transferencia de venta o deuda y
-mantenerla pendiente más de cuatro días, o emitir la primera factura de una
-jornada y dejarla abierta hasta su `issueDeadlineUtc`. Ejecutar revisión,
-consultar /api/notifications con cada Administrador y la cola administrativa.
+Para provocar los eventos, registra una transferencia de venta o deuda y
+déjala pendiente después de su vencimiento, o emite la primera factura de una
+jornada y déjala abierta hasta su `issueDeadlineUtc`. Ejecuta la revisión y
+consulta /api/notifications con cada Administrador y la cola administrativa.
 Repetir la revisión conserva los mismos avisos. Resolver el origen antes de enviar
 permite comprobar Cancelled sin intento. El límite temporal usa IClock UTC,
 sin endpoint para alterar fechas del negocio.
@@ -1001,6 +1002,7 @@ contiene valores reales.
 | `PIRRY_LEDGER_IMAGE_SYNC_WINDOW_MINUTES` | **Obligatoria.** Ventana fija en minutos para sincronizar imágenes. La plantilla indica 10. |
 | `PIRRY_LEDGER_BUSINESS_TIME_ZONE` | **Obligatoria.** Zona horaria IANA para jornadas nuevas y fechas del reporte de permisos. La plantilla indica `America/Santo_Domingo`. |
 | `PIRRY_LEDGER_BUSINESS_DAY_CUTOFF_LOCAL` | **Obligatoria.** Hora local de corte del día siguiente en formato de 24 horas `HH:mm`. La plantilla indica `16:00`. |
+| `PIRRY_LEDGER_TRANSFER_OVERDUE_DAYS` | **Obligatoria.** Días enteros positivos de 24 horas para verificar una transferencia nueva de venta o abono. La plantilla indica 4. |
 
 La conexión, la URL pública, el puerto interno, las siete claves de imágenes
 y el tamaño máximo de documento son obligatorios para la API. Ante un dato
@@ -1029,6 +1031,7 @@ completa los tres campos antes de arrancar (ADR 002).
 | Billing | Usa las cinco claves `PIRRY_LEDGER_R2_*` para el bucket de imágenes y las dos claves `PIRRY_LEDGER_IMAGE_*` para el tamaño y la vigencia de la firma. |
 | Documentos | Lee el grupo `PIRRY_LEDGER_STORAGE_*` y el límite `PIRRY_LEDGER_DOCUMENT_MAX_BYTES`. El límite es obligatorio. Sin almacenamiento completo, las operaciones que lo requieren responden 503. |
 | Calendario | Billing guarda `business_date` e `issue_deadline_utc` al abrir la jornada. Avisos, emisión y reapertura usan ese corte. Reports interpreta los filtros de permisos con la zona vigente. |
+| Transferencias | Billing guarda `verification_due_at_utc` desde el registro de cada transferencia. El trabajador usa ese vencimiento para seleccionar y revalidar los avisos. |
 
 El [plan de configuración](docs/hitos/configuracion/plan-configuracion-entorno.md) registra los cambios aprobados para los siguientes PR. Esta sección describe el comportamiento vigente.
 
@@ -1052,6 +1055,13 @@ Business.Application calcula el corte UTC para la apertura y Reports.Application
 convierte a UTC los límites del filtro de permisos. Business.Domain valida los
 instantes de la jornada y Reports.Domain valida el rango de fechas. Ambos
 proyectos de dominio se compilan de forma independiente.
+
+Antes de actualizar una instalación existente, agrega
+`PIRRY_LEDGER_TRANSFER_OVERDUE_DAYS` a su configuración. La migración conserva
+las 96 horas originales de cada transferencia anterior. Si el nuevo plazo es
+de dos días, una transferencia nueva registrada el martes a las 10:00 UTC
+genera aviso solo si sigue pendiente después del jueves a las 10:00 UTC. El
+contenido del aviso indica el plazo aplicado a esa transferencia.
 
 #### Reglas fijas de acceso, cola y reportes
 
