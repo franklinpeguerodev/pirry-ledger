@@ -26,6 +26,8 @@ internal sealed class EscenarioDeDocumentos
         var start = now ?? new DateTime(2026, 11, 10, 12, 0, 0, DateTimeKind.Utc);
 
         Clock = new FakeClock(start);
+        AuditWriter = new RecordingAuditWriter();
+        Transaction = new ImmediateApplicationTransaction();
 
         var hasher = new Argon2idPasswordHasher(new Argon2Parameters(
             MemoryKb: 19456,
@@ -47,6 +49,9 @@ internal sealed class EscenarioDeDocumentos
     }
 
     public FakeClock Clock { get; }
+    public RecordingAuditWriter AuditWriter { get; }
+
+    public ImmediateApplicationTransaction Transaction { get; }
 
     public InMemoryUserRepository Users { get; }
 
@@ -75,7 +80,8 @@ internal sealed class EscenarioDeDocumentos
     public Task<string> OpenOtherSessionAsync() => Login.ExecuteAsync(OtherEmailValue, ValidPassword);
 
     public UploadDocument NewUpload(string token) =>
-        new(Documents, Store, new AutorizacionDeDocumento(Authenticate, token, Operation.UploadDocument), Clock, Options);
+        new(Documents, Store, new AutorizacionDeDocumento(Authenticate, token, Operation.UploadDocument),
+            Clock, Options, AuditWriter, Transaction);
 
     public ListDocuments NewList(string token) =>
         new(Documents, new AutorizacionDeDocumento(Authenticate, token, Operation.ListDocuments));
@@ -84,7 +90,8 @@ internal sealed class EscenarioDeDocumentos
         new(Documents, Store, new AutorizacionDeDocumento(Authenticate, token, Operation.DownloadDocument));
 
     public DeleteDocument NewDelete(string token) =>
-        new(Documents, new AutorizacionDeDocumento(Authenticate, token, Operation.DeleteDocument), Clock);
+        new(Documents, new AutorizacionDeDocumento(Authenticate, token, Operation.DeleteDocument),
+            Clock, AuditWriter, Transaction);
 
     private sealed class AutorizacionDeDocumento(Authenticate authenticate, string token, Operation authorized)
         : ICurrentOperationAuthorization
