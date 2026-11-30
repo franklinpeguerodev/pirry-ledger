@@ -3,6 +3,7 @@ using PirryLedger.Core.AccessControl.Application;
 using PirryLedger.Core.AccessControl.Domain.Entities;
 using PirryLedger.Core.AccessControl.Domain.Enums;
 using PirryLedger.Core.AccessControl.Infrastructure;
+using PirryLedger.Core.Audit.Application;
 using PirryLedger.Core.Contracts.Auth;
 using PirryLedger.Business.Api;
 using PirryLedger.Core.Documents.Api;
@@ -37,6 +38,27 @@ public class PruebasDelPuntoUnicoDeAcceso
             && candidate.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods.Contains(method));
 
         Assert.Equal(operation, route.Metadata.GetMetadata<OperationMetadata>()!.Operation);
+    }
+
+    [Fact]
+    public void LaRutaDeAuditoriaDeclaraLaConsultaAdministrativa()
+    {
+        var routes = RutasReales();
+        var route = Assert.Single(routes, candidate =>
+            candidate.RoutePattern.RawText == "/api/audit"
+            && candidate.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods.Contains("GET"));
+
+        Assert.Equal(Operation.QueryAudit, route.Metadata.GetMetadata<OperationMetadata>()!.Operation);
+        Assert.DoesNotContain(routes, candidate =>
+            candidate.RoutePattern.RawText == "/api/audit"
+            && candidate.Metadata.GetMetadata<HttpMethodMetadata>()!.HttpMethods.Any(method =>
+                method is "POST" or "PUT" or "PATCH" or "DELETE"));
+    }
+
+    [Fact]
+    public void LaConsultaDeAuditoriaExigeAdministrador()
+    {
+        Assert.Equal(Role.Administrator, RoleRequirements.RequiredRole(Operation.QueryAudit));
     }
 
     [Theory]
@@ -200,6 +222,7 @@ public class PruebasDelPuntoUnicoDeAcceso
         typeof(PirryLedger.Core.Documents.Application.UseCases.DownloadDocument),
         typeof(PirryLedger.Core.Documents.Application.UseCases.DeleteDocument),
         typeof(PirryLedger.Core.Documents.Application.DocumentUploadOptions),
+        typeof(QueryAudit),
     ];
 
     // Las rutas reales, leidas de la aplicacion construida. No hay ningun array de
@@ -225,6 +248,7 @@ public class PruebasDelPuntoUnicoDeAcceso
         routes.MapBusiness(new RequestRateLimitMetadata(20, TimeSpan.FromMinutes(10)));
         routes.MapDocuments();
         PirryLedger.Core.Notifications.Api.EndpointRegistration.MapNotifications(routes);
+        PirryLedger.Core.Audit.Api.EndpointRegistration.MapAudit(routes);
 
         return ((IEndpointRouteBuilder)app).DataSources
             .SelectMany(fuente => fuente.Endpoints)

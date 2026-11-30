@@ -133,6 +133,7 @@ public enum Operation
     ViewSettledDebtReport,
     ViewClosingReport,
     ViewOpenSalesReport,
+    QueryAudit,
 }
 
 // Los niveles de Requirement. El orden va de menos a mas: una ruta publica
