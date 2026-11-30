@@ -16,15 +16,18 @@ public sealed class ManageDebtPayments
     private readonly IBranchScopeAccessor _scope;
     private readonly IPendingInvoiceCancellations _cancellations;
     private readonly IClock _clock;
+    private readonly TransferVerificationWindow _transferWindow;
     private readonly INotificationPublisher? _notifications;
 
     public ManageDebtPayments(IDebtRepository debts, IBranchScopeAccessor scope,
-        IPendingInvoiceCancellations cancellations, IClock clock, INotificationPublisher? notifications = null)
+        IPendingInvoiceCancellations cancellations, IClock clock, TransferVerificationWindow transferWindow,
+        INotificationPublisher? notifications = null)
     {
         _debts = debts;
         _scope = scope;
         _cancellations = cancellations;
         _clock = clock;
+        _transferWindow = transferWindow;
         _notifications = notifications;
     }
 
@@ -60,7 +63,9 @@ public sealed class ManageDebtPayments
                 throw new InvoiceRuleViolationException("No se puede abonar una factura con anulación pendiente.");
             }
 
-            invoice.RegisterDebtPayment(amount, _clock.UtcNow, _scope.UserId!.Value, method);
+            var registeredAtUtc = _clock.UtcNow;
+            var deadline = method == PaymentMethod.Transfer ? _transferWindow.DeadlineFor(registeredAtUtc) : (DateTime?)null;
+            invoice.RegisterDebtPayment(amount, registeredAtUtc, _scope.UserId!.Value, method, deadline);
             await _debts.SaveAsync(cancellationToken);
             if (_notifications is not null)
             {

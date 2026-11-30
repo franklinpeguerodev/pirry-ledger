@@ -11,10 +11,11 @@ public sealed class BillingOverdueNotificationSource(IOverdueBillingRepository r
     public async Task<IReadOnlyList<OverdueNotificationCandidate>> FindCandidatesAsync(DateTime nowUtc, CancellationToken cancellationToken = default)
     {
         UtcTime.Ensure(nowUtc);
-        var payments = await repository.FindPendingTransfersAsync(nowUtc.AddDays(-4), cancellationToken);
+        var payments = await repository.FindDuePendingTransfersAsync(nowUtc, cancellationToken);
         var days = await repository.FindDueOpenDaysAsync(nowUtc, cancellationToken);
         return payments.Where(payment => IsDue(payment, nowUtc))
-            .Select(payment => new OverdueNotificationCandidate(NotificationEventKind.TransferOverdue, payment.Id, payment.RegisteredAtUtc.AddDays(4)))
+            .Select(payment => new OverdueNotificationCandidate(
+                NotificationEventKind.TransferOverdue, payment.Id, payment.VerificationDueAtUtc))
             .Concat(days.Select(day => new OverdueNotificationCandidate(
                 NotificationEventKind.BusinessDayOverdue, day.Day.Id, day.Day.IssueDeadlineUtc)))
             .ToArray();
@@ -31,9 +32,13 @@ public sealed class BillingOverdueNotificationSource(IOverdueBillingRepository r
         if (kind == NotificationEventKind.TransferOverdue)
         {
             var payment = await repository.FindTransferAsync(id, locked, ct);
-            return payment is not null && IsDue(payment, now)
-                ? new NotificationEvent(kind, id, $"Transferencia de {payment.Amount:F2} en factura {payment.InvoiceId}, sucursal {payment.BranchName}, pendiente de verificar por más de cuatro días.", BranchId: payment.BranchId)
-                : null;
+            if (payment is null || !IsDue(payment, now)) return null;
+
+            var days = (payment.VerificationDueAtUtc - payment.RegisteredAtUtc).Days;
+            var window = days == 1 ? "1 día" : $"{days} días";
+            return new NotificationEvent(kind, id,
+                $"Transferencia de {payment.Amount:F2} en factura {payment.InvoiceId}, sucursal {payment.BranchName}, " +
+                $"pendiente de verificar tras superar su plazo de {window}.", BranchId: payment.BranchId);
         }
         if (kind == NotificationEventKind.BusinessDayOverdue)
         {
@@ -46,5 +51,5 @@ public sealed class BillingOverdueNotificationSource(IOverdueBillingRepository r
     }
 
     private static bool IsDue(OverdueTransfer payment, DateTime now) => OverdueBillingRules.IsTransferDue(
-        payment.Method, payment.Status, payment.InvoiceState, payment.RegisteredAtUtc, now);
+        payment.Method, payment.Status, payment.InvoiceState, payment.VerificationDueAtUtc, now);
 }

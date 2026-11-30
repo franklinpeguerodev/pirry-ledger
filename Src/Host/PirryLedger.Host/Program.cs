@@ -86,6 +86,7 @@ var imageSyncRateLimit = ReadRequiredRateLimit(
     EnvironmentConfiguration.ImageSyncWindowMinutesVariable, "la sincronización de imágenes");
 var businessZone = ReadRequiredBusinessZone(builder.Configuration);
 var businessDayCalendar = new BusinessDayCalendar(businessZone, ReadRequiredBusinessDayCutoff(builder.Configuration));
+var transferWindow = ReadRequiredTransferWindow(builder.Configuration, nowUtc);
 builder.Services.AddAccessControl(connection, baseUrl, sessionLifetime, recoveryLifetime);
 builder.Services.AddOperationRevalidation();
 builder.Services.AddNotifications(
@@ -128,7 +129,7 @@ builder.Services.Configure<FormOptions>(options =>
     options.MultipartBodyLengthLimit = Math.Max(imageStorage.MaxBytes, documentUpload.MaxBytes) + (64 * 1024);
 });
 
-builder.Services.AddBusiness(connection, imageStorage, businessDayCalendar);
+builder.Services.AddBusiness(connection, imageStorage, businessDayCalendar, transferWindow);
 
 // Manejador de documentos (RF-DOC-01..04, ADR 017). La configuracion del
 // almacenamiento es opcional: si falta, la aplicacion arranca y las operaciones
@@ -472,6 +473,20 @@ static TimeOnly ReadRequiredBusinessDayCutoff(IConfiguration configuration)
     }
 
     return cutoff;
+}
+
+static TransferVerificationWindow ReadRequiredTransferWindow(IConfiguration configuration, DateTime nowUtc)
+{
+    var maximumDays = (DateTime.MaxValue - nowUtc).Ticks / TimeSpan.TicksPerDay;
+    if (!int.TryParse(configuration[EnvironmentConfiguration.TransferOverdueDaysVariable], out var days)
+        || days < 1 || days > maximumDays)
+    {
+        Console.Error.WriteLine(
+            "Para iniciar el servicio, indica el plazo de verificación de transferencias en días enteros positivos dentro del intervalo admitido.");
+        Environment.Exit(1);
+    }
+
+    return new TransferVerificationWindow(TimeSpan.FromDays(days));
 }
 
 static int ReadRequiredPort(IConfiguration configuration)

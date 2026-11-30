@@ -61,6 +61,7 @@ internal sealed class ServidorDePruebasHttp : IAsyncDisposable
         // Un solo reloj para toda la aplicacion (RD-11). El middleware del
         // limite de tasa lo lee de aqui.
         builder.Services.AddSingleton<IClock>(Clock);
+        builder.Services.AddSingleton(VentanaDeTransferenciasDePrueba.CuatroDias);
 
         // La sesion es real: el token se emite con el mismo generador y el
         // mismo SHA-256 que en produccion, y el filtro lo valida con las

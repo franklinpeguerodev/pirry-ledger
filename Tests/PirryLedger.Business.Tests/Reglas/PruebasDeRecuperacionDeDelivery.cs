@@ -28,7 +28,7 @@ public sealed class PruebasDeRecuperacionDeDelivery
         var id = invoice.Id;
         var day = invoice.BusinessDayId;
         var item = Assert.Single(invoice.Items);
-        var payment = transferencia ? InvoicePayment.Transfer(500m, Emision.AddDays(1), Guid.NewGuid())
+        var payment = transferencia ? InvoicePayment.Transfer(500m, Emision.AddDays(1), Guid.NewGuid(), Emision.AddDays(1).AddDays(4))
             : InvoicePayment.Cash(500m, null, Emision.AddDays(1), Guid.NewGuid());
 
         invoice.RecoverUndelivered([payment]);
@@ -46,7 +46,7 @@ public sealed class PruebasDeRecuperacionDeDelivery
     public void RecuperadaPorTransferenciaSoloQuedaPagadaAlConfirmar()
     {
         var invoice = NoEntregada();
-        invoice.RecoverUndelivered([InvoicePayment.Transfer(500m, Emision.AddDays(1), Guid.NewGuid())]);
+        invoice.RecoverUndelivered([InvoicePayment.Transfer(500m, Emision.AddDays(1), Guid.NewGuid(), Emision.AddDays(1).AddDays(4))]);
 
         invoice.ConfirmTransfer();
 

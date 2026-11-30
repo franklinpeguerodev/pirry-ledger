@@ -91,7 +91,7 @@ public sealed class PruebasDeEdicion
     {
         // Arrange
         var factura = FacturaEmitida();
-        factura.Collect(new[] { InvoicePayment.Transfer(500m, Ahora, Cajero) });
+        factura.Collect(new[] { InvoicePayment.Transfer(500m, Ahora, Cajero, Ahora.AddDays(4)) });
         var notifier = new ContadorDeNotificaciones();
 
         // Act + Assert

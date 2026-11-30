@@ -52,7 +52,7 @@ internal sealed class SoporteDeReportes : IAsyncDisposable
         Debt = Nueva(ClosedA, "Ana", [InvoiceItem.Create("A", 120m, 1)]);
         Debt.LeaveAsDebt("Cliente pendiente", null);
         var transfer = Nueva(ClosedA, "Ana", [InvoiceItem.Create("Transferencia", 100m, 1)]);
-        transfer.Collect([InvoicePayment.Transfer(100m, transfer.IssuedAtUtc.AddMinutes(1), Ana)]);
+        transfer.Collect([InvoicePayment.Transfer(100m, transfer.IssuedAtUtc.AddMinutes(1), Ana, transfer.IssuedAtUtc.AddMinutes(1).AddDays(4))]);
         PendingCancellation = Nueva(ClosedA, "Ana", [InvoiceItem.Create("Pendiente", 60m, 1)]);
         Cobrar(PendingCancellation);
         Cancellations.Ids.Add(PendingCancellation.Id);
@@ -69,8 +69,8 @@ internal sealed class SoporteDeReportes : IAsyncDisposable
         ClosedA.Close(InvoiceSalesCalculation.Calculate(firstRows, Cancellations.Ids), Ahora.AddHours(-14), Ana);
         closedB.Close(InvoiceSalesCalculation.Calculate([second], Cancellations.Ids), Ahora.AddHours(-14), Luis);
         Debt.RegisterDebtPayment(20m, Ahora, Ana);
-        Debt.RegisterDebtPayment(30m, Ahora.AddMinutes(1), Ana, PaymentMethod.Transfer);
-        Settled.RegisterDebtPayment(40m, Ahora, Ana, PaymentMethod.Transfer);
+        Debt.RegisterDebtPayment(30m, Ahora.AddMinutes(1), Ana, PaymentMethod.Transfer, Ahora.AddMinutes(1).AddDays(4));
+        Settled.RegisterDebtPayment(40m, Ahora, Ana, PaymentMethod.Transfer, Ahora.AddDays(4));
         Settled.ConfirmDebtTransfer(Settled.Payments.Single().Id, Ahora.AddDays(1), Luis);
         var open = CalendarioDePrueba.Predeterminado.OpenDay(A, Ahora.AddHours(-2));
         var openSale = Nueva(open, "Ana", [InvoiceItem.Create("Abierta", 80m, 1)]);

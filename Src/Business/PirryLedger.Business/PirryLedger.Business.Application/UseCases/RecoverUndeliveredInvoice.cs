@@ -17,14 +17,17 @@ public sealed class RecoverUndeliveredInvoice
     private readonly IInvoiceRepository _invoices;
     private readonly IBranchScopeAccessor _scope;
     private readonly IClock _clock;
+    private readonly TransferVerificationWindow _transferWindow;
 
-    public RecoverUndeliveredInvoice(IInvoiceRepository invoices, IBranchScopeAccessor scope, IClock clock, INotificationPublisher? notifications = null, IApplicationTransaction? transaction = null)
+    public RecoverUndeliveredInvoice(IInvoiceRepository invoices, IBranchScopeAccessor scope, IClock clock,
+        TransferVerificationWindow transferWindow, INotificationPublisher? notifications = null, IApplicationTransaction? transaction = null)
     {
         _notifications = notifications;
         _transaction = transaction;
         _invoices = invoices;
         _scope = scope;
         _clock = clock;
+        _transferWindow = transferWindow;
     }
 
     public Task<Invoice> ExecuteAsync(Guid invoiceId, IReadOnlyCollection<InvoicePaymentInput> payments,
@@ -49,7 +52,7 @@ public sealed class RecoverUndeliveredInvoice
 
         var registeredAt = _clock.UtcNow;
         invoice.RecoverUndelivered(payments.Select(payment =>
-            InvoiceSalePaymentFactory.Create(payment, registeredAt, _scope.UserId.Value)).ToArray());
+            InvoiceSalePaymentFactory.Create(payment, registeredAt, _scope.UserId.Value, _transferWindow)).ToArray());
         await _invoices.SaveChangesAsync(cancellationToken);
         if (_notifications is not null)
             foreach (var payment in invoice.Payments.Where(payment => payment.Method == PaymentMethod.Transfer

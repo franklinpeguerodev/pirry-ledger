@@ -18,11 +18,13 @@ public static class DependencyInjection
         this IServiceCollection services,
         string connectionString,
         ImageStorageConfiguration imageStorage,
-        BusinessDayCalendar calendar)
+        BusinessDayCalendar calendar,
+        TransferVerificationWindow transferWindow)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
         ArgumentNullException.ThrowIfNull(imageStorage);
         services.AddSingleton(calendar);
+        services.AddSingleton(transferWindow);
 
         services.AddDbContext<BusinessDbContext>((provider, options) =>
         {

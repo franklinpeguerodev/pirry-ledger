@@ -17,13 +17,16 @@ public sealed class CollectInvoicePayment
 
     private readonly IInvoiceRepository _invoices;
     private readonly IClock _clock;
+    private readonly TransferVerificationWindow _transferWindow;
 
-    public CollectInvoicePayment(IInvoiceRepository invoices, IClock clock, INotificationPublisher? notifications = null, IApplicationTransaction? transaction = null)
+    public CollectInvoicePayment(IInvoiceRepository invoices, IClock clock, TransferVerificationWindow transferWindow,
+        INotificationPublisher? notifications = null, IApplicationTransaction? transaction = null)
     {
         _notifications = notifications;
         _transaction = transaction;
         _invoices = invoices;
         _clock = clock;
+        _transferWindow = transferWindow;
     }
 
     public Task<Invoice> ExecuteAsync(
@@ -44,8 +47,9 @@ public sealed class CollectInvoicePayment
 
         var invoice = await _invoices.GetRequiredAsync(invoiceId, cancellationToken);
 
+        var registeredAtUtc = _clock.UtcNow;
         var domainPayments = payments
-            .Select(payment => InvoiceSalePaymentFactory.Create(payment, _clock.UtcNow, registeredByUserId))
+            .Select(payment => InvoiceSalePaymentFactory.Create(payment, registeredAtUtc, registeredByUserId, _transferWindow))
             .ToList();
 
         invoice.Collect(domainPayments);

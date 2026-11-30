@@ -53,7 +53,7 @@ public sealed record NotificationDeliveryPolicy(bool Administrators, bool Email,
         NotificationEventKind.DebtTransferConfirmed => new(false, false, "Abono por transferencia confirmado"),
         NotificationEventKind.DebtTransferRejected => new(false, false, "Abono por transferencia rechazado"),
         NotificationEventKind.BusinessDayClosed => new(true, false, "Cierre de jornada"),
-        NotificationEventKind.TransferOverdue => new(true, true, "Transferencia pendiente por más de cuatro días"),
+        NotificationEventKind.TransferOverdue => new(true, true, "Transferencia con verificación vencida"),
         NotificationEventKind.BusinessDayOverdue => new(true, true, "Jornada pendiente de cierre"),
         _ => throw new ArgumentException("El tipo de evento de notificación no es válido.", nameof(kind))
     };

@@ -85,7 +85,7 @@ public sealed class PruebasDeAjustesDeVentas
     {
         var invoice = Factura();
         invoice.MarkAsNotDelivered();
-        invoice.RecoverUndelivered([InvoicePayment.Transfer(500m, Ahora, Guid.NewGuid())]);
+        invoice.RecoverUndelivered([InvoicePayment.Transfer(500m, Ahora, Guid.NewGuid(), Ahora.AddDays(4))]);
 
         var pending = InvoiceSalesCalculation.Calculate([invoice], new HashSet<Guid>());
         invoice.ConfirmTransfer();

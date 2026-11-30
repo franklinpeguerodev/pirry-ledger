@@ -11,12 +11,13 @@ public sealed class PruebasDeVencimientos
     [InlineData(-1, false)]
     [InlineData(0, false)]
     [InlineData(1, true)]
-    public void TransferenciaSoloAvisaDespuesDeCuatroDiasCompletos(int ticks, bool expected)
+    public void TransferenciaSoloAvisaDespuesDelVencimientoGuardado(int ticks, bool expected)
     {
-        var now = Registro.AddDays(4).AddTicks(ticks);
+        var deadline = Registro.AddDays(2);
+        var now = deadline.AddTicks(ticks);
 
         var due = OverdueBillingRules.IsTransferDue(PaymentMethod.Transfer, PaymentStatus.Registered,
-            InvoiceState.InDebt, Registro, now);
+            InvoiceState.InDebt, deadline, now);
 
         Assert.Equal(expected, due);
     }

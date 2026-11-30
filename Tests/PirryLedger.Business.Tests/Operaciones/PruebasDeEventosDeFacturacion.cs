@@ -15,7 +15,7 @@ public sealed class PruebasDeEventosDeFacturacion
     public void RechazarTransferenciaSinMotivoNoCambiaFacturaNiPagos()
     {
         var invoice = Factura();
-        var payment = InvoicePayment.Transfer(100m, Ahora, invoice.IssuedByUserId);
+        var payment = InvoicePayment.Transfer(100m, Ahora, invoice.IssuedByUserId, Ahora.AddDays(4));
         invoice.Collect([payment]);
 
         Assert.Throws<InvoiceRuleViolationException>(() => invoice.RejectTransfer("Cliente"));
@@ -33,7 +33,8 @@ public sealed class PruebasDeEventosDeFacturacion
         var repository = new FakeInvoiceRepository();
         repository.Seed(invoice);
         var notifications = new Avisos();
-        var service = new LeaveInvoiceAsDebt(repository, new FakeClock(Ahora), notifications);
+        var service = new LeaveInvoiceAsDebt(repository, new FakeClock(Ahora),
+            VentanaDeTransferenciasDePrueba.CuatroDias, notifications);
 
         await service.ExecuteAsync(invoice.Id, "Cliente",
             [new InvoicePaymentInput(PaymentMethod.Cash, 40m, null), new InvoicePaymentInput(PaymentMethod.Transfer, 30m, null)],
@@ -50,7 +51,7 @@ public sealed class PruebasDeEventosDeFacturacion
     public async Task ConfirmacionDeVentaAvisaAlEmisorYConservaResolutorDelServidor()
     {
         var invoice = Factura();
-        var payment = InvoicePayment.Transfer(100m, Ahora, invoice.IssuedByUserId);
+        var payment = InvoicePayment.Transfer(100m, Ahora, invoice.IssuedByUserId, Ahora.AddDays(4));
         invoice.Collect([payment]);
         var repository = new FakeInvoiceRepository();
         repository.Seed(invoice);
@@ -72,7 +73,7 @@ public sealed class PruebasDeEventosDeFacturacion
     public async Task RechazoSinMotivoNoPublicaYRechazoValidoConservaElMotivo()
     {
         var invoice = Factura();
-        var payment = InvoicePayment.Transfer(100m, Ahora, invoice.IssuedByUserId);
+        var payment = InvoicePayment.Transfer(100m, Ahora, invoice.IssuedByUserId, Ahora.AddDays(4));
         invoice.Collect([payment]);
         var repository = new FakeInvoiceRepository();
         repository.Seed(invoice);
@@ -130,7 +131,8 @@ public sealed class PruebasDeEventosDeFacturacion
         var scope = new PruebasDeCasosDeJornada.Alcance { UserId = registrar, BranchId = invoice.BranchId };
         var notifications = new Avisos();
         var service = new ManageDebtPayments(new Deudas(invoice), scope,
-            new PruebasDeCasosDeJornada.Pendientes(), new FakeClock(Ahora), notifications);
+            new PruebasDeCasosDeJornada.Pendientes(), new FakeClock(Ahora),
+            VentanaDeTransferenciasDePrueba.CuatroDias, notifications);
         await service.RegisterAsync(invoice.Id, 100m, PaymentMethod.Transfer);
         var payment = Assert.Single(invoice.Payments);
         scope.IsGlobal = true;
