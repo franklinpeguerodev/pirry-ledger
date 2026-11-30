@@ -4,7 +4,7 @@ using PirryLedger.Core.Contracts.Auth;
 
 namespace PirryLedger.Core.Audit.Tests;
 
-public sealed class QueryAuditTests
+public sealed class PruebasDeConsultaDeAuditoria
 {
     [Fact]
     public async Task ConvierteDiasLocalesEnLimitesUtcExclusivosYFiltraPorActor()
