@@ -1,5 +1,7 @@
 using PirryLedger.Core.Reports.Api;
 using PirryLedger.Core.Reports.Infrastructure;
+using PirryLedger.Core.Audit.Api;
+using PirryLedger.Core.Audit.Infrastructure;
 using PirryLedger.Core.Notifications.Api;
 using PirryLedger.Core.Notifications.Application;
 using PirryLedger.Core.AccessControl.Api;
@@ -21,6 +23,7 @@ using DotNetEnv;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Http.Features;
 using PirryLedger.Core.Contracts.Auth;
+using PirryLedger.Core.Contracts.Audit;
 using PirryLedger.Core.Contracts.Persistence;
 using PirryLedger.Core.Contracts.Time;
 using PirryLedger.Core.Notifications.Infrastructure;
@@ -138,8 +141,15 @@ builder.Services.AddDocuments(
     connection,
     EnvironmentConfiguration.ReadDocumentStorage(builder.Configuration),
     documentUpload);
+builder.Services.AddAudit(connection, businessZone);
 
 var app = builder.Build();
+
+await using (var compositionScope = app.Services.CreateAsyncScope())
+{
+    _ = compositionScope.ServiceProvider.GetRequiredService<IAuditWriter>();
+    _ = compositionScope.ServiceProvider.GetRequiredService<IApplicationTransaction>();
+}
 
 // ADR 018: aplica el esquema de todas las piezas y termina. Es el comando que
 // ejecuta el servicio "migrate" de la composicion, antes de que arranque la
@@ -320,6 +330,7 @@ routes.MapPermissions();
 routes.MapReports();
 routes.MapBusiness(imageSyncRateLimit);
 routes.MapDocuments();
+routes.MapAudit();
 
 app.Run();
 

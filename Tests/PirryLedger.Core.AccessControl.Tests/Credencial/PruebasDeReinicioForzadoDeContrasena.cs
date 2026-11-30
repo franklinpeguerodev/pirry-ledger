@@ -35,7 +35,7 @@ public sealed class PruebasDeReinicioForzadoDeContrasena
         var codes = new InMemoryRecoveryCodeRepository();
         var queue = new InMemoryEmailQueue();
         var issuer = new PasswordResetIssuer(
-            scenario.Users, codes, queue, scenario.Clock, TimeSpan.FromHours(4));
+            scenario.Users, codes, queue, scenario.Clock, TimeSpan.FromHours(4), new ImmediateApplicationTransaction());
         var permissions = new FakePermissionAuthority(
             PermissionNames.ResetPassword,
             PermissionNames.ChangePassword);
@@ -43,14 +43,18 @@ public sealed class PruebasDeReinicioForzadoDeContrasena
 
         var caso = new ForcePasswordReset(
             scenario.Users,
+            codes,
             scenario.Authenticate,
             permissions,
             issuer,
             scenario.Clock,
-            scenario.Hasher);
+            scenario.Hasher,
+            scenario.AuditWriter,
+            scenario.Transaction);
 
         var recuperacion = new PasswordRecovery(
-            scenario.Users, codes, issuer, permissions, requests, scenario.Clock, scenario.Hasher);
+            scenario.Users, codes, issuer, permissions, requests, scenario.Clock, scenario.Hasher,
+            scenario.AuditWriter, scenario.Transaction);
 
         return new Escenario(
             scenario, tokenAdmin, codes, queue, permissions, requests, caso, recuperacion);
@@ -64,6 +68,7 @@ public sealed class PruebasDeReinicioForzadoDeContrasena
     public async Task UnAdministradorInvalidaLaContrasenaYEmiteElCodigo()
     {
         var escenario = await CrearEscenarioAsync();
+        var versionAnterior = escenario.Scenario.User.CredentialVersion;
 
         await escenario.Caso.ExecuteAsync(escenario.TokenAdmin, escenario.Scenario.User.Id);
 
@@ -82,6 +87,27 @@ public sealed class PruebasDeReinicioForzadoDeContrasena
 
         var codigo = Assert.Single(escenario.Codes.Saved);
         Assert.Equal(utcNow.Add(TimeSpan.FromHours(4)), codigo.ExpiresAtUtc);
+        Assert.Equal(PasswordResetOrigin.Administrator, codigo.Origin);
+        Assert.Equal(escenario.Scenario.User.Id, codigo.UserId);
+        var forcedAudit = Assert.Single(escenario.Scenario.AuditWriter.Events);
+        var administrator = await escenario.Scenario.Users.FindByEmailAsync(AdminEmail);
+        Assert.Equal(administrator!.Id, forcedAudit.ActorId);
+        Assert.Equal("PasswordResetForced", forcedAudit.Action);
+        Assert.Equal("User", forcedAudit.Entity);
+        Assert.Equal(escenario.Scenario.User.Id, forcedAudit.EntityId);
+        Assert.Equal(utcNow, forcedAudit.OccurredAtUtc);
+        Assert.Equal("not-pending", forcedAudit.BeforeValue.GetProperty("resetStatus").GetString());
+        Assert.Equal("pending", forcedAudit.AfterValue.GetProperty("resetStatus").GetString());
+        Assert.Equal(versionAnterior, forcedAudit.BeforeValue.GetProperty("credentialVersion").GetInt32());
+        Assert.Equal(versionAnterior + 1, forcedAudit.AfterValue.GetProperty("credentialVersion").GetInt32());
+        Assert.Equal(System.Text.Json.JsonValueKind.Null, forcedAudit.BeforeValue.GetProperty("passwordChangedAtUtc").ValueKind);
+        Assert.Equal(utcNow, forcedAudit.AfterValue.GetProperty("passwordChangedAtUtc").GetDateTime());
+        Assert.Equal("Administrator", forcedAudit.AfterValue.GetProperty("origin").GetString());
+        Assert.Equal(forcedAudit.ActorId, forcedAudit.AfterValue.GetProperty("initiatedByUserId").GetGuid());
+        var values = forcedAudit.BeforeValue.GetRawText() + forcedAudit.AfterValue.GetRawText();
+        Assert.DoesNotContain(escenario.Scenario.Password, values);
+        Assert.DoesNotContain(escenario.Scenario.User.PasswordHash, values);
+        Assert.DoesNotContain(CodigoDelCorreo(correo), values);
     }
 
     [Fact]
@@ -101,6 +127,24 @@ public sealed class PruebasDeReinicioForzadoDeContrasena
         // Y la concesion se consumio en el camino.
         Assert.False(await escenario.Permissions.UserHasPermissionAsync(
             escenario.Scenario.User.Id, PermissionNames.ResetPassword));
+        Assert.Equal(2, escenario.Scenario.AuditWriter.Events.Count);
+        var completedAudit = escenario.Scenario.AuditWriter.Events[1];
+        var administrator = await escenario.Scenario.Users.FindByEmailAsync(AdminEmail);
+        Assert.Equal(escenario.Scenario.User.Id, completedAudit.ActorId);
+        Assert.Equal("PasswordResetCompleted", completedAudit.Action);
+        Assert.Equal("User", completedAudit.Entity);
+        Assert.Equal(escenario.Scenario.User.Id, completedAudit.EntityId);
+        Assert.Equal(utcNow, completedAudit.OccurredAtUtc);
+        Assert.Equal("pending", completedAudit.BeforeValue.GetProperty("resetStatus").GetString());
+        Assert.Equal("completed", completedAudit.AfterValue.GetProperty("resetStatus").GetString());
+        Assert.Equal("Administrator", completedAudit.BeforeValue.GetProperty("origin").GetString());
+        Assert.Equal("Administrator", completedAudit.AfterValue.GetProperty("origin").GetString());
+        Assert.Equal(administrator!.Id, completedAudit.BeforeValue.GetProperty("initiatedByUserId").GetGuid());
+        Assert.Equal(administrator.Id, completedAudit.AfterValue.GetProperty("initiatedByUserId").GetGuid());
+        var values = completedAudit.BeforeValue.GetRawText() + completedAudit.AfterValue.GetRawText();
+        Assert.DoesNotContain(NewPassword, values);
+        Assert.DoesNotContain(escenario.Scenario.User.PasswordHash, values);
+        Assert.DoesNotContain(codigo, values);
     }
 
     [Fact]
@@ -117,6 +161,26 @@ public sealed class PruebasDeReinicioForzadoDeContrasena
             escenario.Scenario.User.Id, PermissionNames.ResetPassword));
         Assert.Single(escenario.Codes.Saved, code => !code.IsUsed);
         Assert.Equal(2, escenario.Queue.Emails.Count);
+    }
+
+    [Theory]
+    [InlineData(0, "pending")]
+    [InlineData(4, "not-pending")]
+    public async Task ForzarOtraVezRegistraSiElCodigoAnteriorSeguíaVigente(int horas, string estadoAnterior)
+    {
+        var escenario = await CrearEscenarioAsync();
+        var usuario = escenario.Scenario.User;
+        await escenario.Caso.ExecuteAsync(escenario.TokenAdmin, usuario.Id);
+        escenario.Scenario.Clock.Advance(TimeSpan.FromHours(horas));
+        var versionAnterior = usuario.CredentialVersion;
+
+        await escenario.Caso.ExecuteAsync(escenario.TokenAdmin, usuario.Id);
+
+        var audit = escenario.Scenario.AuditWriter.Events[1];
+        Assert.Equal(estadoAnterior, audit.BeforeValue.GetProperty("resetStatus").GetString());
+        Assert.Equal("pending", audit.AfterValue.GetProperty("resetStatus").GetString());
+        Assert.Equal(versionAnterior, audit.BeforeValue.GetProperty("credentialVersion").GetInt32());
+        Assert.Equal(versionAnterior + 1, audit.AfterValue.GetProperty("credentialVersion").GetInt32());
     }
 
     [Fact]

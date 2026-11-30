@@ -5,9 +5,27 @@ using PirryLedger.Core.AccessControl.Domain.Enums;
 using PirryLedger.Core.AccessControl.Infrastructure;
 using PirryLedger.Core.Contracts.Notifications;
 using PirryLedger.Core.Contracts.Permissions;
+using PirryLedger.Core.Contracts.Audit;
+using PirryLedger.Core.Contracts.Persistence;
 using PirryLedger.Core.Contracts.Time;
 
 namespace PirryLedger.Core.AccessControl.Tests.Credencial;
+
+internal sealed class RecordingAuditWriter : IAuditWriter
+{
+    public List<AuditEvent> Events { get; } = [];
+
+    public Task WriteAsync(AuditEvent auditEvent, CancellationToken cancellationToken = default)
+    {
+        Events.Add(auditEvent);
+        return Task.CompletedTask;
+    }
+}
+
+internal sealed class ImmediateApplicationTransaction : IApplicationTransaction
+{
+    public Task<T> ExecuteAsync<T>(Func<Task<T>> action, CancellationToken cancellationToken = default) => action();
+}
 
 // RD-12: las piezas se prueban sin levantar la aplicacion ni tocar PostgreSQL.
 // Los dobles de los repositorios viven aqui, en el proyecto de pruebas.
@@ -61,6 +79,15 @@ internal sealed class FakeUserRepository : IUserRepository
 
     public Task<User?> FindByIdAsync(Guid userId, CancellationToken cancellationToken = default) =>
         Task.FromResult(_users.FirstOrDefault(user => user.Id == userId));
+
+    public Func<Guid, Task>? BeforeFindForUpdate { get; set; }
+
+    public async Task<User?> FindByIdForUpdateAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        if (BeforeFindForUpdate is not null)
+            await BeforeFindForUpdate(userId);
+        return await FindByIdAsync(userId, cancellationToken);
+    }
 
     public Task<int> CountActiveByBranchAsync(Guid branchId, CancellationToken cancellationToken = default) =>
         Task.FromResult(_users.Count(user => user.BranchId == branchId && user.Active));
@@ -246,12 +273,18 @@ internal sealed class InMemoryRecoveryCodeRepository : IRecoveryCodeRepository
     public Task<RecoveryCode?> FindByHashAsync(string codeHash, CancellationToken cancellationToken = default) =>
         Task.FromResult(_codes.FirstOrDefault(code => code.CodeHash == codeHash));
 
+    public Task<RecoveryCode?> FindByHashForUpdateAsync(string codeHash, CancellationToken cancellationToken = default) =>
+        FindByHashAsync(codeHash, cancellationToken);
+
     public Task InvalidatePendingAsync(Guid userId, CancellationToken cancellationToken = default)
     {
         _codes.RemoveAll(code => code.UserId == userId && !code.IsUsed);
 
         return Task.CompletedTask;
     }
+
+    public Task<bool> HasPendingAsync(Guid userId, DateTime utcNow, CancellationToken cancellationToken = default) =>
+        Task.FromResult(_codes.Any(code => code.UserId == userId && !code.IsUsed && !code.HasExpired(utcNow)));
 
     public Task SaveAsync(RecoveryCode code, CancellationToken cancellationToken = default)
     {

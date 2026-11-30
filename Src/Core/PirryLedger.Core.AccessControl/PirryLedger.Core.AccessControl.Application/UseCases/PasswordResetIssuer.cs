@@ -3,6 +3,7 @@ using PirryLedger.Core.AccessControl.Domain.Enums;
 using PirryLedger.Core.Contracts.Auth;
 using PirryLedger.Core.Contracts.Notifications;
 using PirryLedger.Core.Contracts.Time;
+using PirryLedger.Core.Contracts.Persistence;
 
 namespace PirryLedger.Core.AccessControl.Application;
 
@@ -23,27 +24,51 @@ public sealed class PasswordResetIssuer : IPasswordResetIssuer
     private readonly IEmailQueue _emailQueue;
     private readonly IClock _clock;
     private readonly TimeSpan _validity;
+    private readonly IApplicationTransaction _transaction;
 
     public PasswordResetIssuer(
         IUserRepository users,
         IRecoveryCodeRepository codes,
         IEmailQueue emailQueue,
         IClock clock,
-        TimeSpan validity)
+        TimeSpan validity,
+        IApplicationTransaction transaction)
     {
         _users = users;
         _codes = codes;
         _emailQueue = emailQueue;
         _clock = clock;
         _validity = validity;
+        _transaction = transaction;
     }
 
-    public async Task IssueAsync(Guid userId, CancellationToken cancellationToken = default)
+    public Task IssueSelfAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        IssueAsync(userId, PasswordResetOrigin.Self, userId, cancellationToken);
+
+    public Task IssueForcedAsync(Guid userId, Guid administratorId, CancellationToken cancellationToken = default) =>
+        IssueAsync(userId, PasswordResetOrigin.Administrator, administratorId, cancellationToken);
+
+    private Task IssueAsync(
+        Guid userId,
+        PasswordResetOrigin origin,
+        Guid initiatedByUserId,
+        CancellationToken cancellationToken) =>
+        _transaction.ExecuteAsync(async () =>
+        {
+            await IssueCoreAsync(userId, origin, initiatedByUserId, cancellationToken);
+            return true;
+        }, cancellationToken);
+
+    private async Task IssueCoreAsync(
+        Guid userId,
+        PasswordResetOrigin origin,
+        Guid initiatedByUserId,
+        CancellationToken cancellationToken)
     {
         // Un usuario que no existe es un error de programacion del llamante: la
         // solicitud aprobada apunta a un User real. Se responde con un rechazo
         // controlado y sin datos (RD-08), no con una traza.
-        var user = await _users.FindByIdAsync(userId, cancellationToken)
+        var user = await _users.FindByIdForUpdateAsync(userId, cancellationToken)
             ?? throw new AdministrationOperationRejectedException("No existe ese usuario.");
 
         await _codes.InvalidatePendingAsync(user.Id, cancellationToken);
@@ -55,7 +80,9 @@ public sealed class PasswordResetIssuer : IPasswordResetIssuer
                 user.Id,
                 OneTimeCodeGenerator.CalculateHash(plainCode),
                 _clock.UtcNow,
-                _validity),
+                _validity,
+                origin,
+                initiatedByUserId),
             cancellationToken);
 
         // RF-NOT-08: se encola y la operation termina. El codigo en claro solo

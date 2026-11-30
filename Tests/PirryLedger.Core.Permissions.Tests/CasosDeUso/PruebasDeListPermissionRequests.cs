@@ -44,7 +44,8 @@ public sealed class PruebasDeListPermissionRequests
         var grants = new FakePermissionGrantRepository();
         var crear = new CreatePermissionRequest(requests, escenario.Authority, escenario.Authorization, escenario.Branches, escenario.Clock);
         var aprobar = new ApprovePermissionRequest(
-            requests, grants, escenario.Authorization, new FakePasswordResetIssuer(), escenario.Clock);
+            requests, grants, escenario.Authorization, new FakePasswordResetIssuer(), escenario.Clock,
+            escenario.AuditWriter, escenario.Transaction);
 
         var primera = await escenario.EjecutarAsync(crear, standardToken, PermissionName, CancellationToken.None);
         await escenario.EjecutarAsync(crear, standardToken, PermissionName, CancellationToken.None);

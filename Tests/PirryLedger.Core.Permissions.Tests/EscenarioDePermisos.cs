@@ -57,6 +57,8 @@ internal sealed class EscenarioDePermisos
     }
 
     public FakeClock Clock { get; }
+    public RecordingAuditWriter AuditWriter { get; } = new();
+    public ImmediateApplicationTransaction Transaction { get; } = new();
 
     public InMemoryUserRepository Users { get; }
 
@@ -185,6 +187,9 @@ internal sealed class InMemoryUserRepository : IUserRepository
 
     public Task<User?> FindByIdAsync(Guid userId, CancellationToken cancellationToken = default) =>
         Task.FromResult(_users.FirstOrDefault(u => u.Id == userId));
+
+    public Task<User?> FindByIdForUpdateAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        FindByIdAsync(userId, cancellationToken);
 
     public Task<int> CountActiveByBranchAsync(Guid branchId, CancellationToken cancellationToken = default) =>
         Task.FromResult(_users.Count(user => user.BranchId == branchId && user.Active));

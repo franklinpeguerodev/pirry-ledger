@@ -5,6 +5,7 @@ using PirryLedger.Core.AccessControl.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using PirryLedger.Core.Contracts.Auth;
+using PirryLedger.Core.Contracts.Audit;
 using PirryLedger.Core.Contracts.Notifications;
 using PirryLedger.Core.Contracts.Permissions;
 using PirryLedger.Core.Contracts.Time;
@@ -109,7 +110,8 @@ public static class DependencyInjection
             provider.GetRequiredService<IRecoveryCodeRepository>(),
             provider.GetRequiredService<IEmailQueue>(),
             provider.GetRequiredService<IClock>(),
-            recoveryLifetime));
+            recoveryLifetime,
+            provider.GetRequiredService<IApplicationTransaction>()));
 
         // ADR 014: el contrato que consume la pieza de Permissions al aprobar un
         // ResetPassword. La implementacion es de esta pieza; Permissions solo ve
@@ -124,15 +126,20 @@ public static class DependencyInjection
             provider.GetRequiredService<IPermissionAuthority>(),
             provider.GetRequiredService<IPermissionRequestGateway>(),
             provider.GetRequiredService<IClock>(),
-            provider.GetRequiredService<IPasswordHasher>()));
+            provider.GetRequiredService<IPasswordHasher>(),
+            provider.GetRequiredService<IAuditWriter>(),
+            provider.GetRequiredService<IApplicationTransaction>()));
 
         services.AddScoped<ForcePasswordReset>(provider => new ForcePasswordReset(
             provider.GetRequiredService<IUserRepository>(),
+            provider.GetRequiredService<IRecoveryCodeRepository>(),
             provider.GetRequiredService<Authenticate>(),
             provider.GetRequiredService<IPermissionAuthority>(),
             provider.GetRequiredService<IPasswordResetIssuer>(),
             provider.GetRequiredService<IClock>(),
-            provider.GetRequiredService<IPasswordHasher>()));
+            provider.GetRequiredService<IPasswordHasher>(),
+            provider.GetRequiredService<IAuditWriter>(),
+            provider.GetRequiredService<IApplicationTransaction>()));
 
         services.AddScoped<ChangeOwnPassword>();
 

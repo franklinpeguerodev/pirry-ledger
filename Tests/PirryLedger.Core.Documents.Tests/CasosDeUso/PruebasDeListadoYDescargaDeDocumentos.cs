@@ -143,6 +143,15 @@ public sealed class PruebasDeListadoYDescargaDeDocumentos
         Assert.Equal(scenario.Standard.Id, stored.DeletedByUserId);
         Assert.Equal(scenario.Clock.UtcNow, stored.DeletedAtUtc);
         Assert.Single(scenario.Store.Objects);
+        Assert.Equal(2, scenario.AuditWriter.Events.Count);
+        var audit = scenario.AuditWriter.Events[1];
+        Assert.Equal(scenario.Standard.Id, audit.ActorId);
+        Assert.Equal("DocumentDeleted", audit.Action);
+        Assert.Equal("Document", audit.Entity);
+        Assert.Equal(document.Id, audit.EntityId);
+        Assert.Equal(stored.DeletedAtUtc, audit.OccurredAtUtc);
+        Assert.False(audit.BeforeValue.GetProperty("deleted").GetBoolean());
+        Assert.True(audit.AfterValue.GetProperty("deleted").GetBoolean());
     }
 
     [Fact]
@@ -159,6 +168,7 @@ public sealed class PruebasDeListadoYDescargaDeDocumentos
         var stored = await scenario.Documents.FindAsync(document.Id);
         Assert.NotNull(stored);
         Assert.False(stored!.IsDeleted);
+        Assert.Single(scenario.AuditWriter.Events);
     }
 
     [Fact]

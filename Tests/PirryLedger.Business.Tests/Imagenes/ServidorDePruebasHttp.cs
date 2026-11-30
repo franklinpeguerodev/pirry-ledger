@@ -257,6 +257,9 @@ internal sealed class RepositorioDeUsuariosEnMemoria : IUserRepository
     public Task<User?> FindByIdAsync(Guid userId, CancellationToken cancellationToken = default) =>
         Task.FromResult(_usuarios.FirstOrDefault(usuario => usuario.Id == userId));
 
+    public Task<User?> FindByIdForUpdateAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        FindByIdAsync(userId, cancellationToken);
+
     public Task<IReadOnlyList<User>> ListAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<User>>([.. _usuarios.OrderBy(usuario => usuario.Email)]);
 

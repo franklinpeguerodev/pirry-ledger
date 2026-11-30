@@ -1,5 +1,7 @@
 # Architecture Decision Records
 
+- `038-transactional-audit-history.md` (2026-11-29) — Audit history, attributed structured values, and mandatory transactional writes.
+
 - `037-permission-operation-revalidation.md` (2026-11-29) — Request-bound revalidation and directory-based permission request scope.
 
 - `036-shared-operation-authorization.md` (2026-11-29) — Shared operation metadata and one authorization filter for module routes.

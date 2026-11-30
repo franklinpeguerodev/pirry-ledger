@@ -25,6 +25,16 @@ public sealed class PruebasDeSubidaDeDocumentos
         Assert.Equal(Content.LongLength, document.SizeBytes);
         Assert.Equal(scenario.Clock.UtcNow, document.UploadedAtUtc);
         Assert.Equal(scenario.Standard.Id, document.UploadedByUserId);
+        var audit = Assert.Single(scenario.AuditWriter.Events);
+        Assert.Equal(scenario.Standard.Id, audit.ActorId);
+        Assert.Equal("DocumentUploaded", audit.Action);
+        Assert.Equal("Document", audit.Entity);
+        Assert.Equal(document.Id, audit.EntityId);
+        Assert.Equal(document.UploadedAtUtc, audit.OccurredAtUtc);
+        Assert.False(audit.BeforeValue.GetProperty("exists").GetBoolean());
+        Assert.True(audit.AfterValue.GetProperty("exists").GetBoolean());
+        Assert.Equal("factura.pdf", audit.AfterValue.GetProperty("name").GetString());
+        Assert.DoesNotContain("storageKey", audit.AfterValue.ToString(), StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -74,6 +84,7 @@ public sealed class PruebasDeSubidaDeDocumentos
 
         Assert.Equal(0, scenario.Store.PutCount);
         Assert.Equal(0, scenario.Documents.SaveCount);
+        Assert.Empty(scenario.AuditWriter.Events);
     }
 
     [Fact]

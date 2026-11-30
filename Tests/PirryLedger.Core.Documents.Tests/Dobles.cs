@@ -2,11 +2,29 @@ using PirryLedger.Core.AccessControl.Application;
 using PirryLedger.Core.AccessControl.Domain.Entities;
 using PirryLedger.Core.AccessControl.Domain.Enums;
 using PirryLedger.Core.Contracts.Permissions;
+using PirryLedger.Core.Contracts.Audit;
+using PirryLedger.Core.Contracts.Persistence;
 using PirryLedger.Core.Contracts.Time;
 using PirryLedger.Core.Documents.Application.Ports;
 using PirryLedger.Core.Documents.Domain.Entities;
 
 namespace PirryLedger.Core.Documents.Tests;
+
+internal sealed class RecordingAuditWriter : IAuditWriter
+{
+    public List<AuditEvent> Events { get; } = [];
+
+    public Task WriteAsync(AuditEvent auditEvent, CancellationToken cancellationToken = default)
+    {
+        Events.Add(auditEvent);
+        return Task.CompletedTask;
+    }
+}
+
+internal sealed class ImmediateApplicationTransaction : IApplicationTransaction
+{
+    public Task<T> ExecuteAsync<T>(Func<Task<T>> action, CancellationToken cancellationToken = default) => action();
+}
 
 // RD-12: la pieza se prueba sin aplicacion, sin base de datos y sin red. Todo
 // lo que tocan las pruebas se sustituye por un doble local a este proyecto.
@@ -65,6 +83,9 @@ internal sealed class InMemoryUserRepository : IUserRepository
 
     public Task<User?> FindByIdAsync(Guid userId, CancellationToken cancellationToken = default) =>
         Task.FromResult(_users.FirstOrDefault(u => u.Id == userId));
+
+    public Task<User?> FindByIdForUpdateAsync(Guid userId, CancellationToken cancellationToken = default) =>
+        FindByIdAsync(userId, cancellationToken);
 
     public Task<int> CountActiveByBranchAsync(Guid branchId, CancellationToken cancellationToken = default) =>
         Task.FromResult(_users.Count(user => user.BranchId == branchId && user.Active));
@@ -161,6 +182,9 @@ internal sealed class FakeDocumentRepository : IDocumentRepository
 
     public Task<Document?> FindAsync(Guid id, CancellationToken cancellationToken = default) =>
         Task.FromResult(_documents.TryGetValue(id, out var document) ? document : null);
+
+    public Task<Document?> FindForUpdateAsync(Guid id, CancellationToken cancellationToken = default) =>
+        FindAsync(id, cancellationToken);
 
     public Task<IReadOnlyList<Document>> ListByOwnerAsync(Guid ownerId, CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<Document>>(

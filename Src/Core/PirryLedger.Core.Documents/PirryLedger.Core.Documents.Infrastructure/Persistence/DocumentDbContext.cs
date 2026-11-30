@@ -10,7 +10,7 @@ namespace PirryLedger.Core.Documents.Infrastructure.Persistence;
 // El vinculo con otras piezas ocurre por identidad (ids) y por los contratos de
 // PirryLedger.Core.Contracts, nunca por relaciones entre tablas: por eso no hay
 // claves foraneas hacia ac_users ni hacia las sucursales.
-public sealed class DocumentDbContext : DbContext
+public sealed partial class DocumentDbContext : DbContext
 {
     public DocumentDbContext(DbContextOptions<DocumentDbContext> options)
         : base(options)
