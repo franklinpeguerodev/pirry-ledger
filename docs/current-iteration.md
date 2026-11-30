@@ -1,25 +1,22 @@
-# Current iteration — Assignment 4: audit history
+# Current iteration — Assignment 4 closed
 
-- Base: `origin/develop` `483a0732c4f4f84828761b06fb948b7e1e1f03a3` (PR 141 integrated).
-- Branch: `feature/core-audit-module`, created from that base; PR 142 remains closed and is not part of this branch.
-- Brief: [Assignment 4](assignments/asignacion-4.md).
-- Scope: independent Core Audit module; transactional audit producers in Permissions, Documents and AccessControl; administrator-only query.
-- Requirements: RF-AUD-01 through RF-AUD-07 and RD-03, RD-06, RD-07, RD-09, RD-11 and RD-12.
-- Requirement sources: `audit.md`, `design-rules.md`, `access-control.md`, and the Assignment 4 brief.
-- Definition of done: each required event has its actor, action, entity, entity ID, UTC instant and safe before/after values; rejected operations preserve state and history; writes roll back together; invalid queries and Standard access are rejected; history is append-only and survives Compose recreation; the documented Release suite passes.
-- Out of scope: frontend work, general Billing/read auditing, historical backfill, exports, retention policies, new packages and deployable services.
-- Verification at `a7c196b`: 855 Release tests passed. An isolated Compose run
-  verified ten audit entries, three filters, HTTP 400/403/405, rollback on audit
-  insertion failure, and persistence after down/up. Concurrent reset and a code
-  with legacy origin data were also exercised.
-- Follow-up verification after the PR 143 audit: 859 Release tests passed.
-  New regressions cover repeated forced reset with a live or expired code,
-  a local day with a midnight clock change, and Standard access rejection.
-  The isolated Compose run repeated the ten-event persistence check and
-  verified the midnight boundary and repeated forced reset through HTTP.
-- Logbook: `docs/bitacora-asignacion-4.md`.
-- Design: [ADR 038](adr/038-transactional-audit-history.md).
-- Delivery boundary: one PR to `develop` for Franklin's review. No merge, Moodle submission or `asignacion-4` tag is authorized.
+- Status: technical work complete. PR [144](https://github.com/franklinpeguerodev/pirry-ledger/pull/144)
+  was merged into `develop` on 2026-11-30 as `94e5463`. There is no active implementation scope.
+- Brief: [Assignment 4](assignments/asignacion-4.md). Requirements:
+  [RF-AUD-01 through RF-AUD-07](requirements/audit.md) and RD-03, RD-06,
+  RD-07, RD-09, RD-11 and RD-12.
+- Audit is the sixth Core piece. Permissions, Documents and AccessControl
+  record their audited changes through Core.Contracts. Administrators can
+  query the append-only history by actor, entity and civil date range.
+- Acceptance: 859 Release tests passed on the reviewed PR head `4e88bf5`.
+  The isolated Compose run at that head verified all ten events, access
+  rejection, filters, rollback and persistence across down/up. The merged
+  tree is identical to the verified head. The Release suite also passed
+  all 859 tests on `94e5463`.
+- Design: [ADR 038](adr/038-transactional-audit-history.md). Evidence:
+  [Assignment 4 logbook](bitacora-asignacion-4.md).
+- Academic delivery: the `asignacion-4` tag and Moodle submission are
+  Franklin's delivery steps.
 
 ## Environment configuration closure
 
@@ -31,12 +28,10 @@
 - Credential lifetime PR 138 integrated into develop as `6213177`.
 - Request limit PR 139 integrated into develop as `a181f9d`.
 - Business calendar PR 140 integrated into develop as `bc88847`.
-- Active scope: `feature/transfer-overdue-settings`, the last planned feature.
-  Require the transfer verification window, persist each sale or debt
-  transfer's UTC deadline, and keep the original 96-hour rule for legacy
-  transfers. Compare and revalidate against the stored deadline, strictly
-  after the deadline (RF-NOT-03, RF-NOT-12, RD-09, RD-10, RD-11, ADRs 024
-  and 032). Keep Domain projects free of project references.
+- Transfer deadline PR 141 integrated into develop as `483a073`, closing
+  the last planned feature. New sale and debt transfers persist their UTC
+  deadline, and legacy transfers keep the original 96-hour window
+  (RF-NOT-03, RF-NOT-12, RD-09, RD-10, RD-11, ADRs 024 and 032).
 - Requirement sources: design-rules.md, access-control.md, notifications.md,
   reports.md and business-module.md. Preserve RD-03, RD-07 through RD-12,
   RF-CA-14, RF-CA-19 and the existing notification and report contracts.
