@@ -42,10 +42,15 @@ la persistencia y eliminación lógica de documentos almacenados en SeaweedFS.
   conserva el iniciador. Las filas de códigos anteriores a esta migración
   reciben origen desconocido y mantienen su vencimiento. La emisión y la
   finalización bloquean primero la cuenta. La finalización lee de nuevo el
-  código bajo bloqueo tras obtener la cuenta para detectar su reemplazo.
+  código bajo bloqueo tras obtener la cuenta para detectar su reemplazo. Al
+  forzar el restablecimiento, se consulta si ya había un código vigente bajo
+  el mismo bloqueo de cuenta. La entrada conserva la versión de credencial y
+  la marca del cambio antes y después de la invalidación.
 - El filtro de usuario representa al actor. Las fechas representan días
   civiles en `PIRRY_LEDGER_BUSINESS_TIME_ZONE`; el extremo superior es el
-  comienzo exclusivo del día siguiente. Se guardan instantes UTC.
+  comienzo exclusivo del día siguiente. Se guardan instantes UTC. La
+  conversión usa `LocalTimeBoundary`, compartido con Reportes, para resolver
+  las horas inexistentes o ambiguas.
 - Documents conserva el orden de ADR 017: el objeto se escribe en SeaweedFS
   antes de insertar metadatos; metadatos y evento se confirman juntos. Los
   bytes no participan de la transacción PostgreSQL. La eliminación continúa

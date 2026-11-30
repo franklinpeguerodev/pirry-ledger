@@ -23,7 +23,7 @@ la guía de autenticación y creación de usuarios está más abajo en este READ
 | Cambiar rol | El Administrador llama `POST /api/admin/users/{id}/role` con `{"role":"Administrator"}` o `{"role":"Standard","branchId":"<id-de-sucursal-física>"}`. El evento de cambio de rol se emite cuando cambia el rol. |
 | Desactivar y reactivar | El Administrador llama `POST /api/admin/users/{id}/deactivate` y después `/reactivate`. |
 | Recuperación propia | Un usuario llama `POST /api/auth/recovery` con `{"email":"<correo>"}`. Para un Estándar, el Administrador aprueba la solicitud `ResetPassword`; el titular completa `POST /api/auth/reset-password` con `{"code":"<codigo recibido>","password":"<nueva contraseña>"}`. El actor de la finalización es el titular. |
-| Restablecimiento forzado | El Administrador llama `POST /api/admin/users/{id}/force-reset`; el titular completa `/api/auth/reset-password`. La primera entrada atribuye la invalidación al Administrador y la segunda atribuye la finalización al titular, conservando el iniciador. |
+| Restablecimiento forzado | El Administrador llama `POST /api/admin/users/{id}/force-reset`; el titular completa `/api/auth/reset-password`. La primera entrada atribuye la invalidación al Administrador e indica si ya había un código vigente. También registra la versión de la credencial y la fecha del último cambio antes y después. La segunda entrada atribuye la finalización al titular y conserva el iniciador. |
 
 ### Consultar y verificar
 
@@ -31,7 +31,8 @@ la guía de autenticación y creación de usuarios está más abajo en este READ
 (identidad del actor), `entity` (`User`, `Document` o `PermissionRequest`),
 `from` y `to` (`AAAA-MM-DD`), además de `offset` y `pageSize`. Las fechas son
 días civiles de `PIRRY_LEDGER_BUSINESS_TIME_ZONE`; ambos extremos son inclusivos
-y se comparan como instantes UTC. El orden es estable y `nextOffset` indica si
+y se comparan como instantes UTC. Si la zona salta la medianoche, el límite del
+día usa el primer instante local válido. El orden es estable y `nextOffset` indica si
 hay otra página. Ejemplo:
 
 ```powershell
@@ -51,7 +52,10 @@ compara los registros. La sección **Pruebas** incluye el comando de la suite.
 La aceptación de `a7c196b` verificó 855 pruebas en Release. En Docker Compose se
 recuperaron las mismas diez entradas después de bajar y volver a levantar la
 aplicación. Se comprobó también que un fallo de inserción revierte la
-desactivación que lo provocó. La bitácora registra los pasos y el resultado.
+desactivación que lo provocó. La verificación posterior a la revisión del
+PR 143 pasó 859 pruebas y confirmó por HTTP que el segundo restablecimiento
+registra el código pendiente y que se puede consultar un día con salto de
+medianoche. La bitácora registra los pasos y los resultados.
 
 ## Desacoplamiento de Facturación
 

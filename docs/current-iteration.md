@@ -12,6 +12,11 @@
   verified ten audit entries, three filters, HTTP 400/403/405, rollback on audit
   insertion failure, and persistence after down/up. Concurrent reset and a code
   with legacy origin data were also exercised.
+- Follow-up verification after the PR 143 audit: 859 Release tests passed.
+  New regressions cover repeated forced reset with a live or expired code,
+  a local day with a midnight clock change, and Standard access rejection.
+  The isolated Compose run repeated the ten-event persistence check and
+  verified the midnight boundary and repeated forced reset through HTTP.
 - Logbook: `docs/bitacora-asignacion-4.md`.
 - Design: [ADR 038](adr/038-transactional-audit-history.md).
 - Delivery boundary: one PR to `develop` for Franklin's review. No merge, Moodle submission or `asignacion-4` tag is authorized.
