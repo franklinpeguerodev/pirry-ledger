@@ -1,3 +1,5 @@
+using PirryLedger.Core.Contracts.Files;
+using PirryLedger.Core.Files.Application.Images;
 using PirryLedger.Business.Application.Exceptions;
 using PirryLedger.Business.Application.Ports;
 using PirryLedger.Business.Domain.Entities;
@@ -182,6 +184,28 @@ internal sealed class FakeProductImageRepository : IProductImageRepository
 
     public bool FailOnSet { get; set; }
 
+    public Action PrepararReversion()
+    {
+        var revision = _revision;
+        var snapshot = _images.ToDictionary(entry => entry.Key, entry => entry.Value.Select(image =>
+        {
+            var copy = ProductImage.Create(image.ProductId, image.Id, image.ImageKey, image.Version,
+                image.ContentType, image.SizeBytes, image.CreatedAtUtc);
+            if (image.RevisionAdded > 0)
+                copy.Enter(image.RevisionAdded);
+            if (image.RevisionRemoved is long removed)
+                copy.Retire(removed, image.RemovedAtUtc!.Value);
+            return copy;
+        }).ToList());
+        return () =>
+        {
+            _images.Clear();
+            foreach (var entry in snapshot)
+                _images.Add(entry.Key, entry.Value);
+            _revision = revision;
+        };
+    }
+
     public void Seed(ProductImage image) => Add(image);
 
     public Task<ProductImage?> FindLiveAsync(Guid productId, CancellationToken cancellationToken = default)
@@ -195,6 +219,14 @@ internal sealed class FakeProductImageRepository : IProductImageRepository
 
         return Task.FromResult(live);
     }
+
+    public Task<bool> ContainsKeyAsync(string key, CancellationToken cancellationToken = default) =>
+        Task.FromResult(_images.Values.SelectMany(items => items).Any(image => image.ImageKey == key));
+
+    public async Task<ImageSyncSnapshot> ReadSyncAsync(long? since, CancellationToken cancellationToken = default) =>
+        new(_revision,
+            since is null ? await ListLiveActiveAsync(cancellationToken) : await ListUpsertsSinceAsync(since.Value, cancellationToken),
+            since is null ? [] : await ListRemovedKeysSinceAsync(since.Value, cancellationToken));
 
     public Task<IReadOnlyList<ProductImage>> ListLiveAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult<IReadOnlyList<ProductImage>>(
@@ -232,17 +264,15 @@ internal sealed class FakeProductImageRepository : IProductImageRepository
         image.Enter(_revision);
 
         var previous = FindLiveAsync(image.ProductId).GetAwaiter().GetResult();
-        string? retiredKey = null;
 
         if (previous is not null)
         {
             previous.Retire(_revision, retiredAtUtc);
-            retiredKey = previous.ImageKey;
         }
 
         Add(image);
 
-        return Task.FromResult(new ImageSetChange(_revision, retiredKey));
+        return Task.FromResult(new ImageSetChange(_revision, previous, image));
     }
 
     public Task<ImageSetChange> RetireLiveImageAsync(
@@ -261,7 +291,7 @@ internal sealed class FakeProductImageRepository : IProductImageRepository
 
         live.Retire(_revision, retiredAtUtc);
 
-        return Task.FromResult(new ImageSetChange(_revision, live.ImageKey));
+        return Task.FromResult(new ImageSetChange(_revision, live));
     }
 
     private void Add(ProductImage image)
@@ -278,8 +308,12 @@ internal sealed class FakeProductImageRepository : IProductImageRepository
 
 // El almacenamiento de imagenes en memoria (ADR 015). Anota lo que se sube y
 // lo que se borra, para comprobar el orden de las operaciones.
-internal sealed class FakeImageStore : IImageStore
+internal sealed class FakeImageStore(IClock? clock = null, long maxBytes = 5_242_880) : IPrivateImageFiles
 {
+    public long MaxUploadBytes => maxBytes;
+    public PreparedImage Prepare(byte[] content) => ImagePreparation.Prepare(content, MaxUploadBytes);
+    public string CreateKey(Guid groupId, Guid imageId, string extension) => $"products/{groupId:D}/{imageId:D}.{extension}";
+
     public List<(string Key, byte[] Content, string ContentType)> Uploads { get; } = [];
 
     public List<string> Deleted { get; } = [];
@@ -309,10 +343,11 @@ internal sealed class FakeImageStore : IImageStore
         return Task.FromResult(true);
     }
 
-    public string CreateDownloadUrl(string key, string contentType, DateTime expiresAtUtc)
+    public SignedImageDownload SignDownload(string key, string contentType)
     {
+        var expiresAtUtc = (clock?.UtcNow ?? DateTime.UnixEpoch).AddMinutes(15);
         Signed.Add((key, contentType, expiresAtUtc));
 
-        return $"https://falso/{key}?firma=prueba";
+        return new SignedImageDownload($"https://falso/{key}?firma=prueba", expiresAtUtc);
     }
 }

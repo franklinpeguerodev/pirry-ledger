@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using PirryLedger.Business.Domain.Enums;
 using PirryLedger.Business.Domain.Rules;
 
 namespace PirryLedger.Business.Domain.Entities;
@@ -70,37 +68,16 @@ public sealed class ProductImage
 
     public bool IsLive => RevisionRemoved is null;
 
-    // Crea la imagen a partir del contenido que se va a guardar. El contenido
-    // ya viene limpio de metadatos: el sha256 es el de los bytes que quedan en
-    // el bucket, y es el que el cliente usa para verificar la descarga.
     public static ProductImage Create(
-        Guid productId,
-        byte[] content,
-        ImageFormat format,
-        DateTime createdAtUtc)
+        Guid productId, Guid id, string imageKey, string version,
+        string contentType, int sizeBytes, DateTime createdAtUtc)
     {
         if (productId == Guid.Empty)
-        {
             throw new InvoiceRuleViolationException("La imagen necesita un producto.");
-        }
-
-        ArgumentNullException.ThrowIfNull(content);
-
-        if (content.Length == 0)
-        {
+        if (sizeBytes <= 0)
             throw new InvoiceRuleViolationException("La imagen esta vacia.");
-        }
 
-        var id = Guid.NewGuid();
-
-        return new ProductImage(
-            id,
-            productId,
-            BuildKey(productId, id, ImageFormatDetector.ExtensionOf(format)),
-            ComputeVersion(content),
-            ImageFormatDetector.ContentTypeOf(format),
-            content.Length,
-            createdAtUtc);
+        return new ProductImage(id, productId, imageKey, version, contentType, sizeBytes, createdAtUtc);
     }
 
     // La imagen entra al conjunto. Sirve para la primera vez y para cuando
@@ -140,12 +117,4 @@ public sealed class ProductImage
         RevisionRemoved = revision;
         RemovedAtUtc = removedAtUtc;
     }
-
-    // El sha256 del contenido, en hexadecimal minusculas. Es la version que ve
-    // el cliente: la calcula el servidor y el cliente nunca la elige.
-    public static string ComputeVersion(byte[] content) =>
-        Convert.ToHexString(SHA256.HashData(content)).ToLowerInvariant();
-
-    private static string BuildKey(Guid productId, Guid id, string extension) =>
-        $"products/{productId:D}/{id:D}.{extension}";
 }

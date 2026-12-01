@@ -1,4 +1,4 @@
-namespace PirryLedger.Business.Infrastructure.Storage;
+namespace PirryLedger.Core.Files.Infrastructure.Storage;
 
 // La configuracion del bucket de imagenes (ADR 015).
 //
@@ -6,7 +6,7 @@ namespace PirryLedger.Business.Infrastructure.Storage;
 // construida: la capa de Infrastructure no sabe de donde salio (ADR 006,
 // RD-10). Todas sus variables son obligatorias, asi que esta estructura
 // siempre esta completa.
-public sealed record ImageStorageConfiguration(
+public sealed record R2StorageConfiguration(
     string AccountId,
     string AccessKeyId,
     string SecretAccessKey,

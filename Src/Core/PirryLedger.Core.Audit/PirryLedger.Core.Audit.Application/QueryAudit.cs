@@ -12,6 +12,7 @@ public sealed class QueryAudit
     {
         "Document",
         "PermissionRequest",
+        "Product",
         "User",
     };
 

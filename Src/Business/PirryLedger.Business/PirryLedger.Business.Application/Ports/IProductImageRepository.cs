@@ -17,6 +17,10 @@ public interface IProductImageRepository
     // La imagen vigente del producto, si la tiene.
     Task<ProductImage?> FindLiveAsync(Guid productId, CancellationToken cancellationToken = default);
 
+    Task<bool> ContainsKeyAsync(string key, CancellationToken cancellationToken = default);
+
+    Task<ImageSyncSnapshot> ReadSyncAsync(long? since, CancellationToken cancellationToken = default);
+
     // Todas las imagenes vigentes, de productos activos o inactivos.
     Task<IReadOnlyList<ProductImage>> ListLiveAsync(CancellationToken cancellationToken = default);
 

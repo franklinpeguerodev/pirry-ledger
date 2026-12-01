@@ -1,10 +1,9 @@
 using Amazon.Runtime;
 using Amazon.S3;
 using Amazon.S3.Model;
-using PirryLedger.Business.Application.Exceptions;
-using PirryLedger.Business.Application.Ports;
+using PirryLedger.Core.Contracts.Files;
 
-namespace PirryLedger.Business.Infrastructure.Storage;
+namespace PirryLedger.Core.Files.Infrastructure.Storage;
 
 // El almacenamiento de imagenes en Cloudflare R2 (ADR 015).
 //
@@ -14,12 +13,12 @@ namespace PirryLedger.Business.Infrastructure.Storage;
 //
 // Firmar es un calculo local: no hay llamada de red. Subir y borrar si la
 // hacen, y por eso necesitan credenciales.
-public sealed class R2ImageStore : IImageStore
+public sealed class R2ImageStore
 {
     private readonly AmazonS3Client _client;
     private readonly string _bucket;
 
-    public R2ImageStore(ImageStorageConfiguration configuration)
+    public R2ImageStore(R2StorageConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(configuration);
 
@@ -40,7 +39,7 @@ public sealed class R2ImageStore : IImageStore
     // Es internal para que la prueba compruebe la configuracion sin tocar la
     // red: el cliente se construye igual, pero la prueba no lo usa.
     internal static AmazonS3Config CreateClientConfig(
-        ImageStorageConfiguration configuration)
+        R2StorageConfiguration configuration)
     {
         return new AmazonS3Config
         {
@@ -121,7 +120,8 @@ public sealed class R2ImageStore : IImageStore
 
             return true;
         }
-        catch (AmazonClientException)
+        catch (Exception error)
+            when (error is AmazonServiceException or AmazonClientException or HttpRequestException or OperationCanceledException)
         {
             // El objeto se queda en el bucket como imagen residual, que se
             // asume por ahora (ADR 015). Se anota la clave para poder

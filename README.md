@@ -1,5 +1,24 @@
 # Pirry Ledger
 
+## Imágenes del catálogo
+
+Files prepara las imágenes y gestiona su almacenamiento privado en R2.
+Business conserva la imagen vigente del producto y la revisión que reciben
+las tablets. Los permisos, las rutas, las variables de entorno y el formato
+de las claves se conservan. Véase el
+[ADR 039](docs/adr/039-catalog-image-files-and-audit.md).
+
+Una subida fallida termina antes de escribir el cambio del catálogo. Si
+PostgreSQL revierte después de la subida, la misma petición intenta retirar el
+objeto nuevo. Se elimina la imagen anterior después de confirmar el reemplazo
+o retiro. Los fallos de borrado quedan en el log.
+
+Un Administrador puede subir, reemplazar o quitar la foto con
+`PUT /api/admin/products/{id}/image` y `DELETE /api/admin/products/{id}/image`.
+La consulta `GET /api/audit?entity=Product` muestra los eventos
+`ProductImageAdded`, `ProductImageReplaced` y `ProductImageRemoved`. Una foto
+idéntica, comparada después de limpiar sus metadatos, conserva su revisión.
+
 El módulo `Files` (`PirryLedger.Core.Files`, antes `Documents`) gestiona los
 documentos. El contrato HTTP sigue en `/api/documents`. El renombre conserva
 `doc_documents`, las claves de SeaweedFS, las variables de entorno y los eventos
@@ -38,7 +57,7 @@ la guía de autenticación y creación de usuarios está más abajo en este READ
 ### Consultar y verificar
 
 `GET /api/audit` admite filtros independientes o combinados: `actorId`
-(identidad del actor), `entity` (`User`, `Document` o `PermissionRequest`),
+(identidad del actor), `entity` (`User`, `Document`, `PermissionRequest` o `Product`),
 `from` y `to` (`AAAA-MM-DD`), además de `offset` y `pageSize`. Las fechas son
 días civiles de `PIRRY_LEDGER_BUSINESS_TIME_ZONE`; ambos extremos son inclusivos
 y se comparan como instantes UTC. Si la zona salta la medianoche, el límite del

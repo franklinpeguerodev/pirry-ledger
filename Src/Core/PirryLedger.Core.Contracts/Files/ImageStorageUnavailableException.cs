@@ -1,4 +1,4 @@
-namespace PirryLedger.Business.Application.Exceptions;
+namespace PirryLedger.Core.Contracts.Files;
 
 // El almacenamiento de imagenes no responde. El endpoint lo traduce a 503 con
 // un mensaje generico: el error del bucket puede traer el nombre del bucket o

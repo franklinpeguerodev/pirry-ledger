@@ -1,9 +1,8 @@
 using System.Text;
-using PirryLedger.Business.Application.Exceptions;
-using PirryLedger.Business.Application.Helpers;
-using PirryLedger.Business.Domain.Enums;
+using PirryLedger.Core.Contracts.Files;
+using PirryLedger.Core.Files.Application.Images;
 
-namespace PirryLedger.Business.Tests.Imagenes;
+namespace PirryLedger.Core.Files.Tests.Storage;
 
 // Eliminacion de metadatos (ADR 015). Los archivos son sinteticos: lo que
 // importa es que los segmentos y chunks que llevan informacion secundaria
@@ -71,7 +70,7 @@ public sealed class PruebasDeMetadatosDeImagen
         var original = Jpeg();
         var truncado = original[..^2];
 
-        Assert.Throws<UnsupportedProductImageException>(
+        Assert.Throws<InvalidImageContentException>(
             () => ImageMetadataStripper.Strip(truncado, ImageFormat.Jpeg));
     }
 
@@ -114,7 +113,7 @@ public sealed class PruebasDeMetadatosDeImagen
     {
         var original = Png(withUnknownCritical: true);
 
-        Assert.Throws<UnsupportedProductImageException>(
+        Assert.Throws<InvalidImageContentException>(
             () => ImageMetadataStripper.Strip(original, ImageFormat.Png));
     }
 
@@ -134,7 +133,7 @@ public sealed class PruebasDeMetadatosDeImagen
         var original = Png();
         var truncado = original[..^12];
 
-        Assert.Throws<UnsupportedProductImageException>(
+        Assert.Throws<InvalidImageContentException>(
             () => ImageMetadataStripper.Strip(truncado, ImageFormat.Png));
     }
 
@@ -168,7 +167,7 @@ public sealed class PruebasDeMetadatosDeImagen
     {
         var original = WebP(oversizedRiff: true);
 
-        Assert.Throws<UnsupportedProductImageException>(
+        Assert.Throws<InvalidImageContentException>(
             () => ImageMetadataStripper.Strip(original, ImageFormat.WebP));
     }
 

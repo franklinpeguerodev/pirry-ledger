@@ -1,6 +1,4 @@
-using PirryLedger.Business.Domain.Enums;
-
-namespace PirryLedger.Business.Domain.Rules;
+namespace PirryLedger.Core.Files.Application.Images;
 
 // Decide que formato tiene un archivo por sus bytes magicos (ADR 015).
 //

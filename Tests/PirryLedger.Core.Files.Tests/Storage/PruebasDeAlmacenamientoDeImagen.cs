@@ -1,7 +1,7 @@
-using PirryLedger.Business.Application.Exceptions;
-using PirryLedger.Business.Infrastructure.Storage;
+using PirryLedger.Core.Contracts.Files;
+using PirryLedger.Core.Files.Infrastructure.Storage;
 
-namespace PirryLedger.Business.Tests.Imagenes;
+namespace PirryLedger.Core.Files.Tests.Storage;
 
 // El almacenamiento de imagenes (ADR 015). Aqui se prueba la firma, que es lo
 // unico que se puede comprobar sin una cuenta de Cloudflare: firmar es un
@@ -91,7 +91,7 @@ public sealed class PruebasDeAlmacenamientoDeImagen
 
     private static R2ImageStore Store() => new(Configuracion());
 
-    private static ImageStorageConfiguration Configuracion() =>
+    private static R2StorageConfiguration Configuracion() =>
         new(
             AccountId: "cuenta-de-prueba",
             AccessKeyId: "clave-de-prueba",
