@@ -36,3 +36,11 @@
 - **Revisión de Franklin.** Franklin aprobó el diseño y el orden de las
   operaciones entre R2 y PostgreSQL. La revisión final del diff y los
   resultados le corresponde a Franklin.
+
+## 2026-12-01 — Revisión de referencias
+
+Franklin pidió revisar el README, la documentación y el código tras el
+traslado. El agente corrigió referencias vigentes a la configuración de R2,
+las dependencias entre módulos, la auditoría y los comandos de prueba.
+Las correcciones en el código fueron comentarios. Los comandos de pruebas
+de imágenes del README aprobaron 69 pruebas de Business y 25 de Files.
