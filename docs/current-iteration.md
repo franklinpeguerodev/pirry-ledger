@@ -1,7 +1,9 @@
 # Current iteration — Catalog images in Files
 
-- Status: Franklin approved the feature, the ADR and immediate cleanup in the
-  same request on 2026-12-01.
+- Status: Franklin approved the feature and immediate cleanup in the same
+  request on 2026-12-01. Release passed 866 tests. The Codespace Compose
+  upgrade verified the existing cursor, audit, rollback, and concurrent
+  image replacements. Franklin's review is pending.
 - Base: `develop` at `1dc4926`. Branch: `feature/manage-catalog-images-in-files`.
 - Scope: move technical image handling to Files through Core.Contracts. Business
   owns the catalog association and cursor and records confirmed changes in Audit.
@@ -13,7 +15,7 @@
   object keys, database schema and synchronization cursor. Verify immediate
   compensation, audit rollback, concurrent revisions and project boundaries.
   Run the Release suite and Compose compatibility checks.
-- Logbook: `docs/bitacoras/bitacora-imagenes-catalogo-files.md`.
+- Logbook: [Catalog images in Files](bitacoras/bitacora-imagenes-catalogo-files.md).
 
 ## Files rename closure
 
