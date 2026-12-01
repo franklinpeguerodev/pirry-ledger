@@ -68,7 +68,12 @@ public sealed class PruebasDelCatalogoDePermisos
     {
         // Act + Assert
         Assert.False(PermissionCatalog.IsKnown("PermisoInventado"));
-        Assert.True(PermissionCatalog.IsKnown(PermissionCatalog.ViewSalesSummary));
+    }
+
+    [Fact]
+    public void ElCatalogoRechazaElPermisoDemostrativoRetirado()
+    {
+        Assert.False(PermissionCatalog.IsKnown("ViewSalesSummary"));
     }
 
     // ADR 014: los dos permisos de contrasena son nombres fijos del catalogo. La

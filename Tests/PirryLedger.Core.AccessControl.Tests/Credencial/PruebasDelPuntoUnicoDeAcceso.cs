@@ -67,7 +67,6 @@ public class PruebasDelPuntoUnicoDeAcceso
     [InlineData("GET", "/api/permissions/requests/pending", Operation.ListPendingPermissionRequests)]
     [InlineData("POST", "/api/permissions/requests/{id:guid}/approve", Operation.ApprovePermissionRequest)]
     [InlineData("POST", "/api/permissions/requests/{id:guid}/reject", Operation.RejectPermissionRequest)]
-    [InlineData("GET", "/api/permissions/sales-summary", Operation.ViewSalesSummary)]
     public void CadaRutaDePermisosConservaSuOperacion(string method, string path, Operation operation)
     {
         var routes = RutasReales();
@@ -256,6 +255,12 @@ public class PruebasDelPuntoUnicoDeAcceso
             .OfType<RouteEndpoint>()
             .Where(Route => !string.IsNullOrEmpty(Route.RoutePattern.RawText))
             .ToList();
+    }
+
+    [Fact]
+    public void ElResumenDemostrativoNoTieneRuta()
+    {
+        Assert.DoesNotContain(RutasReales(), route => route.RoutePattern.RawText == "/api/permissions/sales-summary");
     }
 
     // Ninguna Route se queda sin declarar. Una Route sin WithAccess no tiene

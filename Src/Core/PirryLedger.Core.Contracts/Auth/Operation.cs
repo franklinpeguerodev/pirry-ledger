@@ -66,11 +66,6 @@ public enum Operation
     ApprovePermissionRequest,
     RejectPermissionRequest,
 
-    // Demostracion del sistema de permisos (RF-GP-05): la ruta del resumen de
-    // ventas exige este permiso, no un rol. Se declara con AccessLevel.Permission
-    // y el nombre del permiso vive en Requirement.Permission.
-    ViewSalesSummary,
-
     // Operaciones del negocio (RF-NEG-02, RF-NEG-06). Las rutas viven en
     // PirryLedger.Business.Api y se declaran aqui para que la tabla siga siendo
     // el unico punto donde se lee que acceso exige cada operacion.

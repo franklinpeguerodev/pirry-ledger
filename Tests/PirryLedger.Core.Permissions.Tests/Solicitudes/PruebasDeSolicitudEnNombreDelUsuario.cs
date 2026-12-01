@@ -40,13 +40,13 @@ public sealed class PruebasDeSolicitudEnNombreDelUsuario
             new DirectorioDePermisos(), new FakeClock(Ahora), directory: directory);
 
         await Assert.ThrowsAsync<PirryLedger.Core.Permissions.Application.Exceptions.PermissionRequestRejectedException>(
-            () => gateway.RequestAsync(Guid.NewGuid(), "ViewSalesSummary"));
+            () => gateway.RequestAsync(Guid.NewGuid(), "ChangePassword"));
 
         Assert.Equal(0, requests.SavedCount);
     }
 
     private static string[] PermissionCatalogKnown() =>
-        new[] { "ViewSalesSummary" };
+        new[] { "ChangePassword" };
 
     [Fact]
     public async Task SolicitarUnPermisoCreaUnaSolicitudPendiente()

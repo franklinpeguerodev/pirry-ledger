@@ -1,4 +1,25 @@
-# Current iteration — Catalog images in Files
+# Current iteration — Retire the sales summary demonstration
+
+- Base: `develop` at `a697fac`. Branch: `feature/remove-demo-sales-summary`.
+- Scope: retire the Permissions demonstration route and `ViewSalesSummary`
+  from the request catalog and route authorization. Preserve recorded requests,
+  grants and audit entries. Administrators can reject legacy pending requests,
+  while approval returns a controlled error before any write.
+- Sources: [design rules](requirements/design-rules.md),
+  [access control](requirements/access-control.md),
+  [permissions](requirements/permissions.md),
+  [business module](requirements/business-module.md) and
+  [Practice 3 logbook](bitacoras/bitacora-practica-3.md).
+- Acceptance: the former route is absent, the retired permission cannot be
+  requested or approved, and the active password and invoice cancellation
+  flows still pass Release tests (RF-CA-05, RF-GP-01, RF-GP-05, RD-07, RD-12).
+  Verify the deployed HTTP behavior with Docker Compose where available.
+- Deployment dependency: the Standard mobile app still calls both the demo
+  request and the demo endpoint. Release the mobile UI cleanup before deploying
+  the backend. The mobile repositories are outside this branch.
+- Logbook: [Sales summary demonstration retirement](bitacoras/bitacora-retiro-resumen-ventas.md).
+
+## Catalog images in Files
 
 - Status: Franklin approved the feature and immediate cleanup in the same
   request on 2026-12-01. Release passed 866 tests. The Codespace Compose

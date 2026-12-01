@@ -21,7 +21,7 @@ public sealed class PruebasDeSolicitudYNotificacionAtomicas
         var service = new CreatePermissionRequest(requests, scenario.Authority,
             scenario.Authorization, scenario.Branches, scenario.Clock, publisher, transaction);
 
-        var id = await scenario.EjecutarAsync(service, token, "ViewSalesSummary");
+        var id = await scenario.EjecutarAsync(service, token, "ChangePassword");
 
         Assert.Equal(1, transaction.Calls);
         Assert.Equal(1, publisher.Delivered);
@@ -42,7 +42,7 @@ public sealed class PruebasDeSolicitudYNotificacionAtomicas
         var service = new CreatePermissionRequest(requests, scenario.Authority,
             scenario.Authorization, scenario.Branches, scenario.Clock, publisher, transaction);
 
-        await Assert.ThrowsAsync<FalloDeAviso>(() => scenario.EjecutarAsync(service, token, "ViewSalesSummary"));
+        await Assert.ThrowsAsync<FalloDeAviso>(() => scenario.EjecutarAsync(service, token, "ChangePassword"));
 
         Assert.Empty(requests.Rows);
         Assert.Equal(0, publisher.Delivered);

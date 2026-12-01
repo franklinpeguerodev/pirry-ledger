@@ -3,7 +3,7 @@ namespace PirryLedger.Core.Permissions.Domain;
 // Catalogo de permisos declarados en un solo lugar (RF-GP-01,
 // current-iteration.md punto 1). Dos clases de nombre:
 //
-//   1. Los fijos, como ViewSalesSummary, que estan en la lista cerrada.
+//   1. Los permisos fijos de cambio y recuperación de contraseña.
 //   2. El de anular una factura concreta, CancelInvoice:<guid>, que no puede
 //      estar en una lista porque depende de la factura. Su convencion vive en
 //      Core.Contracts.Permissions.PermissionNames, y aqui se valida con la
@@ -15,8 +15,6 @@ namespace PirryLedger.Core.Permissions.Domain;
 // Cualquier otro nombre se rechaza con 400 al crear la solicitud.
 public static class PermissionCatalog
 {
-    public const string ViewSalesSummary = "ViewSalesSummary";
-
     // ADR 014: los dos permisos de contrasena. Nombres fijos, sin <guid>: la
     // concesion es por usuario y permiso.
     public const string ChangePassword = "ChangePassword";
@@ -31,7 +29,7 @@ public static class PermissionCatalog
     // Lista cerrada de los nombres fijos. Si se anade un permiso fijo, va
     // aqui y solo aqui.
     private static readonly IReadOnlyCollection<string> Known =
-        new[] { ViewSalesSummary, ChangePassword, ResetPassword };
+        new[] { ChangePassword, ResetPassword };
 
     public static IReadOnlyCollection<string> KnownPermissions() => Known;
 
