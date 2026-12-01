@@ -35,3 +35,21 @@ errores. NuGet informó `NU1900` al intentar consultar las alertas de seguridad.
 Docker Compose no pudo iniciarse porque `docker` no está disponible en esta
 máquina. La validación HTTP con Compose y la revisión de Franklin quedan
 pendientes.
+
+## 2026-12-01 — Actualización de la guía de máquinas de estados
+
+Franklin pidió actualizar la guía para la fila «Historial y README» de la
+rúbrica. Indicó partir de `develop`, actualizado al commit `f14a8a6`.
+
+El agente corrigió la explicación de la autorización de Facturación con el
+ADR 036 y la del corte de jornada con el ADR 026. También precisó el alcance
+del abono en efectivo, la anulación con concesión previa y la diferencia
+entre crear una jornada y cambiar su estado. El cambio es documental.
+
+El agente comparó las tablas con el código y confirmó 13 transiciones de
+factura, 3 de solicitudes de permiso y 2 de jornada. Revisó los enlaces de
+ADR y ejecutó `git diff --check`. La suite
+`dotnet test pirry-ledger.slnx --configuration Release -v q` aprobó 868
+pruebas, sin fallos ni omisiones. NuGet emitió `NU1900` al consultar su índice
+de vulnerabilidades. Docker Compose no pudo iniciar porque `docker` no está
+disponible en este equipo. Franklin confirmó la rama base y aprobó la entrada.
