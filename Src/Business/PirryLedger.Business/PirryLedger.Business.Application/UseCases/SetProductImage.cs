@@ -86,7 +86,7 @@ public sealed class SetProductImage(
     // El endpoint la llama ANTES de leer el archivo: una subida a un producto
     // que no existe se rechaza sin leer el cuerpo entero, que puede pesar
     // cinco megas. ExecuteAsync vuelve a comprobarlo, porque el caso de uso no
-    // confÃ­a en que el endpoint lo haya hecho.
+    // confía en que el endpoint lo haya hecho.
     public async Task<Product> EnsureProductAcceptsImageAsync(
         Guid productId,
         CancellationToken cancellationToken = default)
