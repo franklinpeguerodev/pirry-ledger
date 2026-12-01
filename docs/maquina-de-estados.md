@@ -1,12 +1,9 @@
 # Máquinas de estados
 
 El sistema controla las transiciones independientes de factura, solicitud de
-permiso y jornada de sucursal. Las dos primeras tienen sus tablas originales;
-la jornada se documenta al final y centraliza sus transiciones en
-`BusinessDayStateMachine`, invocada por `BusinessDay`. Cada
-una resuelve todas sus transiciones en un único componente, y una transición que
-no aparece en su tabla está prohibida: el sistema la rechaza y el estado no
-cambia (RD-04).
+permiso y jornada de sucursal. Cada máquina resuelve sus transiciones en un
+único componente. Si un par de estados no aparece en su tabla, la máquina lo
+rechaza y el estado se conserva (RD-04).
 
 ## Máquina de estados de la factura
 
@@ -15,9 +12,9 @@ Es la máquina de estados propia del módulo de negocio. La entidad central es
 transiciones se resuelven en un único componente: `InvoiceStateMachine`, cuya
 tabla `AllowedTransitions` es la única fuente de verdad.
 
-Siete estados (RF-NEG-03): `Draft`, `Issued`, `PendingVerification`, `Paid`,
-`InDebt`, `Cancelled` y `NotDelivered`. `Issued` se le muestra al usuario como
-"pendiente".
+La implementación vigente declara siete estados en `InvoiceState`
+(RF-NEG-03). Son `Draft`, `Issued`, `PendingVerification`, `Paid`, `InDebt`,
+`Cancelled` y `NotDelivered`. `Issued` se le muestra al usuario como «pendiente».
 
 `Draft` es el estado inicial del agregado en memoria, pero **no se persiste**:
 el borrador vive solo en el cliente, porque guardarlo costaría una escritura por
@@ -40,7 +37,7 @@ trece:
 | `Issued` | `NotDelivered` | Quien cobra | La factura es de delivery. |
 | `PendingVerification` | `Paid` | Administrador | Los pagos cubren el total. |
 | `PendingVerification` | `InDebt` | Administrador | Transferencia rechazada. Exige el nombre de la persona. |
-| `InDebt` | `Paid` | Estándar de sucursal en efectivo / Administrador confirma transferencia | Los pagos confirmados cubren el saldo; no queda transferencia pendiente. |
+| `InDebt` | `Paid` | Estándar con acceso a la sucursal o Administrador en efectivo. Solo Administrador para confirmar transferencia. | Los pagos confirmados cubren el saldo y no queda una transferencia pendiente. |
 | `Paid` | `Cancelled` | Administrador | Aprobar la solicitud de esa factura ejecuta la anulación. |
 | `InDebt` | `Cancelled` | Administrador | Aprobar la solicitud de esa factura ejecuta la anulación. |
 | `NotDelivered` | `Paid` | Estándar emisor, por recuperación | Delivery, pagos cubren total y ninguno es transferencia. |
@@ -59,11 +56,11 @@ recibe los hechos de la tentativa en `InvoiceTransitionContext` (cantidad de
 transferencia); no lee colecciones ni base de datos, así que se prueba sin
 levantar la aplicación (RD-12).
 
-En el flujo anterior, la consulta del permiso de anulación **no** es una condición de la tabla: depende
-de la factura concreta y la resuelve el caso de uso. El orden es el del ADR 011:
-la transición se resuelve en memoria, se consume la concesión y solo entonces se
-guarda la factura; si el consumo falla, la factura no se guarda. La máquina no
-conoce la pieza de permisos (RF-NEG-09).
+El caso de uso comprueba el permiso de anulación para la factura concreta.
+Para una concesión anterior vigente, el ADR 011 establece este orden: se
+resuelve la transición en memoria, se consume la concesión y se guarda la
+factura. Si falta la concesión, se solicita el permiso y la factura conserva
+su estado persistido. La máquina se limita a decidir la transición (RF-NEG-09).
 
 ### Transiciones prohibidas
 
@@ -154,29 +151,42 @@ excepción de transición inválida. Si una gana un estado, la otra no se entera
 al revés. Dos pruebas lo comprueban, una en cada suite: el dominio del módulo de
 negocio (`PirryLedger.Business.Domain`) no referencia ningún ensamblado de
 permisos ni de control de acceso, y la máquina de permisos no vive en un
-ensamblado de negocio. `PirryLedger.Business.Api` sí referencia
-`PirryLedger.Core.AccessControl.Api`, y es deliberado: ahí vive `.WithAccess`, el
-punto único donde cada ruta declara su operación (RF-CA-05). Es un enlace de la
-capa Api, no del dominio ni de la aplicación.
+ensamblado de negocio.
+
+Las rutas de Facturación declaran su operación mediante `OperationMetadata`
+de `Core.Contracts`. El Host registra las rutas en el grupo autorizado de
+Control de acceso. Ese grupo aplica la tabla central `RoleRequirements` para
+comprobar sesión y rol (RF-CA-05, RF-NEG-06). Véase el
+[ADR 036](adr/036-shared-operation-authorization.md).
+
 ## Jornadas por sucursal — Práctica 5
 
-Jornada y factura son entidades distintas. No se agregan estados a Invoice
-por abrir, cerrar o reabrir una jornada. ADR 026 documenta persistencia y bloqueo.
+La jornada es una entidad independiente de `Invoice` y tiene dos estados,
+`Open` y `Closed`. El [ADR 026](adr/026-branch-business-day-transactions.md)
+documenta la persistencia y el bloqueo.
 
 | Desde | Hacia | Quién | Condición |
 |---|---|---|---|
 | Sin jornada | Abierta | Quien emite | Primera factura válida; apertura y factura en misma transacción |
-| Abierta | Cerrada | Estándar de sucursal o Administrador | Sin facturas inconclusas de ningún emisor |
+| Abierta | Cerrada | Estándar de sucursal o Administrador | Sin facturas en `Issued`, salvo las que tienen una solicitud de anulación pendiente |
 | Cerrada | Abierta | Estándar de sucursal o Administrador | Acción explícita; última jornada, sin posterior y antes del límite |
-| Cerrada vencida | Nueva abierta | Quien emite | Primera factura posterior al límite crea jornada con fecha calendario actual |
+| Cerrada vencida | Nueva abierta | Quien emite | La primera factura válida al llegar al corte o después crea una jornada con la fecha local de la emisión |
 
 `BusinessDay.Close` y `BusinessDay.Reopen` delegan los cambios entre abierta y
 cerrada en `BusinessDayStateMachine`. `ManageBusinessDays` comprueba el alcance
 de sucursal y las facturas inconclusas al cerrar. La apertura de una nueva
 jornada se coordina con la emisión de la factura mediante `IBusinessDayRepository`.
+Las filas «Sin jornada» y «Cerrada vencida» crean una entidad nueva. Las otras
+dos filas cambian el estado de una jornada existente.
 
-Una abierta vencida sigue abierta: bloquea únicamente nuevas emisiones hasta
-cerrarla. El límite es 16:00 de RD del día siguiente a la fecha inicial.
+Una jornada abierta sigue abierta al vencer y bloquea las nuevas emisiones
+hasta que se cierre. Al abrirla, `BusinessDayCalendar` calcula y guarda en UTC
+el corte del día siguiente a su fecha comercial (RD-11). Usa la zona
+`PIRRY_LEDGER_BUSINESS_TIME_ZONE` y la hora local
+`PIRRY_LEDGER_BUSINESS_DAY_CUTOFF_LOCAL`. La plantilla usa
+`America/Santo_Domingo` y `16:00`. Los cambios de configuración se aplican a
+las jornadas nuevas. La emisión y la reapertura consultan el corte guardado.
+
 Reabrir mantiene fecha y último resumen, identificado como reabierto; cerrar
 de nuevo reemplaza el resumen. No existe historial de revisiones en esta fase.
 Pendientes de transferencia, fiadas, no entregadas, anuladas y solicitudes
