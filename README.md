@@ -46,7 +46,7 @@ la guía de autenticación y creación de usuarios está más abajo en este READ
 
 | Evento | Quién y cómo |
 |---|---|
-| Aprobar o rechazar solicitud | Un Estándar crea `POST /api/permissions/requests` con `{"requestedPermission":"ViewSalesSummary"}`. El Administrador llama `POST /api/permissions/requests/{id}/approve` o `/reject`; para rechazar envía `{"reason":"motivo"}`. La aprobación registra el estado final real, normalmente `Applied`. |
+| Aprobar o rechazar solicitud | Un Estándar crea `POST /api/permissions/requests` con `{"requestedPermission":"ChangePassword"}`. El Administrador llama `POST /api/permissions/requests/{id}/approve` o `/reject`; para rechazar envía `{"reason":"motivo"}`. La aprobación registra el estado final real, normalmente `Applied`. |
 | Aprobar anulación de factura | Un Estándar solicita la anulación con `POST /api/billing/invoices/{id}/cancel`; el Administrador aprueba la solicitud correspondiente. La entrada identifica la solicitud y registra la transición confirmada. |
 | Subir y eliminar documento | El usuario autenticado sube un archivo con `POST /api/documents`, como `multipart/form-data` en el campo `file`; luego el propietario o un Administrador ejecuta `DELETE /api/documents/{id}`. |
 | Cambiar rol | El Administrador llama `POST /api/admin/users/{id}/role` con `{"role":"Administrator"}` o `{"role":"Standard","branchId":"<id-de-sucursal-física>"}`. El evento de cambio de rol se emite cuando cambia el rol. |
@@ -2128,10 +2128,10 @@ estado y con el checklist de la rúbrica.
 > peticiones a `POST /api/auth/register` responden `404` desde ADR 013 y su
 > escenario de recuperación de contraseña ya no es el vigente desde ADR 014. Se
 > deja así a propósito: es la evidencia de lo que se entregó en esa práctica.
-> Para comprobar el API actual, usa
-> [PirryLedger.Host.http](#guía-http-manual) o
-> [PirryLedger.Permissions.http](#guía-http-de-la-práctica-2), que sí están
-> al día.
+> La colección `PirryLedger.Permissions.http` también es histórica. Ambas
+> colecciones incluyen la demostración retirada del resumen de ventas.
+> Para comprobar la API actual, usa [la guía HTTP manual](#guía-http-manual) y
+> [la sección de Gestión de permisos](#38-gestión-de-permisos-rf-gp-01-a-rf-gp-07).
 
 ### Pruebas
 
@@ -2879,10 +2879,17 @@ deciden transiciones: llaman al agregado, que delega en la máquina.
 
 ### 3.8 Gestión de permisos (RF-GP-01 a RF-GP-07)
 
-Todo lo de esta sección se ejecutó contra la API levantada siguiendo los pasos 1
-a 7, y las salidas son reales. La colección de peticiones está en
-`Src/Host/PirryLedger.Host/PirryLedger.Permissions.http`: son las mismas, en
-orden, para quien prefiera el cliente HTTP de VS Code o el de JetBrains.
+Sigue los pasos 1 a 7 para levantar la API. El permiso de demostración
+`ViewSalesSummary` y su ruta `GET /api/permissions/sales-summary` se retiraron.
+La ruta devuelve `404`. Crear o aprobar una solicitud de ese permiso devuelve
+`400`. Las solicitudes anteriores se conservan y el Administrador puede
+rechazar las pendientes. Se conservan también las concesiones y los eventos de
+auditoría registrados, sin migración de datos.
+
+Antes de desplegar este cambio, publica una versión de `pirry-ledger-standard`
+que retire los botones **Solicitar acceso al resumen** y **Ver resumen de
+ejemplo** de **Mis solicitudes**. Las versiones que todavía muestran esos
+botones recibirán `400` al solicitar el permiso y `404` al abrir el resumen.
 
 Antes de empezar necesitas un usuario **activado** (paso 8) y el token del
 Administrador (sección [El primer Administrador](#el-primer-administrador)).
@@ -2892,7 +2899,7 @@ Administrador (sección [El primer Administrador](#el-primer-administrador)).
 ```powershell
 $solicitud = Invoke-RestMethod -Uri 'http://localhost:8090/api/permissions/requests' -Method Post `
   -Headers $estHeaders -ContentType 'application/json' `
-  -Body (@{ requestedPermission = 'ViewSalesSummary' } | ConvertTo-Json)
+  -Body (@{ requestedPermission = 'ChangePassword' } | ConvertTo-Json)
 ```
 
 ```
@@ -2962,18 +2969,13 @@ SELECT state, approver_id, rejection_reason FROM per_permission_requests WHERE i
 
 #### RF-GP-05 — el permiso queda aplicado sin ninguna intervención extra
 
-Inmediatamente después de la aprobación, el solicitante ya puede ejecutar la
-acción que pidió:
+Después de aprobar `ChangePassword`, el solicitante puede cambiar su contraseña
+una vez con `POST /api/auth/change-password`. La sección 3.3 explica el cuerpo
+de la petición y cómo comprobar que se consumió la concesión. Facturación aplica
+`CancelInvoice:<id>` al aprobar la solicitud y la factura queda en `Cancelled`
+en esa misma operación, como se describe en la sección de anulación de facturas.
 
-```powershell
-Invoke-RestMethod -Uri 'http://localhost:8090/api/permissions/sales-summary' -Headers $estHeaders
-```
-
-```
-200  {"date":"2026-10-20","totalInvoices":12,"totalAmount":3500,"branch":"Sucursal Principal"}
-```
-
-Antes de aprobar, esa misma ruta responde `403`. La fila que lo hace posible:
+Para consultar la concesión de cambio de contraseña antes de consumirla:
 
 ```sql
 SELECT u.email, g.permission_name, g.granted_by_user_id, g.granted_at_utc
@@ -3221,7 +3223,7 @@ PermissionNames.CancelInvoice(Guid.Parse("11111111-1111-1111-1111-111111111111")
 
 #### El catálogo
 
-`PermissionCatalog` acepta dos clases de nombre: los fijos (`ViewSalesSummary`)
+`PermissionCatalog` acepta dos clases de nombre: los fijos (`ChangePassword` y `ResetPassword`)
 y los que cumplen la regla `CancelInvoice:<guid canónico>`. Cualquier otro
 nombre se rechaza con `400` al crear la solicitud. La convención está
 implementada dos veces a propósito (`PermissionNames` en Contracts y
@@ -3896,12 +3898,11 @@ uno de sus criterios. Los tokens son los mismos que en la sección anterior.
 
 | Método | Ruta | Qué hace |
 |---|---|---|
-| `POST` | `/api/permissions/requests` | Crea una solicitud de permiso. Cuerpo `{"requestedPermission":"ViewSalesSummary"}`. Responde `202` con el id. |
+| `POST` | `/api/permissions/requests` | Crea una solicitud de permiso. Cuerpo `{"requestedPermission":"ChangePassword"}`. Responde `202` con el id. |
 | `GET` | `/api/permissions/requests/mine` | Lista las solicitudes del solicitante actual. Responde `200`. |
 | `GET` | `/api/permissions/requests/pending` | Lista solicitudes en `Pending`. Exige `Administrator`. |
 | `POST` | `/api/permissions/requests/{id}/approve` | Aprueba una solicitud pendiente. Aplica el permiso en la misma operación. Responde `204`. |
 | `POST` | `/api/permissions/requests/{id}/reject` | Rechaza con motivo escrito. Cuerpo `{"reason":"..."}`. Responde `204`. |
-| `GET` | `/api/permissions/sales-summary` | Ruta de demostración del sistema de permisos. Responde `200` con datos fijos (`date`, `totalInvoices`, `totalAmount`, `branch`). Exige el permiso `ViewSalesSummary` concedido. |
 
 ### Catálogo de productos
 

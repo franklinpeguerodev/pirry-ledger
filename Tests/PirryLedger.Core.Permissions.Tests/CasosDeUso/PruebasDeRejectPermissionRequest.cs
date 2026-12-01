@@ -9,7 +9,7 @@ namespace PirryLedger.Core.Permissions.Tests.CasosDeUso;
 // solicitud). RF-GP-06: solo se puede rechazar una solicitud en Pending.
 public sealed class PruebasDeRejectPermissionRequest
 {
-    private const string PermissionName = "ViewSalesSummary";
+    private const string PermissionName = "ChangePassword";
 
     [Fact]
     public async Task RechazarUnaSolicitudPendienteLaPasaARechazadaConMotivo()

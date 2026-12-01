@@ -14,7 +14,7 @@ namespace PirryLedger.Core.Permissions.Tests.CasosDeUso;
 // no queda nada guardado cuando la peticion se rechaza.
 public sealed class PruebasDeCreatePermissionRequest
 {
-    private const string PermissionName = "ViewSalesSummary";
+    private const string PermissionName = "ChangePassword";
 
     [Fact]
     public async Task CrearUnaSolicitudNaceEnPendienteConSolicitanteYFecha()

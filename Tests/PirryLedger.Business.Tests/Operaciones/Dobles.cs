@@ -69,8 +69,7 @@ internal sealed class FakePermissionAuthority : IPermissionAuthority
     public int ConsumeCalls { get; private set; }
 
     public bool IsKnown(string permissionName) =>
-        PermissionNames.IsCancelInvoice(permissionName)
-        || permissionName == "ViewSalesSummary";
+        PermissionNames.IsCancelInvoice(permissionName);
 
     public Task<bool> UserHasPermissionAsync(
         Guid userId,

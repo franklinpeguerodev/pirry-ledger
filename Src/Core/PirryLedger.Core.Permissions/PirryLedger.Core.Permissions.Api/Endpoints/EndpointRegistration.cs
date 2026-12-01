@@ -130,20 +130,6 @@ public static class EndpointRegistration
         })
         .WithMetadata(new OperationMetadata(Operation.RejectPermissionRequest));
 
-        // RF-GP-05: ruta de demostracion del sistema de permisos. No
-        // consulta base de datos: devuelve datos fijos. El filtro es el
-        // que consulta IPermissionAuthority para decidir si el llamante
-        // tiene ViewSalesSummary concedido.
-        endpoints.MapGet("/api/permissions/sales-summary", () =>
-            Results.Ok(new
-            {
-                date = "2026-10-20",
-                totalInvoices = 12,
-                totalAmount = 3500.00,
-                branch = "Sucursal Principal"
-            }))
-        .WithMetadata(new OperationMetadata(Operation.ViewSalesSummary));
-
         return endpoints;
     }
 }

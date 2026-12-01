@@ -114,11 +114,6 @@ public static class RoleRequirements
         [Operation.ApprovePermissionRequest] = new(AccessLevel.Administrator),
         [Operation.RejectPermissionRequest] = new(AccessLevel.Administrator),
 
-        // RF-GP-05: la ruta de demostracion exige el permiso ViewSalesSummary,
-        // no un role. El filtro consulta IPermissionAuthority (inyectado via DI
-        // por el Host, registrado por PirryLedger.Core.Permissions.Infrastructure).
-        [Operation.ViewSalesSummary] = new(AccessLevel.Permission, Permission: PermissionName),
-
         // RF-NEG-02 + RF-NEG-06: quien cobra es el cajero (Standard). Emitir,
         // cobrar, dejar en deuda, editar, marcar no entregada y anular son
         // operaciones de mostrador; un Administrator recibe 403 en ellas.
@@ -183,13 +178,6 @@ public static class RoleRequirements
         [Operation.DownloadDocument] = new(AccessLevel.AnySession),
         [Operation.DeleteDocument] = new(AccessLevel.AnySession),
     };
-
-    // RF-GP-05: nombre canonico del unico permiso del catalogo. Vive aqui
-    // (en lugar de en PirryLedger.Core.Permissions.Domain.PermissionCatalog)
-    // para que la tabla de RoleRequirements pueda declararlo sin depender de la
-    // pieza de Permissions. PermissionCatalog hace la validacion de los nombres
-    // que llegan por HTTP.
-    public const string PermissionName = "ViewSalesSummary";
 
     // La Requirement completa de una operation: que Level pide, si tolera una
     // credencial invalida y, para AccessLevel.Permission, el nombre del permiso.
