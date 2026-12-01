@@ -1,5 +1,10 @@
 # Pirry Ledger
 
+El módulo `Files` (`PirryLedger.Core.Files`, antes `Documents`) gestiona los
+documentos. El contrato HTTP sigue en `/api/documents`. El renombre conserva
+`doc_documents`, las claves de SeaweedFS, las variables de entorno y los eventos
+`DocumentUploaded` y `DocumentDeleted`. Las fotos del catálogo siguen en Business.
+
 ## Auditoría — Asignación 4
 
 La implementación de la sexta pieza del Core quedó integrada en `develop` el
@@ -84,9 +89,9 @@ El detalle de la ejecución está en la
 ## Desacoplamiento del Core verificado
 
 Los PR 128 a 131 quedaron integrados en `develop`. Notificaciones, Reportes,
-Permisos y Documentos declaran la operación de cada ruta mediante
+Permisos y Files declaran la operación de cada ruta mediante
 `OperationMetadata` de `Core.Contracts`. El Host registra los módulos en el
-grupo protegido por AccessControl. Los casos de uso de Permisos y Documentos
+grupo protegido por AccessControl. Los casos de uso de Permisos y Files
 revalidan la operación exacta a través de un contrato público (RD-01, RD-06).
 
 El agente verificó el commit `c3ae221`. Pasaron 798 pruebas Release y 40
@@ -1092,7 +1097,7 @@ completa los tres campos antes de arrancar (ADR 002).
 | Administración de usuarios | El Host usa el grupo `PIRRY_LEDGER_FIRST_ADMIN_*` al arrancar para crear el primer administrador si corresponde. |
 | Correo saliente | El trabajador usa el grupo `PIRRY_LEDGER_SMTP_*` para entregar correos. Las operaciones de la API los ponen en cola. |
 | Billing | Usa las cinco claves `PIRRY_LEDGER_R2_*` para el bucket de imágenes y las dos claves `PIRRY_LEDGER_IMAGE_*` para el tamaño y la vigencia de la firma. |
-| Documentos | Lee el grupo `PIRRY_LEDGER_STORAGE_*` y el límite `PIRRY_LEDGER_DOCUMENT_MAX_BYTES`. El límite es obligatorio. Sin almacenamiento completo, las operaciones que lo requieren responden 503. |
+| Files | Lee el grupo `PIRRY_LEDGER_STORAGE_*` y el límite `PIRRY_LEDGER_DOCUMENT_MAX_BYTES`. El límite es obligatorio. Sin almacenamiento completo, las operaciones que lo requieren responden 503. |
 | Calendario | Billing guarda `business_date` e `issue_deadline_utc` al abrir la jornada. Avisos, emisión y reapertura usan ese corte. Reports interpreta los filtros de permisos con la zona vigente. |
 | Transferencias | Billing guarda `verification_due_at_utc` desde el registro de cada transferencia. El trabajador usa ese vencimiento para seleccionar y revalidar los avisos. |
 
@@ -1208,7 +1213,7 @@ dotnet ef database update --project Src/Core/PirryLedger.Core.AccessControl/Pirr
 dotnet ef database update --project Src/Core/PirryLedger.Core.Notifications/PirryLedger.Core.Notifications.Infrastructure
 dotnet ef database update --project Src/Core/PirryLedger.Core.Permissions/PirryLedger.Core.Permissions.Infrastructure
 dotnet ef database update --project Src/Business/PirryLedger.Business/PirryLedger.Business.Infrastructure
-dotnet ef database update --project Src/Core/PirryLedger.Core.Documents/PirryLedger.Core.Documents.Infrastructure
+dotnet ef database update --project Src/Core/PirryLedger.Core.Files/PirryLedger.Core.Files.Infrastructure
 ```
 
 El modelo actual configura 22 tablas de módulo en la misma base.
@@ -1219,7 +1224,7 @@ El modelo actual configura 22 tablas de módulo en la misma base.
 | Notifications (4) | `not_email_queue`, `not_notifications`, `not_notification_preferences`, `not_overdue_notification_records` |
 | Permissions (2) | `per_permission_requests`, `per_permission_grants` |
 | Business (10) | `bil_invoices`, `bil_invoice_items`, `bil_invoice_payments`, `bil_invoice_edits`, `bil_products`, `bil_product_images`, `bil_image_revision`, `bil_categories`, `bil_subcategories`, `bil_business_days` |
-| Documents (1) | `doc_documents` |
+| Files (1) | `doc_documents` |
 
 El índice `ux_per_permission_grants_user_permission` mantiene una concesión por
 usuario y permiso. Reports obtiene sus datos mediante contratos y carece de tablas propias.
@@ -1809,15 +1814,15 @@ de negocio, con su tabla y su suite de pruebas:
 3. **Módulo de negocio** (Práctica 3): la máquina de estados de `Invoice`, las
    facturas con sus ítems, pagos e historial, y el consumo de una concesión al
    anular.
-4. **Manejador de documentos** (Práctica 4): subir, listar, descargar y
+4. **Files** (Manejador de documentos de la Práctica 4): subir, listar, descargar y
    eliminar de forma lógica documentos de cualquier tipo, con los bytes en un
    volumen con nombre y el proyecto entero levantando con un solo comando de
    Docker.
 
 La Práctica 5 añadió Notificaciones y Reportes. Notificaciones fue la
 primera API en migrar al filtro común, seguida por las diez rutas de Reportes.
-Después se migraron Permisos y sus casos de uso. La iteración actual aplica
-la revalidación por operación a las cuatro rutas de Documentos.
+Después se migraron Permisos y se aplicó la revalidación por operación a las
+cuatro rutas de documentos. La iteración actual renombra ese módulo a `Files`.
 [Alcance de la iteración](docs/current-iteration.md)
 
 ### Arquitectura: monolito modular
@@ -1832,7 +1837,7 @@ flowchart TD
     AC["PirryLedger.Core.AccessControl<br/>(Domain, Application, Infrastructure, Api)"]
     NOT["PirryLedger.Core.Notifications<br/>(Domain, Application, Infrastructure, Api)"]
     PERM["PirryLedger.Core.Permissions<br/>(Domain, Application, Infrastructure, Api)"]
-    DOC["PirryLedger.Core.Documents<br/>(Domain, Application, Infrastructure, Api)"]
+    DOC["PirryLedger.Core.Files<br/>(Domain, Application, Infrastructure, Api)"]
     REP["PirryLedger.Core.Reports<br/>(Domain, Application, Infrastructure, Api)"]
     BUS["PirryLedger.Business<br/>(Domain, Application, Infrastructure, Api)"]
     CON["PirryLedger.Core.Contracts<br/>(persistencia, tiempo, notificaciones)"]
@@ -1856,8 +1861,8 @@ Reglas que se ven en ese diagrama:
 
 - **RD-01**. Cada pieza expone sus propios endpoints. El Host obtiene un grupo
   con `app.MapAuthorizedRoutes()` y registra AccessControl, Notifications,
-  Permissions, Reports, Business y Documents sobre ese grupo. AccessControl
-  instala el filtro común. Notificaciones, Reportes, Permisos y Documentos
+  Permissions, Reports, Business y Files sobre ese grupo. AccessControl
+  instala el filtro común. Notificaciones, Reportes, Permisos y Files
   declaran sus operaciones con `OperationMetadata` de `Core.Contracts` (ADR 036).
 - **RD-02**: la lógica de negocio vive en Domain y Application, nunca en los
   endpoints. En la capa Api solo se traduce HTTP a una llamada de caso de uso.
@@ -1865,8 +1870,8 @@ Reglas que se ven en ese diagrama:
   Business.Api también referencia AccessControl.Api para proteger sus rutas.
   Los proyectos del Core conservan la dependencia hacia sus contratos públicos.
 - **Dependencias de acceso entre módulos**. Notifications.Api, Reports.Api,
-  Permissions.Api y Documents.Api usan el contrato de operación y compilan sin
-  AccessControl.Api. Permisos y Documentos piden la revalidación de su operación
+  Permissions.Api y Files.Api usan el contrato de operación y compilan sin
+  AccessControl.Api. Permisos y Files piden la revalidación de su operación
   mediante Core.Contracts (ADR 037). Permisos resuelve la sucursal con el
   directorio compartido. Business conserva referencias para integrar sus rutas.
 - **RD-12**: cada pieza tiene su proyecto de pruebas en `Tests/` y corre sin
@@ -1929,7 +1934,7 @@ pirry-ledger/
 │   │   ├── PirryLedger.Core.Notifications/      Domain, Application, Infrastructure, Api
 │   │   ├── PirryLedger.Core.Permissions/       Domain, Application, Infrastructure, Api (Asignación 2)
 │   │   ├── PirryLedger.Core.Reports/           Domain, Application, Infrastructure, Api
-│   │   └── PirryLedger.Core.Documents/         Domain, Application, Infrastructure, Api (Práctica 4)
+│   │   └── PirryLedger.Core.Files/             Domain, Application, Infrastructure, Api (Práctica 4)
 │   ├── Business/
 │   │   └── PirryLedger.Business/                Domain (Invoice, máquina de estados), Application, Infrastructure, Api
 │   └── Host/
@@ -1937,7 +1942,7 @@ pirry-ledger/
 └── Tests/
     ├── PirryLedger.Business.Tests/              Proyecto de pruebas xUnit
     ├── PirryLedger.Core.AccessControl.Tests/    Proyecto de pruebas xUnit
-    ├── PirryLedger.Core.Documents.Tests/        Proyecto de pruebas xUnit (Práctica 4)
+    ├── PirryLedger.Core.Files.Tests/            Proyecto de pruebas xUnit (Práctica 4)
     ├── PirryLedger.Core.Notifications.Tests/    Proyecto de pruebas xUnit
     ├── PirryLedger.Core.Permissions.Tests/      Proyecto de pruebas xUnit
     ├── PirryLedger.Core.Reports.Tests/          Proyecto de pruebas xUnit
@@ -2021,7 +2026,7 @@ Convención de los ADR: nombre de archivo y título en inglés, contenido en esp
 | Todo cambio de contraseña de un Estándar exige aprobación de un Administrador, y la aprobación ocurre antes de que el código llegue al correo | `docs/adr/014-password-change-permission.md` |
 | Imágenes del catálogo: bucket privado en Cloudflare R2, firma de descarga y sincronización por cursor de revisión | `docs/adr/015-imagenes-del-catalogo.md` |
 | Firma del cuerpo completo en las subidas a R2, en lugar de la firma por bloques | `docs/adr/016-full-payload-signing-for-r2-uploads.md` |
-| Documentos en SeaweedFS por el protocolo S3: pieza propia del Core, clave generada por el servidor y borrado lógico | `docs/adr/017-document-storage-in-seaweedfs.md` |
+| Files guarda los documentos en SeaweedFS mediante S3, con una clave generada por el servidor y borrado lógico | `docs/adr/017-document-storage-in-seaweedfs.md` |
 | Las migraciones se aplican dentro de la composición, con el comando `--migrate` y el servicio `migrate` | `docs/adr/018-migrations-inside-the-composition.md` |
 | El correo de la composición: bandeja local sin puerto publicado y enviador en un proceso aparte | `docs/adr/019-email-inside-the-composition.md` |
 
@@ -2844,7 +2849,7 @@ deciden transiciones: llaman al agregado, que delega en la máquina.
 | RD-09 | Usuarios y estados viven en PostgreSQL y sobreviven al reinicio de la aplicación. La clave y la versión de cada imagen del catálogo también (sección 3.15). |
 | RD-10 | La conexión, el primer Administrador, SMTP y el bucket de imágenes se configuran mediante variables de entorno (sección 1, paso 4). Las siete del bucket son obligatorias: sin alguna, la aplicación no arranca y dice cuál falta. |
 | RD-11 | Las fechas de dominio, tokens, sesiones y cambios de contraseña se registran en UTC mediante `IClock`. |
-| RD-12 | AccessControl, Notifications, Permissions, Documents y Business tienen suites unitarias que corren sin levantar la API completa (`dotnet test`). |
+| RD-12 | AccessControl, Notifications, Permissions, Files y Business tienen suites unitarias que corren sin levantar la API completa (`dotnet test`). |
 
 ### 3.8 Gestión de permisos (RF-GP-01 a RF-GP-07)
 

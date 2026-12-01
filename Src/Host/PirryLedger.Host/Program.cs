@@ -9,10 +9,10 @@ using PirryLedger.Core.AccessControl.Application;
 using PirryLedger.Core.AccessControl.Infrastructure;
 using PirryLedger.Core.Permissions.Api;
 using PirryLedger.Core.Permissions.Infrastructure;
-using PirryLedger.Core.Documents.Api;
-using PirryLedger.Core.Documents.Application;
-using PirryLedger.Core.Documents.Infrastructure;
-using PirryLedger.Core.Documents.Infrastructure.Storage;
+using PirryLedger.Core.Files.Api;
+using PirryLedger.Core.Files.Application;
+using PirryLedger.Core.Files.Infrastructure;
+using PirryLedger.Core.Files.Infrastructure.Storage;
 using PirryLedger.Business.Infrastructure;
 using PirryLedger.Business.Api;
 using PirryLedger.Business.Application;
@@ -137,7 +137,7 @@ builder.Services.AddBusiness(connection, imageStorage, businessDayCalendar, tran
 // Manejador de documentos (RF-DOC-01..04, ADR 017). La configuracion del
 // almacenamiento es opcional: si falta, la aplicacion arranca y las operaciones
 // de documentos responden 503 controlado; el resto del proyecto no se entera.
-builder.Services.AddDocuments(
+builder.Services.AddFiles(
     connection,
     EnvironmentConfiguration.ReadDocumentStorage(builder.Configuration),
     documentUpload);
@@ -329,7 +329,7 @@ routes.MapNotifications();
 routes.MapPermissions();
 routes.MapReports();
 routes.MapBusiness(imageSyncRateLimit);
-routes.MapDocuments();
+routes.MapFiles();
 routes.MapAudit();
 
 app.Run();

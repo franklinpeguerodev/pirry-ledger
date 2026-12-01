@@ -7,6 +7,11 @@
 
 ## Contexto
 
+El módulo se llamaba `Documents` al aprobar este ADR y ahora se llama `Files`
+(`PirryLedger.Core.Files`). El contrato de documentos y su almacenamiento se
+conservan. Véase el
+[registro del renombre](../bitacoras/bitacora-renombre-files.md).
+
 La Práctica 4 pide dos cosas que se pueden resolver con una sola pieza: el
 **Manejador de documentos** (Pieza 3 del Core, RF-DOC-01 a RF-DOC-04) con sus
 archivos en un **volumen con nombre** (RF-DOC-05), y **una API externa que exija
@@ -34,7 +39,7 @@ Restricciones que la decisión tiene que respetar:
 
 ### 1. Una pieza nueva del Core, con sus cuatro proyectos
 
-`PirryLedger.Core.Documents` con Domain, Application, Infrastructure y Api, más
+`PirryLedger.Core.Files` con Domain, Application, Infrastructure y Api, más
 su proyecto de pruebas. Es la Pieza 3 del Core que pide el enunciado.
 
 **Por qué no una pieza compartida con las imágenes.** El ADR 015 decidió no
@@ -46,7 +51,7 @@ puerto de las imágenes fuera de Business, que está fuera de este alcance.
 
 ### 2. Un puerto en Application y un adaptador en Infrastructure
 
-El puerto `IDocumentStore` vive en `PirryLedger.Core.Documents.Application.Ports`
+El puerto `IDocumentStore` vive en `PirryLedger.Core.Files.Application.Ports`
 y tiene tres operaciones: guardar, leer y comprobar existencia. El adaptador
 `SeaweedDocumentStore` vive en `...Infrastructure.Storage`.
 
