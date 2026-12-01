@@ -14,9 +14,9 @@ internal static class ProductImageAudit
             "Product", productId, occurredAtUtc, Snapshot(previous), Snapshot(current));
 
     private static JsonElement Snapshot(ProductImage? image) =>
-        JsonSerializer.SerializeToElement(image is null ? null : new
+        JsonSerializer.SerializeToElement(new
         {
-            imageId = image.Id,
-            version = image.Version,
+            imageId = image?.Id,
+            version = image?.Version,
         });
 }

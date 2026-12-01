@@ -265,6 +265,8 @@ public sealed class PruebasDeSubidaDeImagen
         var retiro = preparado.Auditoria.Eventos[2];
         Assert.Equal("ProductImageRemoved", retiro.Action);
         Assert.Equal(nueva.Id, retiro.BeforeValue.GetProperty("imageId").GetGuid());
+        Assert.Equal(System.Text.Json.JsonValueKind.Object, preparado.Auditoria.Eventos[0].BeforeValue.ValueKind);
+        Assert.Equal(System.Text.Json.JsonValueKind.Object, retiro.AfterValue.ValueKind);
     }
 
     private static Preparado Preparar()
