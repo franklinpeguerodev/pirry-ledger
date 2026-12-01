@@ -1,5 +1,7 @@
 # Architecture Decision Records
 
+- `039-catalog-image-files-and-audit.md` (2026-12-01) — Image preparation and R2 in Files, with catalog changes recorded by Business.
+
 - `038-transactional-audit-history.md` (2026-11-29) — Audit history, attributed structured values, and mandatory transactional writes.
 
 - `037-permission-operation-revalidation.md` (2026-11-29) — Request-bound revalidation and directory-based permission request scope.

@@ -1,4 +1,21 @@
-# Current iteration — Rename Documents to Files
+# Current iteration — Catalog images in Files
+
+- Status: Franklin approved the feature, the ADR and immediate cleanup in the
+  same request on 2026-12-01.
+- Base: `develop` at `1dc4926`. Branch: `feature/manage-catalog-images-in-files`.
+- Scope: move technical image handling to Files through Core.Contracts. Business
+  owns the catalog association and cursor and records confirmed changes in Audit.
+- Sources: [design rules](requirements/design-rules.md), [access control](requirements/access-control.md),
+  [audit](requirements/audit.md), [ADR 015](adr/015-imagenes-del-catalogo.md),
+  [ADR 029](adr/029-explicit-cross-module-transactions.md) and
+  [ADR 039](adr/039-catalog-image-files-and-audit.md).
+- Acceptance: preserve the catalog HTTP contract, authorization, configuration,
+  object keys, database schema and synchronization cursor. Verify immediate
+  compensation, audit rollback, concurrent revisions and project boundaries.
+  Run the Release suite and Compose compatibility checks.
+- Logbook: `docs/bitacoras/bitacora-imagenes-catalogo-files.md`.
+
+## Files rename closure
 
 - Status: Franklin approved Feature 1 on 2026-11-30. The rename passed the
   Release suite (859 tests), the Host build, the PostgreSQL schema check

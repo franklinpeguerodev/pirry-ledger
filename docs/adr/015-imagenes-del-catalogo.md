@@ -1,5 +1,8 @@
 # ADR 015 - Product image storage and synchronization
 
+El [ADR 039](039-catalog-image-files-and-audit.md) actualiza la ubicación del
+procesamiento y del adaptador y define la auditoría del catálogo.
+
 - **Estado:** aceptada
 - **Fecha:** 2026-11-09
 - **Requisitos:** extensión propia de Franklin; RD-02, RD-03, RD-06, RD-07, RD-08, RD-09, RD-10, RD-11, RD-12
