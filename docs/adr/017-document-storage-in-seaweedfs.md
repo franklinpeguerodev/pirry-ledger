@@ -58,7 +58,8 @@ y tiene tres operaciones: guardar, leer y comprobar existencia. El adaptador
 **Por qué un puerto.** Las pruebas de los casos de uso corren con un doble en
 memoria, sin red y sin servidor (RD-12). Además, si algún día el
 almacenamiento cambia, el dominio y los casos de uso no se tocan. Es el mismo
-razonamiento con el que se eligió `IImageStore` en el ADR 015.
+razonamiento con el que se eligió el puerto de imágenes en el ADR 015.
+El contrato de imágenes vigente es `IPrivateImageFiles` (ADR 039).
 
 ### 3. Se habla S3 con el SDK de AWS
 
@@ -67,9 +68,11 @@ Se reutiliza el patrón ya probado en el ADR 015/016: `AmazonS3Client` con
 `UseChunkEncoding = false`, porque firmar por bloques fue justo el error que
 costó el ADR 016.
 
-**Por qué no se reutiliza la clase del negocio.** `R2ImageStore` está en
-`Business.Infrastructure` y trabaja con las revisiones de las imágenes. Importarla
-desde el Core rompería RD-03. Se escribe un adaptador pequeño y propio.
+**Por qué hay dos adaptadores.** Al aprobar este ADR, el adaptador de R2
+pertenecía a Business. El [ADR 039](039-catalog-image-files-and-audit.md)
+movió `R2ImageStore` a Files. Ambos adaptadores comparten el SDK de S3.
+`SeaweedDocumentStore` conserva las operaciones de documentos y
+`R2ImageStore` las operaciones de los objetos privados de catálogo.
 
 ### 4. La clave del objeto la genera el servidor
 

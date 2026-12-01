@@ -1,7 +1,9 @@
 # ADR 015 - Product image storage and synchronization
 
-El [ADR 039](039-catalog-image-files-and-audit.md) actualiza la ubicación del
-procesamiento y del adaptador y define la auditoría del catálogo.
+El [ADR 039](039-catalog-image-files-and-audit.md) actualiza la decisión 1
+sobre el puerto y el adaptador. También define la auditoría de los cambios
+del catálogo y la compensación sobre R2. Las decisiones originales de este
+documento describen el diseño al aprobar el ADR 015.
 
 - **Estado:** aceptada
 - **Fecha:** 2026-11-09

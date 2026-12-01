@@ -7,8 +7,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- El adaptador de S3 es el mismo SDK que usa el negocio para R2
-         (ADR 015): SeaweedFS habla el mismo protocolo. -->
+    <!-- Los adaptadores de SeaweedFS y R2 comparten el SDK de S3 (ADR 017 y ADR 039). -->
     <PackageReference Include="AWSSDK.S3" Version="4.0.104.11" />
     <!-- EF Core Design solo para generar las migraciones; el resto del tiempo
          queda fuera del runtime. -->

@@ -32,7 +32,7 @@ necesita conservar la sincronización y registrar quién cambió una foto.
 - Mantener R2 y el procesamiento en Business conserva la implementación
   anterior y deja al catálogo a cargo de detalles de almacenamiento.
 - Trasladar la asociación y el cursor a Files exigiría sincronizar el estado
-  del producto con un segundo módulo. Billing ya tiene ese estado y sus
+  del producto con un segundo módulo. Business ya tiene ese estado y sus
   revisiones en la misma base de datos.
 - Confirmar la foto antes de subirla permitiría publicar una referencia
   cuyo objeto todavía no existe.

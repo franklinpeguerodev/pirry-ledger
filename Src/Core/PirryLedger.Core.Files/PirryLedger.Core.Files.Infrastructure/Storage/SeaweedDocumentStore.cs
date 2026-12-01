@@ -9,9 +9,8 @@ namespace PirryLedger.Core.Files.Infrastructure.Storage;
 
 // RF-DOC-01..04 (ADR 017): los bytes en SeaweedFS, por la API de S3.
 //
-// SeaweedFS habla el protocolo de S3, asi que se usa el mismo SDK que el
-// adaptador de R2 del negocio (ADR 015). El cuerpo de cada subida viaja en una
-// sola pieza y firmado con su sha256 (UseChunkEncoding = false, ADR 016): es la
+// SeaweedFS y R2 usan el mismo SDK de S3 dentro de Files. Cada subida lleva
+// el cuerpo en una sola pieza y su firma SHA-256 (UseChunkEncoding = false, ADR 016): es la
 // forma que ya se probo contra un almacenamiento S3-compatible.
 //
 // Nunca se imprime el endpoint ni el bucket (RD-08): solo la clave del objeto.

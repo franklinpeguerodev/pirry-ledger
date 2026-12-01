@@ -5,10 +5,9 @@ namespace PirryLedger.Business.Domain.Entities;
 // La imagen de un producto: un objeto privado en el bucket, con su clave y su
 // version en la base de datos (ADR 015).
 //
-// No es un atributo del producto: es una fila con su propio ciclo de vida. Cada
-// cambio en el conjunto de imagenes inserta una fila, y una fila existente solo
-// se modifica para registrar que salio del conjunto. El historial es el propio
-// dato, y por eso no hace falta una tabla de auditoria aparte.
+// Cada subida se registra en una fila propia. Al retirarla se registra la
+// revisión de salida para sincronizar las tablets. Audit conserva el actor
+// y los datos del cambio confirmado (ADR 039).
 //
 // La clave del objeto lleva el identificador de la imagen, no su contenido:
 // products/{productId}/{id}.{ext}. Con el sha256 en la clave, subir dos veces el
