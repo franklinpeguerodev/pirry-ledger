@@ -1,9 +1,9 @@
 using System.Text;
-using PirryLedger.Business.Application.Exceptions;
-using PirryLedger.Business.Application.Helpers;
-using PirryLedger.Business.Domain.Enums;
+using System.Security.Cryptography;
+using PirryLedger.Core.Contracts.Files;
+using PirryLedger.Core.Files.Application.Images;
 
-namespace PirryLedger.Business.Tests.Imagenes;
+namespace PirryLedger.Core.Files.Tests.Storage;
 
 // Eliminacion de metadatos (ADR 015). Los archivos son sinteticos: lo que
 // importa es que los segmentos y chunks que llevan informacion secundaria
@@ -11,6 +11,18 @@ namespace PirryLedger.Business.Tests.Imagenes;
 public sealed class PruebasDeMetadatosDeImagen
 {
     private const string TextoGps = "GPSLatitude 18N30";
+
+    [Fact]
+    public void LaVersionEsElSha256DeLosBytesLimpios()
+    {
+        var bytesEsperados = Jpeg();
+        var conMetadatos = Jpeg(withExif: true);
+
+        var preparada = ImagePreparation.Prepare(conMetadatos, 5_242_880);
+
+        Assert.Equal(bytesEsperados, preparada.Content);
+        Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(bytesEsperados)), preparada.Version);
+    }
 
     [Fact]
     public void UnJpegSinMetadatosQuedaIgual()
@@ -71,7 +83,7 @@ public sealed class PruebasDeMetadatosDeImagen
         var original = Jpeg();
         var truncado = original[..^2];
 
-        Assert.Throws<UnsupportedProductImageException>(
+        Assert.Throws<InvalidImageContentException>(
             () => ImageMetadataStripper.Strip(truncado, ImageFormat.Jpeg));
     }
 
@@ -114,7 +126,7 @@ public sealed class PruebasDeMetadatosDeImagen
     {
         var original = Png(withUnknownCritical: true);
 
-        Assert.Throws<UnsupportedProductImageException>(
+        Assert.Throws<InvalidImageContentException>(
             () => ImageMetadataStripper.Strip(original, ImageFormat.Png));
     }
 
@@ -134,7 +146,7 @@ public sealed class PruebasDeMetadatosDeImagen
         var original = Png();
         var truncado = original[..^12];
 
-        Assert.Throws<UnsupportedProductImageException>(
+        Assert.Throws<InvalidImageContentException>(
             () => ImageMetadataStripper.Strip(truncado, ImageFormat.Png));
     }
 
@@ -168,7 +180,7 @@ public sealed class PruebasDeMetadatosDeImagen
     {
         var original = WebP(oversizedRiff: true);
 
-        Assert.Throws<UnsupportedProductImageException>(
+        Assert.Throws<InvalidImageContentException>(
             () => ImageMetadataStripper.Strip(original, ImageFormat.WebP));
     }
 

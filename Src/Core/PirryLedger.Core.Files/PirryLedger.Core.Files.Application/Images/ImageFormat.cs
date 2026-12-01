@@ -1,4 +1,4 @@
-namespace PirryLedger.Business.Domain.Enums;
+namespace PirryLedger.Core.Files.Application.Images;
 
 // Los tres formatos de imagen que el catalogo acepta (ADR 015). El tipo se
 // decide por los bytes magicos del archivo, nunca por el Content-Type que

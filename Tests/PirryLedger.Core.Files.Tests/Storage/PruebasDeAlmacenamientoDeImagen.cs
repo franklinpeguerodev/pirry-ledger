@@ -1,7 +1,7 @@
-using PirryLedger.Business.Application.Exceptions;
-using PirryLedger.Business.Infrastructure.Storage;
+using PirryLedger.Core.Contracts.Files;
+using PirryLedger.Core.Files.Infrastructure.Storage;
 
-namespace PirryLedger.Business.Tests.Imagenes;
+namespace PirryLedger.Core.Files.Tests.Storage;
 
 // El almacenamiento de imagenes (ADR 015). Aqui se prueba la firma, que es lo
 // unico que se puede comprobar sin una cuenta de Cloudflare: firmar es un
@@ -11,6 +11,20 @@ public sealed class PruebasDeAlmacenamientoDeImagen
 {
     private const string Bucket = "pirry-imagenes";
     private const string Clave = "products/11111111-1111-1111-1111-111111111111/22222222-2222-2222-2222-222222222222.jpg";
+
+    [Fact]
+    public void LaClaveConservaElPrefijoYElIdentificadorDeCadaSubida()
+    {
+        var archivos = new PrivateImageFiles(Store(), Configuracion(), new FakeClock(DateTime.UnixEpoch));
+        var grupo = Guid.Parse("11111111-1111-1111-1111-111111111111");
+        var imagen = Guid.Parse("22222222-2222-2222-2222-222222222222");
+
+        var clave = archivos.CreateKey(grupo, imagen, "jpg");
+        var otraClave = archivos.CreateKey(grupo, Guid.NewGuid(), "jpg");
+
+        Assert.Equal(Clave, clave);
+        Assert.NotEqual(clave, otraClave);
+    }
 
     [Fact]
     public void LaFirmaDeDescargaLlevaElBucketLaClaveYElTipoValidado()
@@ -91,7 +105,7 @@ public sealed class PruebasDeAlmacenamientoDeImagen
 
     private static R2ImageStore Store() => new(Configuracion());
 
-    private static ImageStorageConfiguration Configuracion() =>
+    private static R2StorageConfiguration Configuracion() =>
         new(
             AccountId: "cuenta-de-prueba",
             AccessKeyId: "clave-de-prueba",

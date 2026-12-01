@@ -132,7 +132,7 @@ builder.Services.Configure<FormOptions>(options =>
     options.MultipartBodyLengthLimit = Math.Max(imageStorage.MaxBytes, documentUpload.MaxBytes) + (64 * 1024);
 });
 
-builder.Services.AddBusiness(connection, imageStorage, businessDayCalendar, transferWindow);
+builder.Services.AddBusiness(connection, businessDayCalendar, transferWindow);
 
 // Manejador de documentos (RF-DOC-01..04, ADR 017). La configuracion del
 // almacenamiento es opcional: si falta, la aplicacion arranca y las operaciones
@@ -141,6 +141,7 @@ builder.Services.AddFiles(
     connection,
     EnvironmentConfiguration.ReadDocumentStorage(builder.Configuration),
     documentUpload);
+builder.Services.AddPrivateImageFiles(imageStorage!);
 builder.Services.AddAudit(connection, businessZone);
 
 var app = builder.Build();

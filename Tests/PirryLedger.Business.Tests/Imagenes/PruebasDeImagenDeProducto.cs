@@ -1,6 +1,6 @@
-using PirryLedger.Business.Domain.Entities;
-using PirryLedger.Business.Domain.Enums;
 using PirryLedger.Business.Domain.Rules;
+using PirryLedger.Business.Domain.Entities;
+using PirryLedger.Core.Files.Application.Images;
 
 namespace PirryLedger.Business.Tests.Imagenes;
 
@@ -16,7 +16,7 @@ public sealed class PruebasDeImagenDeProducto
     {
         var producto = Guid.NewGuid();
 
-        var imagen = ProductImage.Create(producto, Contenido("abc"), ImageFormat.Jpeg, Instante);
+        var imagen = ImagenDePrueba.Crear(producto, Contenido("abc"), ImageFormat.Jpeg, Instante);
 
         Assert.Equal($"products/{producto:D}/{imagen.Id:D}.jpg", imagen.ImageKey);
         Assert.Equal(producto, imagen.ProductId);
@@ -31,7 +31,7 @@ public sealed class PruebasDeImagenDeProducto
         // asi la prueba comprueba el valor real y no la implementacion.
         const string esperado = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
 
-        var imagen = ProductImage.Create(Guid.NewGuid(), Contenido("abc"), ImageFormat.Jpeg, Instante);
+        var imagen = ImagenDePrueba.Crear(Guid.NewGuid(), Contenido("abc"), ImageFormat.Jpeg, Instante);
 
         Assert.Equal(esperado, imagen.Version);
         Assert.Equal(64, imagen.Version.Length);
@@ -42,8 +42,8 @@ public sealed class PruebasDeImagenDeProducto
     {
         var producto = Guid.NewGuid();
 
-        var primera = ProductImage.Create(producto, Contenido("abc"), ImageFormat.Jpeg, Instante);
-        var segunda = ProductImage.Create(producto, Contenido("abc"), ImageFormat.Jpeg, Instante);
+        var primera = ImagenDePrueba.Crear(producto, Contenido("abc"), ImageFormat.Jpeg, Instante);
+        var segunda = ImagenDePrueba.Crear(producto, Contenido("abc"), ImageFormat.Jpeg, Instante);
 
         Assert.NotEqual(primera.ImageKey, segunda.ImageKey);
         Assert.Equal(primera.Version, segunda.Version);
@@ -53,20 +53,20 @@ public sealed class PruebasDeImagenDeProducto
     public void UnaImagenVaciaSeRechaza()
     {
         Assert.Throws<InvoiceRuleViolationException>(
-            () => ProductImage.Create(Guid.NewGuid(), [], ImageFormat.Jpeg, Instante));
+            () => ImagenDePrueba.Crear(Guid.NewGuid(), [], ImageFormat.Jpeg, Instante));
     }
 
     [Fact]
     public void UnaImagenSinProductoSeRechaza()
     {
         Assert.Throws<InvoiceRuleViolationException>(
-            () => ProductImage.Create(Guid.Empty, Contenido("abc"), ImageFormat.Jpeg, Instante));
+            () => ImagenDePrueba.Crear(Guid.Empty, Contenido("abc"), ImageFormat.Jpeg, Instante));
     }
 
     [Fact]
     public void EntrarEnElConjuntoAsignaLaRevisionYLaDejaVigente()
     {
-        var imagen = ProductImage.Create(Guid.NewGuid(), Contenido("abc"), ImageFormat.Jpeg, Instante);
+        var imagen = ImagenDePrueba.Crear(Guid.NewGuid(), Contenido("abc"), ImageFormat.Jpeg, Instante);
 
         imagen.Enter(7);
 
@@ -78,7 +78,7 @@ public sealed class PruebasDeImagenDeProducto
     [Fact]
     public void RetirarLaImagenLaSacaDelConjunto()
     {
-        var imagen = ProductImage.Create(Guid.NewGuid(), Contenido("abc"), ImageFormat.Jpeg, Instante);
+        var imagen = ImagenDePrueba.Crear(Guid.NewGuid(), Contenido("abc"), ImageFormat.Jpeg, Instante);
         imagen.Enter(7);
 
         imagen.Retire(9, Instante);
@@ -91,7 +91,7 @@ public sealed class PruebasDeImagenDeProducto
     [Fact]
     public void RetirarUnaImagenYaRetiradaSeRechaza()
     {
-        var imagen = ProductImage.Create(Guid.NewGuid(), Contenido("abc"), ImageFormat.Jpeg, Instante);
+        var imagen = ImagenDePrueba.Crear(Guid.NewGuid(), Contenido("abc"), ImageFormat.Jpeg, Instante);
         imagen.Enter(7);
         imagen.Retire(9, Instante);
 
@@ -101,7 +101,7 @@ public sealed class PruebasDeImagenDeProducto
     [Fact]
     public void EntrarEnElConjuntoConRevisionInvalidaSeRechaza()
     {
-        var imagen = ProductImage.Create(Guid.NewGuid(), Contenido("abc"), ImageFormat.Jpeg, Instante);
+        var imagen = ImagenDePrueba.Crear(Guid.NewGuid(), Contenido("abc"), ImageFormat.Jpeg, Instante);
 
         Assert.Throws<InvoiceRuleViolationException>(() => imagen.Enter(0));
     }

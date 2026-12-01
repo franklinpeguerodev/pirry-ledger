@@ -1,8 +1,7 @@
 using System.Text;
-using PirryLedger.Business.Application.Exceptions;
-using PirryLedger.Business.Domain.Enums;
+using PirryLedger.Core.Contracts.Files;
 
-namespace PirryLedger.Business.Application.Helpers;
+namespace PirryLedger.Core.Files.Application.Images;
 
 // Quita los metadatos de una imagen sin tocarla (ADR 015).
 //
@@ -26,7 +25,7 @@ public static class ImageMetadataStripper
             ImageFormat.Jpeg => StripJpeg(content),
             ImageFormat.Png => StripPng(content),
             ImageFormat.WebP => StripWebP(content),
-            _ => throw new UnsupportedProductImageException(),
+            _ => throw new InvalidImageContentException(),
         };
 
     // --- JPEG ---------------------------------------------------------------
@@ -43,7 +42,7 @@ public static class ImageMetadataStripper
     {
         if (content.Length < 4 || content[0] != JpegMarkerPrefix || content[1] != JpegStartOfImage)
         {
-            throw new UnsupportedProductImageException("El archivo JPEG no tiene el marcador inicial.");
+            throw new InvalidImageContentException("El archivo JPEG no tiene el marcador inicial.");
         }
 
         var output = new List<byte>(content.Length) { JpegMarkerPrefix, JpegStartOfImage };
@@ -54,7 +53,7 @@ public static class ImageMetadataStripper
         {
             if (content[position] != JpegMarkerPrefix)
             {
-                throw new UnsupportedProductImageException("El archivo JPEG esta danado.");
+                throw new InvalidImageContentException("El archivo JPEG esta danado.");
             }
 
             // Los bytes 0xFF de relleno antes de un marcador no se copian.
@@ -65,7 +64,7 @@ public static class ImageMetadataStripper
 
             if (position >= content.Length)
             {
-                throw new UnsupportedProductImageException("El archivo JPEG esta danado.");
+                throw new InvalidImageContentException("El archivo JPEG esta danado.");
             }
 
             var marker = content[position];
@@ -86,7 +85,7 @@ public static class ImageMetadataStripper
 
                 if (next < 0)
                 {
-                    throw new UnsupportedProductImageException("El archivo JPEG esta danado.");
+                    throw new InvalidImageContentException("El archivo JPEG esta danado.");
                 }
 
                 output.AddRange(content[position..next]);
@@ -112,7 +111,7 @@ public static class ImageMetadataStripper
 
         if (!sawEnd)
         {
-            throw new UnsupportedProductImageException("El archivo JPEG esta danado: le falta el final.");
+            throw new InvalidImageContentException("El archivo JPEG esta danado: le falta el final.");
         }
 
         return [.. output];
@@ -142,14 +141,14 @@ public static class ImageMetadataStripper
     {
         if (position + 2 > content.Length)
         {
-            throw new UnsupportedProductImageException("El archivo esta danado.");
+            throw new InvalidImageContentException("El archivo esta danado.");
         }
 
         var length = (content[position] << 8) | content[position + 1];
 
         if (length < 2 || position + length > content.Length)
         {
-            throw new UnsupportedProductImageException("El archivo esta danado.");
+            throw new InvalidImageContentException("El archivo esta danado.");
         }
 
         var segment = new byte[length + 2];
@@ -193,7 +192,7 @@ public static class ImageMetadataStripper
     {
         if (content.Length < 8)
         {
-            throw new UnsupportedProductImageException("El archivo PNG esta danado.");
+            throw new InvalidImageContentException("El archivo PNG esta danado.");
         }
 
         var output = new List<byte>(content.Length);
@@ -205,14 +204,14 @@ public static class ImageMetadataStripper
         {
             if (position + 8 > content.Length)
             {
-                throw new UnsupportedProductImageException("El archivo PNG esta danado.");
+                throw new InvalidImageContentException("El archivo PNG esta danado.");
             }
 
             var length = ReadBigEndianInt32(content, position);
 
             if (length < 0 || position + 12L + length > content.Length)
             {
-                throw new UnsupportedProductImageException("El archivo PNG esta danado.");
+                throw new InvalidImageContentException("El archivo PNG esta danado.");
             }
 
             var type = Encoding.ASCII.GetString(content, position + 4, 4);
@@ -227,7 +226,7 @@ public static class ImageMetadataStripper
             {
                 // Un chunk critico que no se conoce no se puede copiar sin
                 // entenderlo, y no se puede ignorar porque lo necesita.
-                throw new UnsupportedProductImageException(
+                throw new InvalidImageContentException(
                     $"El archivo PNG tiene un chunk critico desconocido: {type}.");
             }
 
@@ -242,7 +241,7 @@ public static class ImageMetadataStripper
 
         if (!sawEnd)
         {
-            throw new UnsupportedProductImageException("El archivo PNG esta danado: le falta el final.");
+            throw new InvalidImageContentException("El archivo PNG esta danado: le falta el final.");
         }
 
         return [.. output];
@@ -271,7 +270,7 @@ public static class ImageMetadataStripper
             || Encoding.ASCII.GetString(content, 0, 4) != "RIFF"
             || Encoding.ASCII.GetString(content, 8, 4) != "WEBP")
         {
-            throw new UnsupportedProductImageException("El archivo WebP no tiene la cabecera RIFF.");
+            throw new InvalidImageContentException("El archivo WebP no tiene la cabecera RIFF.");
         }
 
         // El contenedor RIFF declara en su cabecera cuantos bytes tiene. Solo se
@@ -285,7 +284,7 @@ public static class ImageMetadataStripper
 
         if (declaredSize < 4 || limit > content.Length)
         {
-            throw new UnsupportedProductImageException("El archivo WebP esta danado.");
+            throw new InvalidImageContentException("El archivo WebP esta danado.");
         }
 
         var output = new List<byte>(content.Length);
@@ -303,7 +302,7 @@ public static class ImageMetadataStripper
 
             if (size < 0 || position + 8L + size > limit)
             {
-                throw new UnsupportedProductImageException("El archivo WebP esta danado.");
+                throw new InvalidImageContentException("El archivo WebP esta danado.");
             }
 
             var payload = content[(position + 8)..(position + 8 + size)];
@@ -337,7 +336,7 @@ public static class ImageMetadataStripper
 
         if (!sawImage)
         {
-            throw new UnsupportedProductImageException("El archivo WebP no tiene datos de imagen.");
+            throw new InvalidImageContentException("El archivo WebP no tiene datos de imagen.");
         }
 
         var riffSize = output.Count - 8;

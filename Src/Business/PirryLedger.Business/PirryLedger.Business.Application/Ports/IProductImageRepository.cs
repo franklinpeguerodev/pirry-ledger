@@ -4,9 +4,9 @@ namespace PirryLedger.Business.Application.Ports;
 
 // El historial del conjunto de imagenes (ADR 015).
 //
-// Cada cambio del conjunto inserta una fila y deja la anterior con la
-// revision en la que salio. El historial es el propio dato: no hace falta una
-// tabla de auditoria aparte.
+// Una subida inserta una fila y el retiro guarda la revisión en la fila
+// anterior. El historial de revisiones alimenta la sincronización y Audit
+// conserva quién realizó cada cambio confirmado (ADR 039).
 //
 // El repositorio reserva la revision y guarda el cambio en una sola
 // transaccion. El bloqueo del contador serializa las escrituras, asi que la
@@ -16,6 +16,10 @@ public interface IProductImageRepository
 {
     // La imagen vigente del producto, si la tiene.
     Task<ProductImage?> FindLiveAsync(Guid productId, CancellationToken cancellationToken = default);
+
+    Task<bool> ContainsKeyAsync(string key, CancellationToken cancellationToken = default);
+
+    Task<ImageSyncSnapshot> ReadSyncAsync(long? since, CancellationToken cancellationToken = default);
 
     // Todas las imagenes vigentes, de productos activos o inactivos.
     Task<IReadOnlyList<ProductImage>> ListLiveAsync(CancellationToken cancellationToken = default);

@@ -1,7 +1,7 @@
 using PirryLedger.Business.Application.Exceptions;
 using PirryLedger.Business.Application.Ports;
 using PirryLedger.Business.Domain.Entities;
-using PirryLedger.Core.Contracts.Time;
+using PirryLedger.Core.Contracts.Files;
 
 namespace PirryLedger.Business.Application.UseCases;
 
@@ -20,71 +20,42 @@ namespace PirryLedger.Business.Application.UseCases;
 public sealed class SyncProductImages
 {
     private readonly IProductImageRepository _images;
-    private readonly IImageStore _store;
-    private readonly IClock _clock;
-    private readonly ProductImageOptions _options;
+    private readonly IPrivateImageFiles _store;
 
     public SyncProductImages(
         IProductImageRepository images,
-        IImageStore store,
-        IClock clock,
-        ProductImageOptions options)
+        IPrivateImageFiles store)
     {
         _images = images;
         _store = store;
-        _clock = clock;
-        _options = options;
     }
 
     public async Task<ProductImageSyncResult> ExecuteAsync(
         long? since,
         CancellationToken cancellationToken = default)
     {
-        var revision = await _images.CurrentRevisionAsync(cancellationToken);
+        var snapshot = await _images.ReadSyncAsync(since, cancellationToken);
+        if (since > snapshot.Revision)
+            throw new InvalidProductImageCursorException(since.Value, snapshot.Revision);
 
-        if (since is null)
-        {
-            // Sincronizacion completa: el cliente borra su cache y la
-            // reconstruye con lo que llega.
-            var todas = await _images.ListLiveActiveAsync(cancellationToken);
-
-            return new ProductImageSyncResult(
-                true,
-                revision,
-                await Firmar(todas, cancellationToken),
-                []);
-        }
-
-        if (since.Value > revision)
-        {
-            throw new InvalidProductImageCursorException(since.Value, revision);
-        }
-
-        var altas = await _images.ListUpsertsSinceAsync(since.Value, cancellationToken);
-        var bajas = await _images.ListRemovedKeysSinceAsync(since.Value, cancellationToken);
-        var firmadas = await Firmar(altas, cancellationToken);
-
-        // Una clave no puede estar en las dos listas. Si esta en las altas, el
-        // cliente la vuelve a descargar en vez de borrarla: es lo que pasa
-        // cuando un producto se desactiva y se reactiva.
-        var clavesDeLasAltas = firmadas.Select(alta => alta.ImageKey).ToHashSet();
-        var soloBajas = bajas.Where(clave => !clavesDeLasAltas.Contains(clave)).ToList();
-
-        return new ProductImageSyncResult(false, revision, firmadas, soloBajas);
+        var signed = Sign(snapshot.Upserts, cancellationToken);
+        var addedKeys = signed.Select(image => image.ImageKey).ToHashSet();
+        var removed = snapshot.Removed.Where(key => !addedKeys.Contains(key)).ToList();
+        return new ProductImageSyncResult(since is null, snapshot.Revision, signed, removed);
     }
 
     // Solo se firman las imagenes que el cliente no tiene. Cada firma es un
     // calculo local: no hay llamada de red.
-    private async Task<IReadOnlyList<ProductImageUpsert>> Firmar(
+    private IReadOnlyList<ProductImageUpsert> Sign(
         IReadOnlyList<ProductImage> images,
         CancellationToken cancellationToken)
     {
-        var expiresAtUtc = _clock.UtcNow.AddMinutes(_options.SignatureMinutes);
         var firmadas = new List<ProductImageUpsert>(images.Count);
 
         foreach (var image in images)
         {
-            var url = _store.CreateDownloadUrl(image.ImageKey, image.ContentType, expiresAtUtc);
+            cancellationToken.ThrowIfCancellationRequested();
+            var link = _store.SignDownload(image.ImageKey, image.ContentType);
 
             firmadas.Add(new ProductImageUpsert(
                 image.ProductId,
@@ -92,8 +63,8 @@ public sealed class SyncProductImages
                 image.Version,
                 image.ContentType,
                 image.SizeBytes,
-                url,
-                expiresAtUtc));
+                link.Url,
+                link.ExpiresAtUtc));
         }
 
         return firmadas;

@@ -1,5 +1,24 @@
 # Pirry Ledger
 
+## Imágenes del catálogo
+
+Files prepara las imágenes y gestiona su almacenamiento privado en R2.
+Business conserva la imagen vigente del producto y la revisión que reciben
+las tablets. Los permisos, las rutas, las variables de entorno y el formato
+de las claves se conservan. Véase el
+[ADR 039](docs/adr/039-catalog-image-files-and-audit.md).
+
+Una subida fallida termina antes de escribir el cambio del catálogo. Si
+PostgreSQL revierte después de la subida, la misma petición intenta retirar el
+objeto nuevo. Tras confirmar un reemplazo o retiro, Files intenta borrar
+la imagen anterior. Los fallos de borrado quedan en el log.
+
+Un Administrador puede subir, reemplazar o quitar la foto con
+`PUT /api/admin/products/{id}/image` y `DELETE /api/admin/products/{id}/image`.
+La consulta `GET /api/audit?entity=Product` muestra los eventos
+`ProductImageAdded`, `ProductImageReplaced` y `ProductImageRemoved`. Una foto
+idéntica, comparada después de limpiar sus metadatos, conserva su revisión.
+
 El módulo `Files` (`PirryLedger.Core.Files`, antes `Documents`) gestiona los
 documentos. El contrato HTTP sigue en `/api/documents`. El renombre conserva
 `doc_documents`, las claves de SeaweedFS, las variables de entorno y los eventos
@@ -38,7 +57,7 @@ la guía de autenticación y creación de usuarios está más abajo en este READ
 ### Consultar y verificar
 
 `GET /api/audit` admite filtros independientes o combinados: `actorId`
-(identidad del actor), `entity` (`User`, `Document` o `PermissionRequest`),
+(identidad del actor), `entity` (`User`, `Document`, `PermissionRequest` o `Product`),
 `from` y `to` (`AAAA-MM-DD`), además de `offset` y `pageSize`. Las fechas son
 días civiles de `PIRRY_LEDGER_BUSINESS_TIME_ZONE`; ambos extremos son inclusivos
 y se comparan como instantes UTC. Si la zona salta la medianoche, el límite del
@@ -1096,8 +1115,9 @@ completa los tres campos antes de arrancar (ADR 002).
 | Docker Compose | Usa `POSTGRES_USER`, `POSTGRES_PASSWORD` y `POSTGRES_DB` para inicializar PostgreSQL y armar la conexión de la API, el migrador y el trabajador. Publica `PIRRY_LEDGER_HTTP_PUBLISHED_PORT` y reenvía al puerto que define `PORT`. La plantilla propone 8090 para ambos. |
 | Administración de usuarios | El Host usa el grupo `PIRRY_LEDGER_FIRST_ADMIN_*` al arrancar para crear el primer administrador si corresponde. |
 | Correo saliente | El trabajador usa el grupo `PIRRY_LEDGER_SMTP_*` para entregar correos. Las operaciones de la API los ponen en cola. |
-| Billing | Usa las cinco claves `PIRRY_LEDGER_R2_*` para el bucket de imágenes y las dos claves `PIRRY_LEDGER_IMAGE_*` para el tamaño y la vigencia de la firma. |
-| Files | Lee el grupo `PIRRY_LEDGER_STORAGE_*` y el límite `PIRRY_LEDGER_DOCUMENT_MAX_BYTES`. El límite es obligatorio. Sin almacenamiento completo, las operaciones que lo requieren responden 503. |
+| Billing | El Host aplica `PIRRY_LEDGER_IMAGE_SYNC_MAX_REQUESTS` y `PIRRY_LEDGER_IMAGE_SYNC_WINDOW_MINUTES` a la ruta de sincronización. |
+| Files · Imágenes | Recibe los ajustes de R2 (`PIRRY_LEDGER_R2_*`), de tamaño (`PIRRY_LEDGER_IMAGE_MAX_BYTES`) y de vigencia de la firma (`PIRRY_LEDGER_IMAGE_SIGNATURE_MINUTES`). El Host los exige al arrancar. |
+| Files · Documentos | Recibe el grupo `PIRRY_LEDGER_STORAGE_*` y el límite obligatorio `PIRRY_LEDGER_DOCUMENT_MAX_BYTES`. Las operaciones que necesitan SeaweedFS responden `503` cuando falta la configuración del almacenamiento. |
 | Calendario | Billing guarda `business_date` e `issue_deadline_utc` al abrir la jornada. Avisos, emisión y reapertura usan ese corte. Reports interpreta los filtros de permisos con la zona vigente. |
 | Transferencias | Billing guarda `verification_due_at_utc` desde el registro de cada transferencia. El trabajador usa ese vencimiento para seleccionar y revalidar los avisos. |
 
@@ -1837,43 +1857,46 @@ flowchart TD
     AC["PirryLedger.Core.AccessControl<br/>(Domain, Application, Infrastructure, Api)"]
     NOT["PirryLedger.Core.Notifications<br/>(Domain, Application, Infrastructure, Api)"]
     PERM["PirryLedger.Core.Permissions<br/>(Domain, Application, Infrastructure, Api)"]
-    DOC["PirryLedger.Core.Files<br/>(Domain, Application, Infrastructure, Api)"]
+    FILES["PirryLedger.Core.Files<br/>(Domain, Application, Infrastructure, Api)"]
     REP["PirryLedger.Core.Reports<br/>(Domain, Application, Infrastructure, Api)"]
+    AUD["PirryLedger.Core.Audit<br/>(Domain, Application, Infrastructure, Api)"]
     BUS["PirryLedger.Business<br/>(Domain, Application, Infrastructure, Api)"]
-    CON["PirryLedger.Core.Contracts<br/>(persistencia, tiempo, notificaciones)"]
+    CON["PirryLedger.Core.Contracts<br/>(autorización, persistencia, archivos, auditoría y otros contratos)"]
 
     Host --> AC
     Host --> NOT
     Host --> PERM
-    Host --> DOC
+    Host --> FILES
     Host --> REP
+    Host --> AUD
     Host --> BUS
     AC --> CON
     NOT --> CON
     PERM --> CON
-    DOC --> CON
+    FILES --> CON
     REP --> CON
+    AUD --> CON
     BUS --> CON
-    BUS --> AC
 ```
 
 Reglas que se ven en ese diagrama:
 
 - **RD-01**. Cada pieza expone sus propios endpoints. El Host obtiene un grupo
   con `app.MapAuthorizedRoutes()` y registra AccessControl, Notifications,
-  Permissions, Reports, Business y Files sobre ese grupo. AccessControl
+  Permissions, Reports, Business, Files y Audit sobre ese grupo. AccessControl
   instala el filtro común. Notificaciones, Reportes, Permisos y Files
   declaran sus operaciones con `OperationMetadata` de `Core.Contracts` (ADR 036).
 - **RD-02**: la lógica de negocio vive en Domain y Application, nunca en los
   endpoints. En la capa Api solo se traduce HTTP a una llamada de caso de uso.
-- **RD-03**: Business.Application usa Core.Contracts para sus contratos externos.
-  Business.Api también referencia AccessControl.Api para proteger sus rutas.
-  Los proyectos del Core conservan la dependencia hacia sus contratos públicos.
+- **RD-03**. Los proyectos de Business referencian sus propias capas y
+  `Core.Contracts`. Business usa `IPrivateImageFiles` para el almacenamiento
+  y `IAuditWriter` para registrar los cambios de catálogo.
 - **Dependencias de acceso entre módulos**. Notifications.Api, Reports.Api,
   Permissions.Api y Files.Api usan el contrato de operación y compilan sin
   AccessControl.Api. Permisos y Files piden la revalidación de su operación
   mediante Core.Contracts (ADR 037). Permisos resuelve la sucursal con el
-  directorio compartido. Business conserva referencias para integrar sus rutas.
+  directorio compartido. Business declara sus operaciones mediante
+  `OperationMetadata` y el Host registra sus rutas en el grupo autorizado.
 - **RD-12**: cada pieza tiene su proyecto de pruebas en `Tests/` y corre sin
   levantar la API.
 - Un solo reloj inyectable `IClock` para todo el sistema (RD-11); ninguna clase
@@ -1929,12 +1952,13 @@ pirry-ledger/
 │   └── requirements/               Requisitos originales
 ├── Src/
 │   ├── Core/
-│   │   ├── PirryLedger.Core.Contracts/          Persistencia, IClock, notificaciones, Auth (Operation, AccessLevel), Permissions (IPermissionAuthority, IPermissionRequestGateway)
+│   │   ├── PirryLedger.Core.Contracts/          Contratos de autorización, persistencia, archivos, auditoría y otros módulos
 │   │   ├── PirryLedger.Core.AccessControl/      Domain, Application, Infrastructure, Api
 │   │   ├── PirryLedger.Core.Notifications/      Domain, Application, Infrastructure, Api
 │   │   ├── PirryLedger.Core.Permissions/       Domain, Application, Infrastructure, Api (Asignación 2)
 │   │   ├── PirryLedger.Core.Reports/           Domain, Application, Infrastructure, Api
-│   │   └── PirryLedger.Core.Files/             Domain, Application, Infrastructure, Api (Práctica 4)
+│   │   ├── PirryLedger.Core.Files/             Documentos en SeaweedFS e imágenes privadas en R2
+│   │   └── PirryLedger.Core.Audit/             Domain, Application, Infrastructure, Api (Asignación 4)
 │   ├── Business/
 │   │   └── PirryLedger.Business/                Domain (Invoice, máquina de estados), Application, Infrastructure, Api
 │   └── Host/
@@ -1942,6 +1966,7 @@ pirry-ledger/
 └── Tests/
     ├── PirryLedger.Business.Tests/              Proyecto de pruebas xUnit
     ├── PirryLedger.Core.AccessControl.Tests/    Proyecto de pruebas xUnit
+    ├── PirryLedger.Core.Audit.Tests/            Proyecto de pruebas xUnit
     ├── PirryLedger.Core.Files.Tests/            Proyecto de pruebas xUnit (Práctica 4)
     ├── PirryLedger.Core.Notifications.Tests/    Proyecto de pruebas xUnit
     ├── PirryLedger.Core.Permissions.Tests/      Proyecto de pruebas xUnit
@@ -2029,6 +2054,7 @@ Convención de los ADR: nombre de archivo y título en inglés, contenido en esp
 | Files guarda los documentos en SeaweedFS mediante S3, con una clave generada por el servidor y borrado lógico | `docs/adr/017-document-storage-in-seaweedfs.md` |
 | Las migraciones se aplican dentro de la composición, con el comando `--migrate` y el servicio `migrate` | `docs/adr/018-migrations-inside-the-composition.md` |
 | El correo de la composición: bandeja local sin puerto publicado y enviador en un proceso aparte | `docs/adr/019-email-inside-the-composition.md` |
+| Files prepara y almacena las fotos. Business confirma el cambio del catálogo y su evento dentro de la misma transacción PostgreSQL. | `docs/adr/039-catalog-image-files-and-audit.md` |
 
 ---
 
@@ -3646,9 +3672,9 @@ dotnet test Tests\PirryLedger.Core.AccessControl.Tests\PirryLedger.Core.AccessCo
 
 ### 3.15 Imágenes del catálogo
 
-Cada producto del catálogo puede tener una foto. La foto **no** es un atributo
-del producto: es una fila propia (`bil_product_images`) y los bytes viven en un
-bucket **privado** de Cloudflare R2 (ADR 015).
+Cada producto del catálogo puede tener una foto. Business registra la
+asociación en `bil_product_images`. Files prepara los bytes y los guarda en un
+bucket **privado** de Cloudflare R2 (ADR 015 y ADR 039).
 
 Lo que resuelve:
 
@@ -3656,7 +3682,7 @@ Lo que resuelve:
   La versión es el `sha256` de los bytes guardados y la calcula el servidor.
 - El bucket es **privado**: no hay URL pública. Para leer una foto hace falta
   una **firma** que genera el servidor.
-- La firma dura `PIRRY_LEDGER_IMAGE_SIGNATURE_MINUTES` (15 por defecto) y
+- La firma dura `PIRRY_LEDGER_IMAGE_SIGNATURE_MINUTES` (la plantilla propone 15) y
   **solo se firma lo que el cliente no tiene**.
 - El cliente **no dice qué fotos tiene**: manda el **cursor** que el servidor le
   dio la última vez y recibe lo que cambió. El delta lo calcula el servidor con
@@ -3823,20 +3849,21 @@ veces no llega a veinte.
 #### Las pruebas
 
 ```powershell
-dotnet test Tests\PirryLedger.Business.Tests\PirryLedger.Business.Tests.csproj --filter "FullyQualifiedName~Imagenes"
+dotnet test Tests/PirryLedger.Business.Tests/PirryLedger.Business.Tests.csproj --configuration Release --filter "FullyQualifiedName~Imagenes"
+dotnet test Tests/PirryLedger.Core.Files.Tests/PirryLedger.Core.Files.Tests.csproj --configuration Release --filter "FullyQualifiedName~PruebasDeAlmacenamientoDeImagen|FullyQualifiedName~PruebasDeMetadatosDeImagen|FullyQualifiedName~PruebasDeDependencias"
 ```
 
-Cuentan las reglas del dominio, la limpieza de metadatos, la firma, el
-historial del conjunto, la subida, la activación del producto y la
-sincronización. No necesitan base de datos, ni bucket, ni red (RD-12).
+Business prueba el historial, la subida, la auditoría, la activación y la
+sincronización. Files prueba la preparación, la firma y los límites entre
+proyectos. Las suites usan dobles y se ejecutan sin PostgreSQL ni un bucket
+real (RD-12).
 
 Las pruebas de acceso (`PruebasDeAccesoALasRutasDeImagenes`) sí levantan la
 aplicación, pero en memoria (`TestServer`): hacen peticiones HTTP de verdad
 contra las rutas de verdad, con la cabecera `Authorization` y el filtro de
 acceso de verdad. Comprueban que sin sesión la respuesta es `401`, que el
 token de un Estándar recibe `403`, que el del Administrador sube la foto, y
-que la sincronización se limita a 20 por IP. Tampoco necesitan base de datos,
-ni bucket, ni red.
+que la sincronización aplica el límite configurado por IP.
 
 ---
 
@@ -4167,9 +4194,10 @@ El índice único `ux_bil_product_images_vigente` es **parcial**: cubre
 mucho una foto vigente. Las fotos que ya salieron del conjunto se quedan como
 historial y puede haber varias para el mismo producto.
 
-El historial **es** el dato: cada cambio inserta una fila y la anterior solo
-registra la revisión en la que salió. No hay tabla de auditoría aparte
-(ADR 015).
+El historial de revisiones permite sincronizar las tablets. Cada subida
+inserta una fila y el retiro registra la revisión en la fila anterior. Los
+eventos con el actor del cambio se conservan en `aud_entries`, en la misma
+transacción PostgreSQL que confirma el cambio del catálogo (ADR 039).
 
 Las cuatro columnas que apuntan a un usuario (`requester_id`, `approver_id`,
 `user_id` y `granted_by_user_id`) **no tienen clave foránea** en la base: la

@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using PirryLedger.Business.Domain.Enums;
 using PirryLedger.Business.Domain.Rules;
 
 namespace PirryLedger.Business.Domain.Entities;
@@ -7,10 +5,9 @@ namespace PirryLedger.Business.Domain.Entities;
 // La imagen de un producto: un objeto privado en el bucket, con su clave y su
 // version en la base de datos (ADR 015).
 //
-// No es un atributo del producto: es una fila con su propio ciclo de vida. Cada
-// cambio en el conjunto de imagenes inserta una fila, y una fila existente solo
-// se modifica para registrar que salio del conjunto. El historial es el propio
-// dato, y por eso no hace falta una tabla de auditoria aparte.
+// Cada subida se registra en una fila propia. Al retirarla se registra la
+// revisión de salida para sincronizar las tablets. Audit conserva el actor
+// y los datos del cambio confirmado (ADR 039).
 //
 // La clave del objeto lleva el identificador de la imagen, no su contenido:
 // products/{productId}/{id}.{ext}. Con el sha256 en la clave, subir dos veces el
@@ -70,37 +67,16 @@ public sealed class ProductImage
 
     public bool IsLive => RevisionRemoved is null;
 
-    // Crea la imagen a partir del contenido que se va a guardar. El contenido
-    // ya viene limpio de metadatos: el sha256 es el de los bytes que quedan en
-    // el bucket, y es el que el cliente usa para verificar la descarga.
     public static ProductImage Create(
-        Guid productId,
-        byte[] content,
-        ImageFormat format,
-        DateTime createdAtUtc)
+        Guid productId, Guid id, string imageKey, string version,
+        string contentType, int sizeBytes, DateTime createdAtUtc)
     {
         if (productId == Guid.Empty)
-        {
             throw new InvoiceRuleViolationException("La imagen necesita un producto.");
-        }
-
-        ArgumentNullException.ThrowIfNull(content);
-
-        if (content.Length == 0)
-        {
+        if (sizeBytes <= 0)
             throw new InvoiceRuleViolationException("La imagen esta vacia.");
-        }
 
-        var id = Guid.NewGuid();
-
-        return new ProductImage(
-            id,
-            productId,
-            BuildKey(productId, id, ImageFormatDetector.ExtensionOf(format)),
-            ComputeVersion(content),
-            ImageFormatDetector.ContentTypeOf(format),
-            content.Length,
-            createdAtUtc);
+        return new ProductImage(id, productId, imageKey, version, contentType, sizeBytes, createdAtUtc);
     }
 
     // La imagen entra al conjunto. Sirve para la primera vez y para cuando
@@ -140,12 +116,4 @@ public sealed class ProductImage
         RevisionRemoved = revision;
         RemovedAtUtc = removedAtUtc;
     }
-
-    // El sha256 del contenido, en hexadecimal minusculas. Es la version que ve
-    // el cliente: la calcula el servidor y el cliente nunca la elige.
-    public static string ComputeVersion(byte[] content) =>
-        Convert.ToHexString(SHA256.HashData(content)).ToLowerInvariant();
-
-    private static string BuildKey(Guid productId, Guid id, string extension) =>
-        $"products/{productId:D}/{id:D}.{extension}";
 }

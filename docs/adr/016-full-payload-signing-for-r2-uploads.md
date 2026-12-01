@@ -1,5 +1,8 @@
 # ADR 016 - Full payload signing for R2 uploads
 
+`R2ImageStore` vive en Files desde el [ADR 039](039-catalog-image-files-and-audit.md).
+En esa ubicación sigue firmando el cuerpo completo de las subidas.
+
 - **Estado:** aceptada
 - **Fecha:** 2026-11-10
 - **Requisitos:** RD-07, RD-08, RD-10; corrige la nota de implementación del ADR 015

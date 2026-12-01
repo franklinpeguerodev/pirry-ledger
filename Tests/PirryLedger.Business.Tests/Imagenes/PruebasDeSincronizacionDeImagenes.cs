@@ -4,7 +4,7 @@ using PirryLedger.Business.Application;
 using PirryLedger.Business.Application.Exceptions;
 using PirryLedger.Business.Application.UseCases;
 using PirryLedger.Business.Domain.Entities;
-using PirryLedger.Business.Domain.Enums;
+using PirryLedger.Core.Files.Application.Images;
 using PirryLedger.Business.Infrastructure.Persistence;
 using PirryLedger.Business.Tests.Operaciones;
 
@@ -17,7 +17,6 @@ public sealed class PruebasDeSincronizacionDeImagenes
 {
     private static readonly DateTime Ahora = new(2026, 11, 9, 18, 0, 0, DateTimeKind.Utc);
 
-    private static readonly ProductImageOptions Opciones = new(5_242_880, 15);
 
     [Fact]
     public async Task LaSincronizacionCompletaTraeLasImagenesDeLosProductosActivos()
@@ -27,8 +26,8 @@ public sealed class PruebasDeSincronizacionDeImagenes
         var repositorio = new ProductImageRepository(contexto);
         var imagen = await SubirAsync(repositorio, producto);
 
-        var store = new FakeImageStore();
-        var caso = new SyncProductImages(repositorio, store, new FakeClock(Ahora), Opciones);
+        var store = new FakeImageStore(new FakeClock(Ahora));
+        var caso = new SyncProductImages(repositorio, store);
 
         var resultado = await caso.ExecuteAsync(null);
 
@@ -44,15 +43,14 @@ public sealed class PruebasDeSincronizacionDeImagenes
     public async Task LaSincronizacionCompletaNoTraeLasImagenesDeLosProductosInactivos()
     {
         await using var contexto = await ContextoAsync();
-        var producto = await ProductoAsync(contexto, activo: false);
+        var producto = await ProductoAsync(contexto, activo: true);
         var repositorio = new ProductImageRepository(contexto);
         await SubirAsync(repositorio, producto);
+        await new ProductRepository(contexto).SetActiveAsync(producto, false);
 
         var caso = new SyncProductImages(
             repositorio,
-            new FakeImageStore(),
-            new FakeClock(Ahora),
-            Opciones);
+            new FakeImageStore(new FakeClock(Ahora)));
 
         var resultado = await caso.ExecuteAsync(null);
 
@@ -73,9 +71,7 @@ public sealed class PruebasDeSincronizacionDeImagenes
 
         var caso = new SyncProductImages(
             repositorio,
-            new FakeImageStore(),
-            new FakeClock(Ahora),
-            Opciones);
+            new FakeImageStore(new FakeClock(Ahora)));
 
         var resultado = await caso.ExecuteAsync(1);
 
@@ -96,9 +92,7 @@ public sealed class PruebasDeSincronizacionDeImagenes
 
         var caso = new SyncProductImages(
             repositorio,
-            new FakeImageStore(),
-            new FakeClock(Ahora),
-            Opciones);
+            new FakeImageStore(new FakeClock(Ahora)));
 
         var resultado = await caso.ExecuteAsync(1);
 
@@ -120,9 +114,7 @@ public sealed class PruebasDeSincronizacionDeImagenes
 
         var caso = new SyncProductImages(
             repositorio,
-            new FakeImageStore(),
-            new FakeClock(Ahora),
-            Opciones);
+            new FakeImageStore(new FakeClock(Ahora)));
 
         var resultado = await caso.ExecuteAsync(1);
 
@@ -141,9 +133,7 @@ public sealed class PruebasDeSincronizacionDeImagenes
 
         var caso = new SyncProductImages(
             repositorio,
-            new FakeImageStore(),
-            new FakeClock(Ahora),
-            Opciones);
+            new FakeImageStore(new FakeClock(Ahora)));
 
         await Assert.ThrowsAsync<InvalidProductImageCursorException>(
             () => caso.ExecuteAsync(99));
@@ -161,8 +151,8 @@ public sealed class PruebasDeSincronizacionDeImagenes
         var segundo = await ProductoAsync(contexto, activo: true, nombre: "Refresco");
         var segunda = await SubirAsync(repositorio, segundo);
 
-        var store = new FakeImageStore();
-        var caso = new SyncProductImages(repositorio, store, new FakeClock(Ahora), Opciones);
+        var store = new FakeImageStore(new FakeClock(Ahora));
+        var caso = new SyncProductImages(repositorio, store);
 
         // El cliente ya tiene la primera imagen: solo se firma la segunda.
         var resultado = await caso.ExecuteAsync(1);
@@ -185,9 +175,7 @@ public sealed class PruebasDeSincronizacionDeImagenes
 
         var caso = new SyncProductImages(
             repositorio,
-            new FakeImageStore(),
-            new FakeClock(Ahora),
-            Opciones);
+            new FakeImageStore(new FakeClock(Ahora)));
 
         var resultado = await caso.ExecuteAsync(null);
 
@@ -198,7 +186,7 @@ public sealed class PruebasDeSincronizacionDeImagenes
         ProductImageRepository repositorio,
         Product producto)
     {
-        var imagen = ProductImage.Create(
+        var imagen = ImagenDePrueba.Crear(
             producto.Id,
             System.Text.Encoding.UTF8.GetBytes("abc"),
             ImageFormat.Jpeg,

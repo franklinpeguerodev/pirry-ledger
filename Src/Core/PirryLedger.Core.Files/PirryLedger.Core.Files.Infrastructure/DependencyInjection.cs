@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using PirryLedger.Core.Contracts.Files;
+using PirryLedger.Core.Contracts.Time;
 using Microsoft.Extensions.DependencyInjection;
 using PirryLedger.Core.Files.Application;
 using PirryLedger.Core.Files.Application.Ports;
@@ -14,6 +16,14 @@ namespace PirryLedger.Core.Files.Infrastructure;
 // (RD-01).
 public static class DependencyInjection
 {
+    public static IServiceCollection AddPrivateImageFiles(
+        this IServiceCollection services, R2StorageConfiguration configuration)
+    {
+        services.AddSingleton<IPrivateImageFiles>(provider =>
+            new PrivateImageFiles(new R2ImageStore(configuration), configuration, provider.GetRequiredService<IClock>()));
+        return services;
+    }
+
     public static IServiceCollection AddFiles(
         this IServiceCollection services,
         string connectionString,

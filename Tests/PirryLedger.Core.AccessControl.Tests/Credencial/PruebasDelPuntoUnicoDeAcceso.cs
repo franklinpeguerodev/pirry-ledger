@@ -213,7 +213,6 @@ public class PruebasDelPuntoUnicoDeAcceso
         typeof(PirryLedger.Business.Application.UseCases.SetProductImage),
         typeof(PirryLedger.Business.Application.UseCases.RemoveProductImage),
         typeof(PirryLedger.Business.Application.UseCases.SyncProductImages),
-        typeof(PirryLedger.Business.Application.ProductImageOptions),
         typeof(PirryLedger.Business.Application.Ports.IProductImageRepository),
         // Casos de uso de la pieza de documentos y sus opciones de subida, que
         // las rutas de MapFiles piden por inyeccion.
@@ -238,6 +237,8 @@ public class PruebasDelPuntoUnicoDeAcceso
                 _ => System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(Type));
         }
 
+        builder.Services.AddSingleton<PirryLedger.Core.Contracts.Files.IPrivateImageFiles>(
+            _ => throw new InvalidOperationException("Este servidor solo inspecciona las rutas."));
         builder.Services.AddOperationRevalidation();
         var app = builder.Build();
         var routes = app.MapAuthorizedRoutes();
