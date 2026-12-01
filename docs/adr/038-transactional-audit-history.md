@@ -7,10 +7,15 @@
 
 ## Contexto
 
+El módulo productor se llamaba `Documents` al aprobar este ADR y ahora se llama
+`Files`. Los eventos `DocumentUploaded` y `DocumentDeleted` conservan sus
+nombres y su entidad `Document`. Véase el
+[registro del renombre](../bitacoras/bitacora-renombre-files.md).
+
 La Pieza 6 debe conservar la identidad del actor, la acción, la entidad, su
 identificador, el instante UTC y valores estructurados anterior y nuevo para
 los eventos exigidos. Las operaciones que producen esos cambios ya pertenecen
-a Permissions, Documents y AccessControl. El Core debe seguir independiente de
+a Permissions, Files y AccessControl. El Core debe seguir independiente de
 Business (RD-03), y una mutación no puede confirmarse sin su entrada de
 auditoría.
 
@@ -51,7 +56,7 @@ la persistencia y eliminación lógica de documentos almacenados en SeaweedFS.
   comienzo exclusivo del día siguiente. Se guardan instantes UTC. La
   conversión usa `LocalTimeBoundary`, compartido con Reportes, para resolver
   las horas inexistentes o ambiguas.
-- Documents conserva el orden de ADR 017: el objeto se escribe en SeaweedFS
+- Files conserva el orden de ADR 017: el objeto se escribe en SeaweedFS
   antes de insertar metadatos; metadatos y evento se confirman juntos. Los
   bytes no participan de la transacción PostgreSQL. La eliminación continúa
   siendo lógica.
@@ -81,7 +86,7 @@ la persistencia y eliminación lógica de documentos almacenados en SeaweedFS.
 La migración de Audit añade una tabla append-only e índices de consulta. La
 migración de AccessControl añade únicamente metadatos anulables de origen e
 iniciador para preservar códigos pendientes existentes. Los contextos de
-Permissions, Documents, AccessControl, Notifications y Audit usan el
+Permissions, Files, AccessControl, Notifications y Audit usan el
 coordinador existente cuando una operación los necesita.
 
 Las pruebas usan escritores en memoria y dobles explícitos de transacción; las

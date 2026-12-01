@@ -1,7 +1,27 @@
-# Current iteration — Assignment 4 closed
+# Current iteration — Rename Documents to Files
+
+- Status: Franklin approved Feature 1 on 2026-11-30. The rename passed the
+  Release suite (859 tests), the Host build, the PostgreSQL schema check
+  and fresh and upgrade acceptance with Docker Compose in the project Codespace.
+- Base: `develop` at `f46ef29`. Branch: `feature/rename-documents-to-files`.
+- Scope: rename the Core module, projects, namespaces, composition and test
+  references to Files. Update the README and current architecture documentation.
+- Sources: [design rules](requirements/design-rules.md), [Assignment 4 brief](assignments/asignacion-4.md),
+  [Practice 4 brief](assignments/practica-4.md), [ADR 017](adr/017-document-storage-in-seaweedfs.md)
+  and [ADR 038](adr/038-transactional-audit-history.md).
+- Acceptance: preserve RD-01, RD-03, RD-06 through RD-12, RF-DOC-01 through
+  RF-DOC-05 and RF-AUD-01 through RF-AUD-07. Keep document HTTP routes,
+  authorization, audit action and entity identifiers, database migration IDs,
+  table and object keys, and environment variables. Run the Release suite and
+  verify a fresh Compose deployment and an upgrade with existing documents and
+  audit records. Review references to the old module name.
+- Logbook: [Files rename](bitacoras/bitacora-renombre-files.md).
+- Out of scope: catalog image storage, image audit events, and mobile changes.
+
+## Assignment 4 closure
 
 - Status: technical work complete. PR [144](https://github.com/franklinpeguerodev/pirry-ledger/pull/144)
-  was merged into `develop` on 2026-11-30 as `94e5463`. There is no active implementation scope.
+  was merged into `develop` on 2026-11-30 as `94e5463`.
 - Brief: [Assignment 4](assignments/asignacion-4.md). Requirements:
   [RF-AUD-01 through RF-AUD-07](requirements/audit.md) and RD-03, RD-06,
   RD-07, RD-09, RD-11 and RD-12.
