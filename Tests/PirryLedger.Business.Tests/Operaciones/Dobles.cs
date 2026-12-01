@@ -321,6 +321,7 @@ internal sealed class FakeImageStore(IClock? clock = null, long maxBytes = 5_242
     public List<(string Key, string ContentType, DateTime ExpiresAtUtc)> Signed { get; } = [];
 
     public bool FailOnPut { get; set; }
+    public bool FailOnDelete { get; set; }
 
     public Task PutAsync(
         string key,
@@ -340,7 +341,7 @@ internal sealed class FakeImageStore(IClock? clock = null, long maxBytes = 5_242
     public Task<bool> DeleteAsync(string key, CancellationToken cancellationToken = default)
     {
         Deleted.Add(key);
-        return Task.FromResult(true);
+        return Task.FromResult(!FailOnDelete);
     }
 
     public SignedImageDownload SignDownload(string key, string contentType)

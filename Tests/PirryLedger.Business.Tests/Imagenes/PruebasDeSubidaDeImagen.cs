@@ -76,6 +76,21 @@ public sealed class PruebasDeSubidaDeImagen
     }
 
     [Fact]
+    public async Task LaMismaFotoConMetadatosDistintosConservaSuRevision()
+    {
+        var preparado = Preparar();
+        var id = preparado.Producto.Id;
+        var original = await preparado.Caso.ExecuteAsync(id, Jpeg());
+
+        var repetida = await preparado.Caso.ExecuteAsync(id, JpegConExif());
+
+        Assert.Equal(original.ImageKey, repetida.ImageKey);
+        Assert.Equal(original.RevisionAdded, await preparado.Imagenes.CurrentRevisionAsync());
+        Assert.Single(preparado.Store.Uploads);
+        Assert.Single(preparado.Auditoria.Eventos);
+    }
+
+    [Fact]
     public async Task ReemplazarLaImagenBorraElArchivoAnterior()
     {
         var preparado = Preparar();
@@ -85,6 +100,21 @@ public sealed class PruebasDeSubidaDeImagen
 
         Assert.Equal(2, preparado.Store.Uploads.Count);
         Assert.Equal(primera.ImageKey, Assert.Single(preparado.Store.Deleted));
+    }
+
+    [Fact]
+    public async Task UnRetiroFallidoConservaElReemplazoConfirmado()
+    {
+        var preparado = Preparar();
+        var id = preparado.Producto.Id;
+        var anterior = await preparado.Caso.ExecuteAsync(id, Jpeg());
+        preparado.Store.FailOnDelete = true;
+
+        var vigente = await preparado.Caso.ExecuteAsync(id, JpegConOtroContenido());
+
+        Assert.Equal(vigente.Id, (await preparado.Imagenes.FindLiveAsync(id))!.Id);
+        Assert.Equal("ProductImageReplaced", preparado.Auditoria.Eventos.Last().Action);
+        Assert.Equal(anterior.ImageKey, Assert.Single(preparado.Store.Deleted));
     }
 
     [Fact]
@@ -108,6 +138,10 @@ public sealed class PruebasDeSubidaDeImagen
 
         await Assert.ThrowsAsync<ImageStorageUnavailableException>(
             () => preparado.Caso.ExecuteAsync(preparado.Producto.Id, Jpeg(), CancellationToken.None));
+
+        Assert.Null(await preparado.Imagenes.FindLiveAsync(preparado.Producto.Id));
+        Assert.Equal(0, await preparado.Imagenes.CurrentRevisionAsync());
+        Assert.Empty(preparado.Auditoria.Eventos);
     }
 
     [Fact]

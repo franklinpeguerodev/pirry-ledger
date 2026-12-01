@@ -13,6 +13,20 @@ public sealed class PruebasDeAlmacenamientoDeImagen
     private const string Clave = "products/11111111-1111-1111-1111-111111111111/22222222-2222-2222-2222-222222222222.jpg";
 
     [Fact]
+    public void LaClaveConservaElPrefijoYElIdentificadorDeCadaSubida()
+    {
+        var archivos = new PrivateImageFiles(Store(), Configuracion(), new FakeClock(DateTime.UnixEpoch));
+        var grupo = Guid.Parse("11111111-1111-1111-1111-111111111111");
+        var imagen = Guid.Parse("22222222-2222-2222-2222-222222222222");
+
+        var clave = archivos.CreateKey(grupo, imagen, "jpg");
+        var otraClave = archivos.CreateKey(grupo, Guid.NewGuid(), "jpg");
+
+        Assert.Equal(Clave, clave);
+        Assert.NotEqual(clave, otraClave);
+    }
+
+    [Fact]
     public void LaFirmaDeDescargaLlevaElBucketLaClaveYElTipoValidado()
     {
         var store = Store();

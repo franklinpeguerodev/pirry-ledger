@@ -1,4 +1,5 @@
 using System.Text;
+using System.Security.Cryptography;
 using PirryLedger.Core.Contracts.Files;
 using PirryLedger.Core.Files.Application.Images;
 
@@ -10,6 +11,18 @@ namespace PirryLedger.Core.Files.Tests.Storage;
 public sealed class PruebasDeMetadatosDeImagen
 {
     private const string TextoGps = "GPSLatitude 18N30";
+
+    [Fact]
+    public void LaVersionEsElSha256DeLosBytesLimpios()
+    {
+        var bytesEsperados = Jpeg();
+        var conMetadatos = Jpeg(withExif: true);
+
+        var preparada = ImagePreparation.Prepare(conMetadatos, 5_242_880);
+
+        Assert.Equal(bytesEsperados, preparada.Content);
+        Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(bytesEsperados)), preparada.Version);
+    }
 
     [Fact]
     public void UnJpegSinMetadatosQuedaIgual()
