@@ -4,8 +4,8 @@ using PirryLedger.Core.Notifications.Infrastructure;
 using PirryLedger.Core.AccessControl.Api;
 using PirryLedger.Core.AccessControl.Application;
 using PirryLedger.Core.AccessControl.Infrastructure;
-using PirryLedger.Core.Documents.Application;
-using PirryLedger.Core.Documents.Infrastructure.Storage;
+using PirryLedger.Core.Files.Application;
+using PirryLedger.Core.Files.Infrastructure.Storage;
 using PirryLedger.Business.Infrastructure.Storage;
 
 namespace PirryLedger.Host;

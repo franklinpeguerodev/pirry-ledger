@@ -6,7 +6,7 @@ using PirryLedger.Core.AccessControl.Infrastructure;
 using PirryLedger.Core.Audit.Application;
 using PirryLedger.Core.Contracts.Auth;
 using PirryLedger.Business.Api;
-using PirryLedger.Core.Documents.Api;
+using PirryLedger.Core.Files.Api;
 using PirryLedger.Core.Permissions.Api;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
@@ -216,12 +216,12 @@ public class PruebasDelPuntoUnicoDeAcceso
         typeof(PirryLedger.Business.Application.ProductImageOptions),
         typeof(PirryLedger.Business.Application.Ports.IProductImageRepository),
         // Casos de uso de la pieza de documentos y sus opciones de subida, que
-        // las rutas de MapDocuments piden por inyeccion.
-        typeof(PirryLedger.Core.Documents.Application.UseCases.UploadDocument),
-        typeof(PirryLedger.Core.Documents.Application.UseCases.ListDocuments),
-        typeof(PirryLedger.Core.Documents.Application.UseCases.DownloadDocument),
-        typeof(PirryLedger.Core.Documents.Application.UseCases.DeleteDocument),
-        typeof(PirryLedger.Core.Documents.Application.DocumentUploadOptions),
+        // las rutas de MapFiles piden por inyeccion.
+        typeof(PirryLedger.Core.Files.Application.UseCases.UploadDocument),
+        typeof(PirryLedger.Core.Files.Application.UseCases.ListDocuments),
+        typeof(PirryLedger.Core.Files.Application.UseCases.DownloadDocument),
+        typeof(PirryLedger.Core.Files.Application.UseCases.DeleteDocument),
+        typeof(PirryLedger.Core.Files.Application.DocumentUploadOptions),
         typeof(QueryAudit),
     ];
 
@@ -246,7 +246,7 @@ public class PruebasDelPuntoUnicoDeAcceso
         routes.MapAccessControl(TimeSpan.FromHours(24), new RequestRateLimitMetadata(5, TimeSpan.FromMinutes(10)));
         routes.MapPermissions();
         routes.MapBusiness(new RequestRateLimitMetadata(20, TimeSpan.FromMinutes(10)));
-        routes.MapDocuments();
+        routes.MapFiles();
         PirryLedger.Core.Notifications.Api.EndpointRegistration.MapNotifications(routes);
         PirryLedger.Core.Audit.Api.EndpointRegistration.MapAudit(routes);
 

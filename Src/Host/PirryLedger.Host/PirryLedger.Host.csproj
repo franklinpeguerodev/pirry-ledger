@@ -20,8 +20,8 @@
     <ProjectReference Include="..\..\Core\PirryLedger.Core.Notifications\PirryLedger.Core.Notifications.Api\PirryLedger.Core.Notifications.Api.csproj" />
     <ProjectReference Include="..\..\Core\PirryLedger.Core.Permissions\PirryLedger.Core.Permissions.Infrastructure\PirryLedger.Core.Permissions.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Core\PirryLedger.Core.Permissions\PirryLedger.Core.Permissions.Api\PirryLedger.Core.Permissions.Api.csproj" />
-    <ProjectReference Include="..\..\Core\PirryLedger.Core.Documents\PirryLedger.Core.Documents.Infrastructure\PirryLedger.Core.Documents.Infrastructure.csproj" />
-    <ProjectReference Include="..\..\Core\PirryLedger.Core.Documents\PirryLedger.Core.Documents.Api\PirryLedger.Core.Documents.Api.csproj" />
+    <ProjectReference Include="..\..\Core\PirryLedger.Core.Files\PirryLedger.Core.Files.Infrastructure\PirryLedger.Core.Files.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Core\PirryLedger.Core.Files\PirryLedger.Core.Files.Api\PirryLedger.Core.Files.Api.csproj" />
     <ProjectReference Include="..\..\Core\PirryLedger.Core.Audit\PirryLedger.Core.Audit.Infrastructure\PirryLedger.Core.Audit.Infrastructure.csproj" />
     <ProjectReference Include="..\..\Core\PirryLedger.Core.Audit\PirryLedger.Core.Audit.Api\PirryLedger.Core.Audit.Api.csproj" />
     <ProjectReference Include="..\..\Business\PirryLedger.Business\PirryLedger.Business.Application\PirryLedger.Business.Application.csproj" />
