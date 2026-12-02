@@ -1,5 +1,34 @@
 # Pirry Ledger
 
+## Entrega final del backend
+
+Pirry Ledger es el backend del proyecto final de Programación III (ITLA) para
+la operación de un negocio de comida rápida con dos sucursales. La entrega
+integró `develop` (`4b7945c`) en `main` (`7137880`) el 1 de diciembre de 2026.
+[PR de entrega #151](https://github.com/franklinpeguerodev/pirry-ledger/pull/151)
+
+El monolito modular en C#/.NET reúne seis piezas del Core: Control de Acceso,
+Permisos, Files, Notificaciones, Reportes y Auditoría. Facturación gestiona las
+facturas, los cobros, las deudas, los abonos, los gastos y los cierres de jornada.
+El Host compone los módulos para un solo despliegue. PostgreSQL guarda los datos
+operativos y el historial, SeaweedFS guarda los documentos y R2 aloja las fotos
+privadas del catálogo. [Arquitectura](#2-qué-es-y-cómo-está-hecho)
+
+El cierre integra el renombre de Documents a Files, el almacenamiento y la
+auditoría de fotos del catálogo, el retiro del resumen de ventas de demostración
+y la revisión de la guía de estados.
+[Guía de máquinas de estados](docs/maquina-de-estados.md) ·
+[Bitácora de entrega](docs/bitacoras/bitacora-entrega-final-backend.md)
+
+La suite Release del candidato aprobó **868 pruebas**, con cero fallos y cero
+omisiones. Docker Compose se verificó por separado para documentos e imágenes
+en Codespaces. Queda pendiente verificar el candidato integrado con Compose,
+incluido el retiro de la ruta de demostración. Antes del despliegue, confirmar
+la publicación de una versión de Pirry Ledger Standard que retire los dos
+accesos de demostración de **Mis solicitudes** y conserve la consulta de
+solicitudes reales. [Cómo correr el proyecto](#1-cómo-correr-el-proyecto) ·
+[Cómo probar cada criterio](#3-cómo-probar-cada-criterio-de-aceptación)
+
 ## Imágenes del catálogo
 
 Files prepara las imágenes y gestiona su almacenamiento privado en R2.
@@ -22,7 +51,7 @@ idéntica, comparada después de limpiar sus metadatos, conserva su revisión.
 El módulo `Files` (`PirryLedger.Core.Files`, antes `Documents`) gestiona los
 documentos. El contrato HTTP sigue en `/api/documents`. El renombre conserva
 `doc_documents`, las claves de SeaweedFS, las variables de entorno y los eventos
-`DocumentUploaded` y `DocumentDeleted`. Las fotos del catálogo siguen en Business.
+`DocumentUploaded` y `DocumentDeleted`.
 
 ## Auditoría — Asignación 4
 
@@ -195,9 +224,9 @@ ejemplo y la activación se recibe en Mailpit.
 
 Franklin aprobó las tres correcciones y el upsert atómico con ADR 035.
 Cada arreglo y su bitácora están registrados en commits separados. El PR 121
-fue cerrado y sustituido por el enlace tipado del PR 122. Los resultados de
-709, 742 y 751 pruebas describen etapas anteriores; la aceptación integrada
-vigente es la de 753 pruebas indicada al inicio.
+fue cerrado y sustituido por el enlace tipado del PR 122. Las cifras de 709,
+742 y 751 corresponden a etapas anteriores a las 753 pruebas con que cerró
+la Asignación 3.
 
 ## Revisión acumulada — Práctica 5
 
@@ -1842,8 +1871,10 @@ de negocio, con su tabla y su suite de pruebas:
 La Práctica 5 añadió Notificaciones y Reportes. Notificaciones fue la
 primera API en migrar al filtro común, seguida por las diez rutas de Reportes.
 Después se migraron Permisos y se aplicó la revalidación por operación a las
-cuatro rutas de documentos. La iteración actual renombra ese módulo a `Files`.
-[Alcance de la iteración](docs/current-iteration.md)
+cuatro rutas de documentos. En la entrega final el módulo se llama `Files` y
+también prepara y almacena las imágenes del catálogo. Auditoría es la sexta
+pieza del Core y conserva el historial de cambios confirmados.
+[Estado de la entrega](docs/current-iteration.md)
 
 ### Arquitectura: monolito modular
 
@@ -2141,7 +2172,13 @@ Desde la raíz de un clon limpio, este único comando restaura y ejecuta toda la
 dotnet test pirry-ledger.slnx --configuration Release
 ```
 
-En `ae6842d` se aprobaron **753 pruebas** en siete proyectos: AccessControl (172),
+La entrega final se verificó en `develop` (`4b7945c`) con **868 pruebas** en ocho
+proyectos: AccessControl (248), Audit (5), Business (367), Files (66),
+Integración (7), Notifications (80), Permissions (64) y Reports (31). Cero
+fallidas y omitidas. NuGet emitió `NU1900` al consultar su índice de
+vulnerabilidades. [Evidencia de entrega](docs/bitacoras/bitacora-entrega-final-backend.md)
+
+En la Asignación 3 (`ae6842d`) se aprobaron **753 pruebas** en siete proyectos: AccessControl (172),
 Notifications (78), Permissions (60), Reports (30), Business (366),
 Documentos (40) e Integración (7). Cero fallidas y omitidas. Son pruebas xUnit
 con dobles y reloj falso donde corresponde, sin base de datos ni SMTP reales
