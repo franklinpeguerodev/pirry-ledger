@@ -1,4 +1,33 @@
-# Current iteration — Retire the sales summary demonstration
+# Current iteration — Final backend delivery
+
+- Status: the Programación III (ITLA) final backend delivery was merged into
+  `main` on 2026-12-01 (America/Santo_Domingo) in
+  [PR #151](https://github.com/franklinpeguerodev/pirry-ledger/pull/151).
+  Tested source: `develop` at `4b7945c`. Delivery merge: `7137880`. The
+  GitHub comparison reports zero changed files between these commits.
+- Scope: record the delivery in the README, this file and the logbook on
+  `docs/final-backend-delivery`, based on `develop`. This is a documentation
+  change. The public acceptance guide is in the [README](../README.md#entrega-final-del-backend).
+- Delivery includes the Files rename, catalog image handling and its audit
+  events, the demonstration retirement and the state machine guide update
+  (PRs 147–150).
+- Evidence: `dotnet test pirry-ledger.slnx --configuration Release` passed
+  868 tests on `4b7945c`, with zero failures and skips. Prior Codespace Compose
+  checks cover the Files rename and catalog images. An integrated Compose run,
+  including the HTTP check for the retired route, is pending. See the logbook
+  for the environments and commits tested.
+- Deployment: the Standard source reviewed for PR 149 still called the
+  retired permission and route. Confirm the compatible Standard release before
+  deploying the backend. Production deployment and the Assignment 4 tag and
+  Moodle submission are separate from the GitHub merge.
+- Logbook: [Final backend delivery](bitacoras/bitacora-entrega-final-backend.md).
+
+## Sales summary demonstration retirement
+
+- Status: [PR #149](https://github.com/franklinpeguerodev/pirry-ledger/pull/149)
+  merged into `develop` as `f14a8a6`. The guide update followed in
+  [PR #150](https://github.com/franklinpeguerodev/pirry-ledger/pull/150)
+  as `4b7945c`.
 
 - Base: `develop` at `a697fac`. Branch: `feature/remove-demo-sales-summary`.
 - Scope: retire the Permissions demonstration route and `ViewSalesSummary`
@@ -21,10 +50,11 @@
 
 ## Catalog images in Files
 
-- Status: Franklin approved the feature and immediate cleanup in the same
-  request on 2026-12-01. Release passed 866 tests. The Codespace Compose
+- Status: [PR #148](https://github.com/franklinpeguerodev/pirry-ledger/pull/148)
+  merged into `develop` as `a697fac`. Franklin approved the feature and immediate
+  cleanup on 2026-12-01. Release passed 866 tests. The Codespace Compose
   upgrade verified the existing cursor, audit, rollback, and concurrent
-  image replacements. Franklin's review is pending.
+  image replacements.
 - Base: `develop` at `1dc4926`. Branch: `feature/manage-catalog-images-in-files`.
 - Scope: move technical image handling to Files through Core.Contracts. Business
   owns the catalog association and cursor and records confirmed changes in Audit.
@@ -40,7 +70,9 @@
 
 ## Files rename closure
 
-- Status: Franklin approved Feature 1 on 2026-11-30. The rename passed the
+- Status: [PR #147](https://github.com/franklinpeguerodev/pirry-ledger/pull/147)
+  merged into `develop` as `1dc4926`. Franklin approved the rename on
+  2026-11-30. The rename passed the
   Release suite (859 tests), the Host build, the PostgreSQL schema check
   and fresh and upgrade acceptance with Docker Compose in the project Codespace.
 - Base: `develop` at `f46ef29`. Branch: `feature/rename-documents-to-files`.
