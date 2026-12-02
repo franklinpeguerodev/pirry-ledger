@@ -1,5 +1,7 @@
 # PirryLedger — guion de regresión manual para la pieza de Gestión de
 # permisos (Asignación 2).
+# Guion histórico. Las peticiones de ViewSalesSummary corresponden a la
+# demostración retirada. La sección 3.8 del README describe la API vigente.
 #
 # Qué es este archivo: una colección ordenada de peticiones HTTP que recorre
 # las seis rutas del módulo PirryLedger.Core.Permissions junto con los rechazos

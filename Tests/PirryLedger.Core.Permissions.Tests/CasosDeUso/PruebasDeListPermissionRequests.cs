@@ -8,7 +8,7 @@ namespace PirryLedger.Core.Permissions.Tests.CasosDeUso;
 // AccessLevel.Administrator); el caso de uso solo lista.
 public sealed class PruebasDeListPermissionRequests
 {
-    private const string PermissionName = "ViewSalesSummary";
+    private const string PermissionName = "ChangePassword";
 
     [Fact]
     public async Task UnEstandarSoloVeSusPropiasSolicitudes()

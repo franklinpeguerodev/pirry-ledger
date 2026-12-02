@@ -6,7 +6,7 @@ using PirryLedger.Core.AccessControl.Infrastructure;
 using PirryLedger.Core.Audit.Application;
 using PirryLedger.Core.Contracts.Auth;
 using PirryLedger.Business.Api;
-using PirryLedger.Core.Documents.Api;
+using PirryLedger.Core.Files.Api;
 using PirryLedger.Core.Permissions.Api;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
@@ -67,7 +67,6 @@ public class PruebasDelPuntoUnicoDeAcceso
     [InlineData("GET", "/api/permissions/requests/pending", Operation.ListPendingPermissionRequests)]
     [InlineData("POST", "/api/permissions/requests/{id:guid}/approve", Operation.ApprovePermissionRequest)]
     [InlineData("POST", "/api/permissions/requests/{id:guid}/reject", Operation.RejectPermissionRequest)]
-    [InlineData("GET", "/api/permissions/sales-summary", Operation.ViewSalesSummary)]
     public void CadaRutaDePermisosConservaSuOperacion(string method, string path, Operation operation)
     {
         var routes = RutasReales();
@@ -213,15 +212,14 @@ public class PruebasDelPuntoUnicoDeAcceso
         typeof(PirryLedger.Business.Application.UseCases.SetProductImage),
         typeof(PirryLedger.Business.Application.UseCases.RemoveProductImage),
         typeof(PirryLedger.Business.Application.UseCases.SyncProductImages),
-        typeof(PirryLedger.Business.Application.ProductImageOptions),
         typeof(PirryLedger.Business.Application.Ports.IProductImageRepository),
         // Casos de uso de la pieza de documentos y sus opciones de subida, que
-        // las rutas de MapDocuments piden por inyeccion.
-        typeof(PirryLedger.Core.Documents.Application.UseCases.UploadDocument),
-        typeof(PirryLedger.Core.Documents.Application.UseCases.ListDocuments),
-        typeof(PirryLedger.Core.Documents.Application.UseCases.DownloadDocument),
-        typeof(PirryLedger.Core.Documents.Application.UseCases.DeleteDocument),
-        typeof(PirryLedger.Core.Documents.Application.DocumentUploadOptions),
+        // las rutas de MapFiles piden por inyeccion.
+        typeof(PirryLedger.Core.Files.Application.UseCases.UploadDocument),
+        typeof(PirryLedger.Core.Files.Application.UseCases.ListDocuments),
+        typeof(PirryLedger.Core.Files.Application.UseCases.DownloadDocument),
+        typeof(PirryLedger.Core.Files.Application.UseCases.DeleteDocument),
+        typeof(PirryLedger.Core.Files.Application.DocumentUploadOptions),
         typeof(QueryAudit),
     ];
 
@@ -238,6 +236,8 @@ public class PruebasDelPuntoUnicoDeAcceso
                 _ => System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(Type));
         }
 
+        builder.Services.AddSingleton<PirryLedger.Core.Contracts.Files.IPrivateImageFiles>(
+            _ => throw new InvalidOperationException("Este servidor solo inspecciona las rutas."));
         builder.Services.AddOperationRevalidation();
         var app = builder.Build();
         var routes = app.MapAuthorizedRoutes();
@@ -246,7 +246,7 @@ public class PruebasDelPuntoUnicoDeAcceso
         routes.MapAccessControl(TimeSpan.FromHours(24), new RequestRateLimitMetadata(5, TimeSpan.FromMinutes(10)));
         routes.MapPermissions();
         routes.MapBusiness(new RequestRateLimitMetadata(20, TimeSpan.FromMinutes(10)));
-        routes.MapDocuments();
+        routes.MapFiles();
         PirryLedger.Core.Notifications.Api.EndpointRegistration.MapNotifications(routes);
         PirryLedger.Core.Audit.Api.EndpointRegistration.MapAudit(routes);
 
@@ -255,6 +255,12 @@ public class PruebasDelPuntoUnicoDeAcceso
             .OfType<RouteEndpoint>()
             .Where(Route => !string.IsNullOrEmpty(Route.RoutePattern.RawText))
             .ToList();
+    }
+
+    [Fact]
+    public void ElResumenDemostrativoNoTieneRuta()
+    {
+        Assert.DoesNotContain(RutasReales(), route => route.RoutePattern.RawText == "/api/permissions/sales-summary");
     }
 
     // Ninguna Route se queda sin declarar. Una Route sin WithAccess no tiene

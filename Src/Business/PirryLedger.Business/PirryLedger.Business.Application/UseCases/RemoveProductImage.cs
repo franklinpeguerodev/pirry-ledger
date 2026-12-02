@@ -1,45 +1,35 @@
 using PirryLedger.Business.Application.Exceptions;
 using PirryLedger.Business.Application.Ports;
+using PirryLedger.Core.Contracts.Audit;
+using PirryLedger.Core.Contracts.Auth;
+using PirryLedger.Core.Contracts.Files;
+using PirryLedger.Core.Contracts.Persistence;
 using PirryLedger.Core.Contracts.Time;
 
 namespace PirryLedger.Business.Application.UseCases;
 
-// Quita la imagen de un producto (ADR 015).
-//
-// La fila sale del conjunto y, despues de confirmar, su objeto se borra del
-// bucket. Al revés seria peligroso: si la confirmacion fallara, el objeto ya
-// no estaria y la imagen vigente apuntaria a un archivo que no existe.
-public sealed class RemoveProductImage
+public sealed class RemoveProductImage(
+    IProductRepository products, IProductImageRepository images, IPrivateImageFiles files,
+    IClock clock, ICurrentOperationAuthorization authorization, IAuditWriter audit,
+    IApplicationTransaction transaction)
 {
-    private readonly IProductRepository _products;
-    private readonly IProductImageRepository _images;
-    private readonly IImageStore _store;
-    private readonly IClock _clock;
-
-    public RemoveProductImage(
-        IProductRepository products,
-        IProductImageRepository images,
-        IImageStore store,
-        IClock clock)
-    {
-        _products = products;
-        _images = images;
-        _store = store;
-        _clock = clock;
-    }
-
     public async Task ExecuteAsync(Guid productId, CancellationToken cancellationToken = default)
     {
-        var product = await _products.GetByIdAsync(productId, cancellationToken)
+        _ = await products.GetByIdAsync(productId, cancellationToken)
             ?? throw new ProductNotFoundException();
+        var caller = await authorization.RevalidateAsync(Operation.RemoveProductImage, cancellationToken);
 
-        var change = await _images.RetireLiveImageAsync(productId, _clock.UtcNow, cancellationToken);
-
-        if (change.RetiredImageKey is null)
+        var retired = await transaction.ExecuteAsync(async () =>
         {
-            throw new ProductImageNotFoundException();
-        }
+            var occurredAtUtc = clock.UtcNow;
+            var change = await images.RetireLiveImageAsync(productId, occurredAtUtc, cancellationToken);
+            var previous = change.RetiredImage ?? throw new ProductImageNotFoundException();
+            await audit.WriteAsync(ProductImageAudit.Create(caller.Id, productId, previous, null,
+                occurredAtUtc), cancellationToken);
+            return previous;
+        }, cancellationToken);
 
-        await _store.DeleteAsync(change.RetiredImageKey, cancellationToken);
+        using var retirement = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        await files.DeleteAsync(retired.ImageKey, retirement.Token);
     }
 }

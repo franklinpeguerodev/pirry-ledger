@@ -1,8 +1,9 @@
+using PirryLedger.Core.Contracts.Files;
 using PirryLedger.Business.Application;
 using PirryLedger.Business.Application.Exceptions;
 using PirryLedger.Business.Application.UseCases;
 using PirryLedger.Business.Domain.Entities;
-using PirryLedger.Business.Domain.Enums;
+using PirryLedger.Core.Files.Application.Images;
 using PirryLedger.Business.Tests.Operaciones;
 
 namespace PirryLedger.Business.Tests.Imagenes;
@@ -12,7 +13,6 @@ public sealed class PruebasDeSubidaDeImagen
 {
     private static readonly DateTime Instante = new(2026, 11, 9, 17, 0, 0, DateTimeKind.Utc);
 
-    private static readonly ProductImageOptions Opciones = new(5_242_880, 15);
 
     [Fact]
     public async Task SubirLaImagenSubeElArchivoYDevuelveLaClave()
@@ -44,7 +44,7 @@ public sealed class PruebasDeSubidaDeImagen
     {
         var preparado = Preparar();
 
-        await Assert.ThrowsAsync<ProductImageTooLargeException>(
+        await Assert.ThrowsAsync<ImageTooLargeException>(
             () => preparado.Caso.ExecuteAsync(preparado.Producto.Id, new byte[5_242_881], CancellationToken.None));
 
         Assert.Empty(preparado.Store.Uploads);
@@ -55,7 +55,7 @@ public sealed class PruebasDeSubidaDeImagen
     {
         var preparado = Preparar();
 
-        await Assert.ThrowsAsync<UnsupportedProductImageException>(
+        await Assert.ThrowsAsync<InvalidImageContentException>(
             () => preparado.Caso.ExecuteAsync(preparado.Producto.Id, System.Text.Encoding.UTF8.GetBytes("esto es un texto"), CancellationToken.None));
 
         Assert.Empty(preparado.Store.Uploads);
@@ -76,6 +76,21 @@ public sealed class PruebasDeSubidaDeImagen
     }
 
     [Fact]
+    public async Task LaMismaFotoConMetadatosDistintosConservaSuRevision()
+    {
+        var preparado = Preparar();
+        var id = preparado.Producto.Id;
+        var original = await preparado.Caso.ExecuteAsync(id, Jpeg());
+
+        var repetida = await preparado.Caso.ExecuteAsync(id, JpegConExif());
+
+        Assert.Equal(original.ImageKey, repetida.ImageKey);
+        Assert.Equal(original.RevisionAdded, await preparado.Imagenes.CurrentRevisionAsync());
+        Assert.Single(preparado.Store.Uploads);
+        Assert.Single(preparado.Auditoria.Eventos);
+    }
+
+    [Fact]
     public async Task ReemplazarLaImagenBorraElArchivoAnterior()
     {
         var preparado = Preparar();
@@ -85,6 +100,21 @@ public sealed class PruebasDeSubidaDeImagen
 
         Assert.Equal(2, preparado.Store.Uploads.Count);
         Assert.Equal(primera.ImageKey, Assert.Single(preparado.Store.Deleted));
+    }
+
+    [Fact]
+    public async Task UnRetiroFallidoConservaElReemplazoConfirmado()
+    {
+        var preparado = Preparar();
+        var id = preparado.Producto.Id;
+        var anterior = await preparado.Caso.ExecuteAsync(id, Jpeg());
+        preparado.Store.FailOnDelete = true;
+
+        var vigente = await preparado.Caso.ExecuteAsync(id, JpegConOtroContenido());
+
+        Assert.Equal(vigente.Id, (await preparado.Imagenes.FindLiveAsync(id))!.Id);
+        Assert.Equal("ProductImageReplaced", preparado.Auditoria.Eventos.Last().Action);
+        Assert.Equal(anterior.ImageKey, Assert.Single(preparado.Store.Deleted));
     }
 
     [Fact]
@@ -108,6 +138,10 @@ public sealed class PruebasDeSubidaDeImagen
 
         await Assert.ThrowsAsync<ImageStorageUnavailableException>(
             () => preparado.Caso.ExecuteAsync(preparado.Producto.Id, Jpeg(), CancellationToken.None));
+
+        Assert.Null(await preparado.Imagenes.FindLiveAsync(preparado.Producto.Id));
+        Assert.Equal(0, await preparado.Imagenes.CurrentRevisionAsync());
+        Assert.Empty(preparado.Auditoria.Eventos);
     }
 
     [Fact]
@@ -196,6 +230,45 @@ public sealed class PruebasDeSubidaDeImagen
             () => preparado.Quitar().ExecuteAsync(Guid.NewGuid(), CancellationToken.None));
     }
 
+    [Fact]
+    public async Task UnaAuditoriaFallidaRevierteElReemplazoYRetiraSoloLaSubidaNueva()
+    {
+        var preparado = Preparar();
+        var id = preparado.Producto.Id;
+        var original = await preparado.Caso.ExecuteAsync(id, Jpeg());
+        preparado.Auditoria.Fallar = true;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => preparado.Caso.ExecuteAsync(id, JpegConOtroContenido()));
+
+        Assert.Equal(original.Id, (await preparado.Imagenes.FindLiveAsync(id))!.Id);
+        Assert.Equal(original.RevisionAdded, await preparado.Imagenes.CurrentRevisionAsync());
+        Assert.Equal("ProductImageAdded", Assert.Single(preparado.Auditoria.Eventos).Action);
+        Assert.Equal(preparado.Store.Uploads.Last().Key, Assert.Single(preparado.Store.Deleted));
+    }
+
+    [Fact]
+    public async Task ReemplazarYRetirarRegistraElProductoYLasDosFotos()
+    {
+        var preparado = Preparar();
+        var id = preparado.Producto.Id;
+        var original = await preparado.Caso.ExecuteAsync(id, Jpeg());
+        var nueva = await preparado.Caso.ExecuteAsync(id, JpegConOtroContenido());
+
+        await preparado.Quitar().ExecuteAsync(id);
+
+        var reemplazo = preparado.Auditoria.Eventos[1];
+        Assert.Equal("ProductImageReplaced", reemplazo.Action);
+        Assert.Equal(id, reemplazo.EntityId);
+        Assert.Equal(original.Id, reemplazo.BeforeValue.GetProperty("imageId").GetGuid());
+        Assert.Equal(nueva.Id, reemplazo.AfterValue.GetProperty("imageId").GetGuid());
+        var retiro = preparado.Auditoria.Eventos[2];
+        Assert.Equal("ProductImageRemoved", retiro.Action);
+        Assert.Equal(nueva.Id, retiro.BeforeValue.GetProperty("imageId").GetGuid());
+        Assert.Equal(System.Text.Json.JsonValueKind.Object, preparado.Auditoria.Eventos[0].BeforeValue.ValueKind);
+        Assert.Equal(System.Text.Json.JsonValueKind.Object, retiro.AfterValue.ValueKind);
+    }
+
     private static Preparado Preparar()
     {
         var producto = Product.Create("Combo Pirri", "Producto de prueba", 500m);
@@ -204,14 +277,17 @@ public sealed class PruebasDeSubidaDeImagen
 
         var imagenes = new FakeProductImageRepository();
         var store = new FakeImageStore();
+        var autorizacion = new AutorizacionDeImagenDePrueba();
+        var auditoria = new AuditoriaDeImagenDePrueba();
+        var transaccion = new TransaccionDeImagenDePrueba(imagenes);
         var caso = new SetProductImage(
             productos,
             imagenes,
             store,
             new FakeClock(Instante),
-            Opciones);
+            autorizacion, auditoria, transaccion);
 
-        return new Preparado(productos, producto, imagenes, store, caso);
+        return new Preparado(productos, producto, imagenes, store, caso, autorizacion, auditoria, transaccion);
     }
 
     private sealed class Preparado(
@@ -219,7 +295,8 @@ public sealed class PruebasDeSubidaDeImagen
         Product producto,
         FakeProductImageRepository imagenes,
         FakeImageStore store,
-        SetProductImage caso)
+        SetProductImage caso, AutorizacionDeImagenDePrueba autorizacion,
+        AuditoriaDeImagenDePrueba auditoria, TransaccionDeImagenDePrueba transaccion)
     {
         public FakeProductRepository Productos { get; } = productos;
 
@@ -230,9 +307,10 @@ public sealed class PruebasDeSubidaDeImagen
         public FakeImageStore Store { get; } = store;
 
         public SetProductImage Caso { get; } = caso;
+        public AuditoriaDeImagenDePrueba Auditoria { get; } = auditoria;
 
         public RemoveProductImage Quitar() =>
-            new(Productos, Imagenes, Store, new FakeClock(Instante));
+            new(Productos, Imagenes, Store, new FakeClock(Instante), autorizacion, Auditoria, transaccion);
     }
 
     private static byte[] Jpeg() => JpegConPayload(null);

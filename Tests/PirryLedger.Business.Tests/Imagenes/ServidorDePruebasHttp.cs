@@ -1,3 +1,6 @@
+using PirryLedger.Core.Contracts.Files;
+using PirryLedger.Core.Contracts.Audit;
+using PirryLedger.Core.Contracts.Persistence;
 using System.Runtime.CompilerServices;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -48,7 +51,7 @@ internal sealed class ServidorDePruebasHttp : IAsyncDisposable
 
         Productos = new FakeProductRepository();
         Imagenes = new FakeProductImageRepository();
-        Store = new FakeImageStore();
+        Store = new FakeImageStore(Clock, MaxBytes);
 
         Usuarios = new RepositorioDeUsuariosEnMemoria();
         Sesiones = new RepositorioDeSesionesEnMemoria();
@@ -80,8 +83,9 @@ internal sealed class ServidorDePruebasHttp : IAsyncDisposable
         // El catalogo y sus imagenes, con los dobles de la suite.
         builder.Services.AddSingleton<IProductRepository>(Productos);
         builder.Services.AddSingleton<IProductImageRepository>(Imagenes);
-        builder.Services.AddSingleton<IImageStore>(Store);
-        builder.Services.AddSingleton(new ProductImageOptions(MaxBytes, 15));
+        builder.Services.AddSingleton<IPrivateImageFiles>(Store);
+        builder.Services.AddScoped<IAuditWriter, AuditoriaDeImagenDePrueba>();
+        builder.Services.AddScoped<IApplicationTransaction>(_ => new TransaccionDeImagenDePrueba(Imagenes));
         builder.Services.AddSingleton<IClassificationRepository, RepositorioDeClasificacionEnMemoria>();
         builder.Services.AddScoped<ManageClassification>();
         builder.Services.AddScoped<CreateProduct>();

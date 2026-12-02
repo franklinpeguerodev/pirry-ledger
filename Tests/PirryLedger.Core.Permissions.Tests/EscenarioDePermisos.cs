@@ -45,7 +45,6 @@ internal sealed class EscenarioDePermisos
         // El Authority falso declara los permisos conocidos. ADR 014 anadio los
         // dos de contrasena, y la aprobacion de ResetPassword se prueba aqui.
         Authority = new FakePermissionAuthority(
-            "ViewSalesSummary",
             PermissionNames.ResetPassword,
             PermissionNames.ChangePassword);
         Authenticate = new Authenticate(Sessions, Users, Clock, Authority);

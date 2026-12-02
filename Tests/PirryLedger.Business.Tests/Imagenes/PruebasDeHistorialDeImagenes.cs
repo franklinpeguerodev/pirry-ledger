@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using PirryLedger.Business.Domain.Entities;
-using PirryLedger.Business.Domain.Enums;
+using PirryLedger.Core.Files.Application.Images;
 using PirryLedger.Business.Infrastructure.Persistence;
 
 namespace PirryLedger.Business.Tests.Imagenes;
@@ -19,7 +19,7 @@ public sealed class PruebasDeHistorialDeImagenes
         var (contexto, producto) = await ContextoAsync();
         var repositorio = new ProductImageRepository(contexto);
 
-        var imagen = ProductImage.Create(producto.Id, Contenido(), ImageFormat.Jpeg, Ahora);
+        var imagen = ImagenDePrueba.Crear(producto.Id, Contenido(), ImageFormat.Jpeg, Ahora);
         var cambio = await repositorio.SetLiveImageAsync(imagen, Ahora);
 
         Assert.Equal(1, cambio.Revision);
@@ -39,10 +39,10 @@ public sealed class PruebasDeHistorialDeImagenes
         var (contexto, producto) = await ContextoAsync();
         var repositorio = new ProductImageRepository(contexto);
 
-        var primera = ProductImage.Create(producto.Id, Contenido(), ImageFormat.Jpeg, Ahora);
+        var primera = ImagenDePrueba.Crear(producto.Id, Contenido(), ImageFormat.Jpeg, Ahora);
         await repositorio.SetLiveImageAsync(primera, Ahora);
 
-        var segunda = ProductImage.Create(producto.Id, Contenido("otra"), ImageFormat.Jpeg, Ahora);
+        var segunda = ImagenDePrueba.Crear(producto.Id, Contenido("otra"), ImageFormat.Jpeg, Ahora);
         var cambio = await repositorio.SetLiveImageAsync(segunda, Ahora);
 
         Assert.Equal(2, cambio.Revision);
@@ -60,7 +60,7 @@ public sealed class PruebasDeHistorialDeImagenes
         var (contexto, producto) = await ContextoAsync();
         var repositorio = new ProductImageRepository(contexto);
 
-        var imagen = ProductImage.Create(producto.Id, Contenido(), ImageFormat.Jpeg, Ahora);
+        var imagen = ImagenDePrueba.Crear(producto.Id, Contenido(), ImageFormat.Jpeg, Ahora);
         await repositorio.SetLiveImageAsync(imagen, Ahora);
 
         var cambio = await repositorio.RetireLiveImageAsync(producto.Id, Ahora);
@@ -88,7 +88,7 @@ public sealed class PruebasDeHistorialDeImagenes
         var (contexto, producto) = await ContextoAsync();
         var repositorio = new ProductImageRepository(contexto);
 
-        var imagen = ProductImage.Create(producto.Id, Contenido(), ImageFormat.Jpeg, Ahora);
+        var imagen = ImagenDePrueba.Crear(producto.Id, Contenido(), ImageFormat.Jpeg, Ahora);
         await repositorio.SetLiveImageAsync(imagen, Ahora);
 
         var altas = await repositorio.ListUpsertsSinceAsync(0);
@@ -104,7 +104,7 @@ public sealed class PruebasDeHistorialDeImagenes
         var (contexto, producto) = await ContextoAsync();
         var repositorio = new ProductImageRepository(contexto);
 
-        var imagen = ProductImage.Create(producto.Id, Contenido(), ImageFormat.Jpeg, Ahora);
+        var imagen = ImagenDePrueba.Crear(producto.Id, Contenido(), ImageFormat.Jpeg, Ahora);
         await repositorio.SetLiveImageAsync(imagen, Ahora);
         await repositorio.RetireLiveImageAsync(producto.Id, Ahora);
 
@@ -119,7 +119,7 @@ public sealed class PruebasDeHistorialDeImagenes
         var (contexto, producto) = await ContextoAsync();
         var repositorio = new ProductImageRepository(contexto);
 
-        var imagen = ProductImage.Create(producto.Id, Contenido(), ImageFormat.Jpeg, Ahora);
+        var imagen = ImagenDePrueba.Crear(producto.Id, Contenido(), ImageFormat.Jpeg, Ahora);
         await repositorio.SetLiveImageAsync(imagen, Ahora);
 
         producto.SetActive(false);
@@ -138,7 +138,7 @@ public sealed class PruebasDeHistorialDeImagenes
         var (contexto, producto) = await ContextoAsync();
         var repositorio = new ProductImageRepository(contexto);
 
-        var imagen = ProductImage.Create(producto.Id, Contenido(), ImageFormat.Jpeg, Ahora);
+        var imagen = ImagenDePrueba.Crear(producto.Id, Contenido(), ImageFormat.Jpeg, Ahora);
         await repositorio.SetLiveImageAsync(imagen, Ahora);
 
         producto.SetActive(false);

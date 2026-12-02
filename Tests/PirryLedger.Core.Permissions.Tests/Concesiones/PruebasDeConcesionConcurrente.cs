@@ -21,8 +21,8 @@ public sealed class PruebasDeConcesionConcurrente
         await using var second = CrearContexto(database);
         var userId = Guid.NewGuid();
         var now = new DateTime(2026, 11, 28, 12, 0, 0, DateTimeKind.Utc);
-        var a = PermissionGrant.Create(userId, "ViewSalesSummary", now, Guid.NewGuid());
-        var b = PermissionGrant.Create(userId, "ViewSalesSummary", now.AddMinutes(1), Guid.NewGuid());
+        var a = PermissionGrant.Create(userId, "ChangePassword", now, Guid.NewGuid());
+        var b = PermissionGrant.Create(userId, "ChangePassword", now.AddMinutes(1), Guid.NewGuid());
 
         // Actuar.
         await Task.WhenAll(new PermissionGrantRepository(first).SaveAsync(a),
@@ -31,7 +31,7 @@ public sealed class PruebasDeConcesionConcurrente
         // Verificar.
         var row = Assert.Single(database.Rows);
         Assert.Equal(userId, row.UserId);
-        Assert.Equal("ViewSalesSummary", row.PermissionName);
+        Assert.Equal("ChangePassword", row.PermissionName);
         Assert.Contains(row.Id, new[] { a.Id, b.Id });
         var last = row.GrantedAtUtc == a.GrantedAtUtc ? a : b;
         Assert.Equal(last.GrantedAtUtc, row.GrantedAtUtc);
@@ -44,7 +44,7 @@ public sealed class PruebasDeConcesionConcurrente
         // Preparar.
         var database = new Almacen();
         var now = new DateTime(2026, 11, 28, 12, 0, 0, DateTimeKind.Utc);
-        var existing = PermissionGrant.Create(Guid.NewGuid(), "ViewSalesSummary", now, Guid.NewGuid());
+        var existing = PermissionGrant.Create(Guid.NewGuid(), "ChangePassword", now, Guid.NewGuid());
         database.Guardar(existing, false);
         await using var context = CrearContexto(database);
         context.PermissionGrants.Attach(existing);

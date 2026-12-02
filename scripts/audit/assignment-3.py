@@ -1,4 +1,7 @@
-"""Reproduce los hallazgos de Asignación 3 en el Codespace de pruebas."""
+"""Reproduce los hallazgos en la versión histórica de Asignación 3.
+
+El guion usa ViewSalesSummary, retirado de la API vigente.
+"""
 
 import argparse
 import concurrent.futures

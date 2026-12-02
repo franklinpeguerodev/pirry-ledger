@@ -7,21 +7,12 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="AWSSDK.S3" Version="4.0.104.11" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.4">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.4" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.3" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <!-- La prueba del almacenamiento comprueba que la peticion de subida no
-         firma el cuerpo por bloques, que es lo que R2 no acepta (ADR 016). La
-         construccion es internal: en produccion el unico camino es el
-         constructor del adaptador. -->
-    <InternalsVisibleTo Include="PirryLedger.Business.Tests" />
   </ItemGroup>
 
   <ItemGroup>

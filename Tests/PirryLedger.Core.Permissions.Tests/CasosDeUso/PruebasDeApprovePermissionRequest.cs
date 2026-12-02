@@ -38,7 +38,23 @@ public sealed class PruebasDeApprovePermissionRequest
         Assert.Equal(0, grants.SavedCount);
     }
 
-    private const string PermissionName = "ViewSalesSummary";
+    private const string PermissionName = PermissionNames.ChangePassword;
+
+    [Fact]
+    public async Task AprobarUnaSolicitudDeUnPermisoRetiradoConservaSuEstadoYNoConcedeNada()
+    {
+        var (escenario, requests, grants, _, caso, _, adminToken) = await BuildAsync();
+        var request = requests.Create(escenario.Standard.Id, "ViewSalesSummary", escenario.Clock.UtcNow);
+
+        var error = await Assert.ThrowsAsync<PermissionRequestRejectedException>(
+            () => escenario.EjecutarAsync(caso, adminToken, request.Id, CancellationToken.None));
+
+        Assert.Equal("El permiso solicitado ya no está disponible.", error.Message);
+        Assert.Equal(PermissionRequestState.Pending, request.State);
+        Assert.Equal(0, requests.SavedCount);
+        Assert.Equal(0, grants.SavedCount);
+        Assert.Empty(escenario.AuditWriter.Events);
+    }
 
     // Helper: escenario + repositorios + caso de uso de aprobacion.
     private static async Task<(EscenarioDePermisos escenario, FakePermissionRequestRepository requests, FakePermissionGrantRepository grants, FakePasswordResetIssuer issuer, ApprovePermissionRequest caso, string standardToken, string adminToken)>

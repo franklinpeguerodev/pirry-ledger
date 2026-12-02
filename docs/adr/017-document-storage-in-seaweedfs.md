@@ -7,6 +7,11 @@
 
 ## Contexto
 
+El módulo se llamaba `Documents` al aprobar este ADR y ahora se llama `Files`
+(`PirryLedger.Core.Files`). El contrato de documentos y su almacenamiento se
+conservan. Véase el
+[registro del renombre](../bitacoras/bitacora-renombre-files.md).
+
 La Práctica 4 pide dos cosas que se pueden resolver con una sola pieza: el
 **Manejador de documentos** (Pieza 3 del Core, RF-DOC-01 a RF-DOC-04) con sus
 archivos en un **volumen con nombre** (RF-DOC-05), y **una API externa que exija
@@ -34,7 +39,7 @@ Restricciones que la decisión tiene que respetar:
 
 ### 1. Una pieza nueva del Core, con sus cuatro proyectos
 
-`PirryLedger.Core.Documents` con Domain, Application, Infrastructure y Api, más
+`PirryLedger.Core.Files` con Domain, Application, Infrastructure y Api, más
 su proyecto de pruebas. Es la Pieza 3 del Core que pide el enunciado.
 
 **Por qué no una pieza compartida con las imágenes.** El ADR 015 decidió no
@@ -46,14 +51,15 @@ puerto de las imágenes fuera de Business, que está fuera de este alcance.
 
 ### 2. Un puerto en Application y un adaptador en Infrastructure
 
-El puerto `IDocumentStore` vive en `PirryLedger.Core.Documents.Application.Ports`
+El puerto `IDocumentStore` vive en `PirryLedger.Core.Files.Application.Ports`
 y tiene tres operaciones: guardar, leer y comprobar existencia. El adaptador
 `SeaweedDocumentStore` vive en `...Infrastructure.Storage`.
 
 **Por qué un puerto.** Las pruebas de los casos de uso corren con un doble en
 memoria, sin red y sin servidor (RD-12). Además, si algún día el
 almacenamiento cambia, el dominio y los casos de uso no se tocan. Es el mismo
-razonamiento con el que se eligió `IImageStore` en el ADR 015.
+razonamiento con el que se eligió el puerto de imágenes en el ADR 015.
+El contrato de imágenes vigente es `IPrivateImageFiles` (ADR 039).
 
 ### 3. Se habla S3 con el SDK de AWS
 
@@ -62,9 +68,11 @@ Se reutiliza el patrón ya probado en el ADR 015/016: `AmazonS3Client` con
 `UseChunkEncoding = false`, porque firmar por bloques fue justo el error que
 costó el ADR 016.
 
-**Por qué no se reutiliza la clase del negocio.** `R2ImageStore` está en
-`Business.Infrastructure` y trabaja con las revisiones de las imágenes. Importarla
-desde el Core rompería RD-03. Se escribe un adaptador pequeño y propio.
+**Por qué hay dos adaptadores.** Al aprobar este ADR, el adaptador de R2
+pertenecía a Business. El [ADR 039](039-catalog-image-files-and-audit.md)
+movió `R2ImageStore` a Files. Ambos adaptadores comparten el SDK de S3.
+`SeaweedDocumentStore` conserva las operaciones de documentos y
+`R2ImageStore` las operaciones de los objetos privados de catálogo.
 
 ### 4. La clave del objeto la genera el servidor
 

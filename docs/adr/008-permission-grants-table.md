@@ -5,6 +5,13 @@
 - **Requisitos:** RF-GP-05; RD-09; indirecamente, RF-NEG-09 (la máquina de estados no crece para responder "qué permisos tiene un usuario ahora")
 - **Decide:** Franklin. **Redacta:** el agente.
 
+> **Actualización del 1 de diciembre de 2026.** Se retiró la ruta de demostración
+> `GET /api/permissions/sales-summary` y el permiso `ViewSalesSummary` dejó de
+> admitirse para solicitudes nuevas y aprobaciones. Las filas históricas se
+> conservan. La decisión de persistir las concesiones en su propia tabla sigue
+> vigente para los permisos operativos. El procedimiento actual está en la
+> [sección de Gestión de permisos del README](../../README.md#38-gestión-de-permisos-rf-gp-01-a-rf-gp-07).
+
 ## Contexto
 
 La pieza de Gestión de permisos necesita responder dos preguntas distintas,

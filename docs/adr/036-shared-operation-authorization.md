@@ -55,9 +55,10 @@ WithAccess. Las pruebas verifican las operaciones, los rechazos HTTP, el alcance
 de usuario y una sola consulta de sesión para la lectura de la bandeja.
 Las rutas fuera del grupo y sin declaración tienen verificaciones de rechazo.
 
-Cada migración posterior requiere un PR propio. Permisos y Documentos también
-dependen de tipos de AccessControl en Application. Su tratamiento requiere
-verificar los consumidores de esos casos de uso y el contrato de identidad.
+Cada migración posterior requiere un PR propio. Al aprobar este ADR, Permisos y
+el módulo hoy llamado Files también dependían de tipos de AccessControl en
+Application. Su desacoplamiento requería verificar los consumidores de esos
+casos de uso y el contrato de identidad.
 
 ## Aplicación a Reportes
 

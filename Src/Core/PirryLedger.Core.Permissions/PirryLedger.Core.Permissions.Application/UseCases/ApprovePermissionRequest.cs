@@ -7,6 +7,7 @@ using PirryLedger.Core.Contracts.Permissions;
 using PirryLedger.Core.Contracts.Time;
 using PirryLedger.Core.Permissions.Application.Exceptions;
 using PirryLedger.Core.Permissions.Application.Ports;
+using PirryLedger.Core.Permissions.Domain;
 using PirryLedger.Core.Permissions.Domain.Entities;
 
 namespace PirryLedger.Core.Permissions.Application.UseCases;
@@ -58,6 +59,8 @@ public sealed class ApprovePermissionRequest
                     "Solo se pueden aprobar solicitudes en estado Pendiente.");
             if (request.RequesterId == caller.Id)
                 throw new SelfResolutionRejectedException();
+            if (!PermissionCatalog.IsKnown(request.RequestedPermission))
+                throw new PermissionRequestRejectedException("El permiso solicitado ya no está disponible.");
 
             var before = JsonSerializer.SerializeToElement(new
             {

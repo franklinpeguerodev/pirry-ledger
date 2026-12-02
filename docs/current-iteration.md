@@ -1,7 +1,67 @@
-# Current iteration — Assignment 4 closed
+# Current iteration — Retire the sales summary demonstration
+
+- Base: `develop` at `a697fac`. Branch: `feature/remove-demo-sales-summary`.
+- Scope: retire the Permissions demonstration route and `ViewSalesSummary`
+  from the request catalog and route authorization. Preserve recorded requests,
+  grants and audit entries. Administrators can reject legacy pending requests,
+  while approval returns a controlled error before any write.
+- Sources: [design rules](requirements/design-rules.md),
+  [access control](requirements/access-control.md),
+  [permissions](requirements/permissions.md),
+  [business module](requirements/business-module.md) and
+  [Practice 3 logbook](bitacoras/bitacora-practica-3.md).
+- Acceptance: the former route is absent, the retired permission cannot be
+  requested or approved, and the active password and invoice cancellation
+  flows still pass Release tests (RF-CA-05, RF-GP-01, RF-GP-05, RD-07, RD-12).
+  Verify the deployed HTTP behavior with Docker Compose where available.
+- Deployment dependency: the Standard mobile app still calls both the demo
+  request and the demo endpoint. Release the mobile UI cleanup before deploying
+  the backend. The mobile repositories are outside this branch.
+- Logbook: [Sales summary demonstration retirement](bitacoras/bitacora-retiro-resumen-ventas.md).
+
+## Catalog images in Files
+
+- Status: Franklin approved the feature and immediate cleanup in the same
+  request on 2026-12-01. Release passed 866 tests. The Codespace Compose
+  upgrade verified the existing cursor, audit, rollback, and concurrent
+  image replacements. Franklin's review is pending.
+- Base: `develop` at `1dc4926`. Branch: `feature/manage-catalog-images-in-files`.
+- Scope: move technical image handling to Files through Core.Contracts. Business
+  owns the catalog association and cursor and records confirmed changes in Audit.
+- Sources: [design rules](requirements/design-rules.md), [access control](requirements/access-control.md),
+  [audit](requirements/audit.md), [ADR 015](adr/015-imagenes-del-catalogo.md),
+  [ADR 029](adr/029-explicit-cross-module-transactions.md) and
+  [ADR 039](adr/039-catalog-image-files-and-audit.md).
+- Acceptance: preserve the catalog HTTP contract, authorization, configuration,
+  object keys, database schema and synchronization cursor. Verify immediate
+  compensation, audit rollback, concurrent revisions and project boundaries.
+  Run the Release suite and Compose compatibility checks.
+- Logbook: [Catalog images in Files](bitacoras/bitacora-imagenes-catalogo-files.md).
+
+## Files rename closure
+
+- Status: Franklin approved Feature 1 on 2026-11-30. The rename passed the
+  Release suite (859 tests), the Host build, the PostgreSQL schema check
+  and fresh and upgrade acceptance with Docker Compose in the project Codespace.
+- Base: `develop` at `f46ef29`. Branch: `feature/rename-documents-to-files`.
+- Scope: rename the Core module, projects, namespaces, composition and test
+  references to Files. Update the README and current architecture documentation.
+- Sources: [design rules](requirements/design-rules.md), [Assignment 4 brief](assignments/asignacion-4.md),
+  [Practice 4 brief](assignments/practica-4.md), [ADR 017](adr/017-document-storage-in-seaweedfs.md)
+  and [ADR 038](adr/038-transactional-audit-history.md).
+- Acceptance: preserve RD-01, RD-03, RD-06 through RD-12, RF-DOC-01 through
+  RF-DOC-05 and RF-AUD-01 through RF-AUD-07. Keep document HTTP routes,
+  authorization, audit action and entity identifiers, database migration IDs,
+  table and object keys, and environment variables. Run the Release suite and
+  verify a fresh Compose deployment and an upgrade with existing documents and
+  audit records. Review references to the old module name.
+- Logbook: [Files rename](bitacoras/bitacora-renombre-files.md).
+- Out of scope: catalog image storage, image audit events, and mobile changes.
+
+## Assignment 4 closure
 
 - Status: technical work complete. PR [144](https://github.com/franklinpeguerodev/pirry-ledger/pull/144)
-  was merged into `develop` on 2026-11-30 as `94e5463`. There is no active implementation scope.
+  was merged into `develop` on 2026-11-30 as `94e5463`.
 - Brief: [Assignment 4](assignments/asignacion-4.md). Requirements:
   [RF-AUD-01 through RF-AUD-07](requirements/audit.md) and RD-03, RD-06,
   RD-07, RD-09, RD-11 and RD-12.

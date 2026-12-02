@@ -41,11 +41,11 @@ public sealed class PruebasDeApprovePermissionGrantUnico
 
         // Act
         await repositorio.SaveAsync(
-            PermissionGrant.Create(usuarioId, "ViewSalesSummary", primerGrant, aprobadorId),
+            PermissionGrant.Create(usuarioId, "ChangePassword", primerGrant, aprobadorId),
             CancellationToken.None);
 
         await repositorio.SaveAsync(
-            PermissionGrant.Create(usuarioId, "ViewSalesSummary", segundoGrant, aprobadorId),
+            PermissionGrant.Create(usuarioId, "ChangePassword", segundoGrant, aprobadorId),
             CancellationToken.None);
 
         // Assert
@@ -57,7 +57,7 @@ public sealed class PruebasDeApprovePermissionGrantUnico
             .ToListAsync();
 
         Assert.Single(filas);
-        Assert.Equal("ViewSalesSummary", filas[0].PermissionName);
+        Assert.Equal("ChangePassword", filas[0].PermissionName);
     }
 
     [Fact]
@@ -74,11 +74,11 @@ public sealed class PruebasDeApprovePermissionGrantUnico
 
         // Act
         await repositorio.SaveAsync(
-            PermissionGrant.Create(usuarioId, "ViewSalesSummary", primerGrant, aprobadorId),
+            PermissionGrant.Create(usuarioId, "ChangePassword", primerGrant, aprobadorId),
             CancellationToken.None);
 
         await repositorio.SaveAsync(
-            PermissionGrant.Create(usuarioId, "ViewSalesSummary", segundoGrant, aprobadorId),
+            PermissionGrant.Create(usuarioId, "ChangePassword", segundoGrant, aprobadorId),
             CancellationToken.None);
 
         // Assert
@@ -106,7 +106,7 @@ public sealed class PruebasDeApprovePermissionGrantUnico
 
         // Act
         await repositorio.SaveAsync(
-            PermissionGrant.Create(usuarioId, "ViewSalesSummary", instante, aprobadorId),
+            PermissionGrant.Create(usuarioId, "ChangePassword", instante, aprobadorId),
             CancellationToken.None);
 
         await repositorio.SaveAsync(

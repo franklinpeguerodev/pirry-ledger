@@ -1,5 +1,29 @@
 # Pirry Ledger
 
+## Imágenes del catálogo
+
+Files prepara las imágenes y gestiona su almacenamiento privado en R2.
+Business conserva la imagen vigente del producto y la revisión que reciben
+las tablets. Los permisos, las rutas, las variables de entorno y el formato
+de las claves se conservan. Véase el
+[ADR 039](docs/adr/039-catalog-image-files-and-audit.md).
+
+Una subida fallida termina antes de escribir el cambio del catálogo. Si
+PostgreSQL revierte después de la subida, la misma petición intenta retirar el
+objeto nuevo. Tras confirmar un reemplazo o retiro, Files intenta borrar
+la imagen anterior. Los fallos de borrado quedan en el log.
+
+Un Administrador puede subir, reemplazar o quitar la foto con
+`PUT /api/admin/products/{id}/image` y `DELETE /api/admin/products/{id}/image`.
+La consulta `GET /api/audit?entity=Product` muestra los eventos
+`ProductImageAdded`, `ProductImageReplaced` y `ProductImageRemoved`. Una foto
+idéntica, comparada después de limpiar sus metadatos, conserva su revisión.
+
+El módulo `Files` (`PirryLedger.Core.Files`, antes `Documents`) gestiona los
+documentos. El contrato HTTP sigue en `/api/documents`. El renombre conserva
+`doc_documents`, las claves de SeaweedFS, las variables de entorno y los eventos
+`DocumentUploaded` y `DocumentDeleted`. Las fotos del catálogo siguen en Business.
+
 ## Auditoría — Asignación 4
 
 La implementación de la sexta pieza del Core quedó integrada en `develop` el
@@ -22,7 +46,7 @@ la guía de autenticación y creación de usuarios está más abajo en este READ
 
 | Evento | Quién y cómo |
 |---|---|
-| Aprobar o rechazar solicitud | Un Estándar crea `POST /api/permissions/requests` con `{"requestedPermission":"ViewSalesSummary"}`. El Administrador llama `POST /api/permissions/requests/{id}/approve` o `/reject`; para rechazar envía `{"reason":"motivo"}`. La aprobación registra el estado final real, normalmente `Applied`. |
+| Aprobar o rechazar solicitud | Un Estándar crea `POST /api/permissions/requests` con `{"requestedPermission":"ChangePassword"}`. El Administrador llama `POST /api/permissions/requests/{id}/approve` o `/reject`; para rechazar envía `{"reason":"motivo"}`. La aprobación registra el estado final real, normalmente `Applied`. |
 | Aprobar anulación de factura | Un Estándar solicita la anulación con `POST /api/billing/invoices/{id}/cancel`; el Administrador aprueba la solicitud correspondiente. La entrada identifica la solicitud y registra la transición confirmada. |
 | Subir y eliminar documento | El usuario autenticado sube un archivo con `POST /api/documents`, como `multipart/form-data` en el campo `file`; luego el propietario o un Administrador ejecuta `DELETE /api/documents/{id}`. |
 | Cambiar rol | El Administrador llama `POST /api/admin/users/{id}/role` con `{"role":"Administrator"}` o `{"role":"Standard","branchId":"<id-de-sucursal-física>"}`. El evento de cambio de rol se emite cuando cambia el rol. |
@@ -33,7 +57,7 @@ la guía de autenticación y creación de usuarios está más abajo en este READ
 ### Consultar y verificar
 
 `GET /api/audit` admite filtros independientes o combinados: `actorId`
-(identidad del actor), `entity` (`User`, `Document` o `PermissionRequest`),
+(identidad del actor), `entity` (`User`, `Document`, `PermissionRequest` o `Product`),
 `from` y `to` (`AAAA-MM-DD`), además de `offset` y `pageSize`. Las fechas son
 días civiles de `PIRRY_LEDGER_BUSINESS_TIME_ZONE`; ambos extremos son inclusivos
 y se comparan como instantes UTC. Si la zona salta la medianoche, el límite del
@@ -84,9 +108,9 @@ El detalle de la ejecución está en la
 ## Desacoplamiento del Core verificado
 
 Los PR 128 a 131 quedaron integrados en `develop`. Notificaciones, Reportes,
-Permisos y Documentos declaran la operación de cada ruta mediante
+Permisos y Files declaran la operación de cada ruta mediante
 `OperationMetadata` de `Core.Contracts`. El Host registra los módulos en el
-grupo protegido por AccessControl. Los casos de uso de Permisos y Documentos
+grupo protegido por AccessControl. Los casos de uso de Permisos y Files
 revalidan la operación exacta a través de un contrato público (RD-01, RD-06).
 
 El agente verificó el commit `c3ae221`. Pasaron 798 pruebas Release y 40
@@ -1091,8 +1115,9 @@ completa los tres campos antes de arrancar (ADR 002).
 | Docker Compose | Usa `POSTGRES_USER`, `POSTGRES_PASSWORD` y `POSTGRES_DB` para inicializar PostgreSQL y armar la conexión de la API, el migrador y el trabajador. Publica `PIRRY_LEDGER_HTTP_PUBLISHED_PORT` y reenvía al puerto que define `PORT`. La plantilla propone 8090 para ambos. |
 | Administración de usuarios | El Host usa el grupo `PIRRY_LEDGER_FIRST_ADMIN_*` al arrancar para crear el primer administrador si corresponde. |
 | Correo saliente | El trabajador usa el grupo `PIRRY_LEDGER_SMTP_*` para entregar correos. Las operaciones de la API los ponen en cola. |
-| Billing | Usa las cinco claves `PIRRY_LEDGER_R2_*` para el bucket de imágenes y las dos claves `PIRRY_LEDGER_IMAGE_*` para el tamaño y la vigencia de la firma. |
-| Documentos | Lee el grupo `PIRRY_LEDGER_STORAGE_*` y el límite `PIRRY_LEDGER_DOCUMENT_MAX_BYTES`. El límite es obligatorio. Sin almacenamiento completo, las operaciones que lo requieren responden 503. |
+| Billing | El Host aplica `PIRRY_LEDGER_IMAGE_SYNC_MAX_REQUESTS` y `PIRRY_LEDGER_IMAGE_SYNC_WINDOW_MINUTES` a la ruta de sincronización. |
+| Files · Imágenes | Recibe los ajustes de R2 (`PIRRY_LEDGER_R2_*`), de tamaño (`PIRRY_LEDGER_IMAGE_MAX_BYTES`) y de vigencia de la firma (`PIRRY_LEDGER_IMAGE_SIGNATURE_MINUTES`). El Host los exige al arrancar. |
+| Files · Documentos | Recibe el grupo `PIRRY_LEDGER_STORAGE_*` y el límite obligatorio `PIRRY_LEDGER_DOCUMENT_MAX_BYTES`. Las operaciones que necesitan SeaweedFS responden `503` cuando falta la configuración del almacenamiento. |
 | Calendario | Billing guarda `business_date` e `issue_deadline_utc` al abrir la jornada. Avisos, emisión y reapertura usan ese corte. Reports interpreta los filtros de permisos con la zona vigente. |
 | Transferencias | Billing guarda `verification_due_at_utc` desde el registro de cada transferencia. El trabajador usa ese vencimiento para seleccionar y revalidar los avisos. |
 
@@ -1208,7 +1233,7 @@ dotnet ef database update --project Src/Core/PirryLedger.Core.AccessControl/Pirr
 dotnet ef database update --project Src/Core/PirryLedger.Core.Notifications/PirryLedger.Core.Notifications.Infrastructure
 dotnet ef database update --project Src/Core/PirryLedger.Core.Permissions/PirryLedger.Core.Permissions.Infrastructure
 dotnet ef database update --project Src/Business/PirryLedger.Business/PirryLedger.Business.Infrastructure
-dotnet ef database update --project Src/Core/PirryLedger.Core.Documents/PirryLedger.Core.Documents.Infrastructure
+dotnet ef database update --project Src/Core/PirryLedger.Core.Files/PirryLedger.Core.Files.Infrastructure
 ```
 
 El modelo actual configura 22 tablas de módulo en la misma base.
@@ -1219,7 +1244,7 @@ El modelo actual configura 22 tablas de módulo en la misma base.
 | Notifications (4) | `not_email_queue`, `not_notifications`, `not_notification_preferences`, `not_overdue_notification_records` |
 | Permissions (2) | `per_permission_requests`, `per_permission_grants` |
 | Business (10) | `bil_invoices`, `bil_invoice_items`, `bil_invoice_payments`, `bil_invoice_edits`, `bil_products`, `bil_product_images`, `bil_image_revision`, `bil_categories`, `bil_subcategories`, `bil_business_days` |
-| Documents (1) | `doc_documents` |
+| Files (1) | `doc_documents` |
 
 El índice `ux_per_permission_grants_user_permission` mantiene una concesión por
 usuario y permiso. Reports obtiene sus datos mediante contratos y carece de tablas propias.
@@ -1809,15 +1834,15 @@ de negocio, con su tabla y su suite de pruebas:
 3. **Módulo de negocio** (Práctica 3): la máquina de estados de `Invoice`, las
    facturas con sus ítems, pagos e historial, y el consumo de una concesión al
    anular.
-4. **Manejador de documentos** (Práctica 4): subir, listar, descargar y
+4. **Files** (Manejador de documentos de la Práctica 4): subir, listar, descargar y
    eliminar de forma lógica documentos de cualquier tipo, con los bytes en un
    volumen con nombre y el proyecto entero levantando con un solo comando de
    Docker.
 
 La Práctica 5 añadió Notificaciones y Reportes. Notificaciones fue la
 primera API en migrar al filtro común, seguida por las diez rutas de Reportes.
-Después se migraron Permisos y sus casos de uso. La iteración actual aplica
-la revalidación por operación a las cuatro rutas de Documentos.
+Después se migraron Permisos y se aplicó la revalidación por operación a las
+cuatro rutas de documentos. La iteración actual renombra ese módulo a `Files`.
 [Alcance de la iteración](docs/current-iteration.md)
 
 ### Arquitectura: monolito modular
@@ -1832,43 +1857,46 @@ flowchart TD
     AC["PirryLedger.Core.AccessControl<br/>(Domain, Application, Infrastructure, Api)"]
     NOT["PirryLedger.Core.Notifications<br/>(Domain, Application, Infrastructure, Api)"]
     PERM["PirryLedger.Core.Permissions<br/>(Domain, Application, Infrastructure, Api)"]
-    DOC["PirryLedger.Core.Documents<br/>(Domain, Application, Infrastructure, Api)"]
+    FILES["PirryLedger.Core.Files<br/>(Domain, Application, Infrastructure, Api)"]
     REP["PirryLedger.Core.Reports<br/>(Domain, Application, Infrastructure, Api)"]
+    AUD["PirryLedger.Core.Audit<br/>(Domain, Application, Infrastructure, Api)"]
     BUS["PirryLedger.Business<br/>(Domain, Application, Infrastructure, Api)"]
-    CON["PirryLedger.Core.Contracts<br/>(persistencia, tiempo, notificaciones)"]
+    CON["PirryLedger.Core.Contracts<br/>(autorización, persistencia, archivos, auditoría y otros contratos)"]
 
     Host --> AC
     Host --> NOT
     Host --> PERM
-    Host --> DOC
+    Host --> FILES
     Host --> REP
+    Host --> AUD
     Host --> BUS
     AC --> CON
     NOT --> CON
     PERM --> CON
-    DOC --> CON
+    FILES --> CON
     REP --> CON
+    AUD --> CON
     BUS --> CON
-    BUS --> AC
 ```
 
 Reglas que se ven en ese diagrama:
 
 - **RD-01**. Cada pieza expone sus propios endpoints. El Host obtiene un grupo
   con `app.MapAuthorizedRoutes()` y registra AccessControl, Notifications,
-  Permissions, Reports, Business y Documents sobre ese grupo. AccessControl
-  instala el filtro común. Notificaciones, Reportes, Permisos y Documentos
+  Permissions, Reports, Business, Files y Audit sobre ese grupo. AccessControl
+  instala el filtro común. Notificaciones, Reportes, Permisos y Files
   declaran sus operaciones con `OperationMetadata` de `Core.Contracts` (ADR 036).
 - **RD-02**: la lógica de negocio vive en Domain y Application, nunca en los
   endpoints. En la capa Api solo se traduce HTTP a una llamada de caso de uso.
-- **RD-03**: Business.Application usa Core.Contracts para sus contratos externos.
-  Business.Api también referencia AccessControl.Api para proteger sus rutas.
-  Los proyectos del Core conservan la dependencia hacia sus contratos públicos.
+- **RD-03**. Los proyectos de Business referencian sus propias capas y
+  `Core.Contracts`. Business usa `IPrivateImageFiles` para el almacenamiento
+  y `IAuditWriter` para registrar los cambios de catálogo.
 - **Dependencias de acceso entre módulos**. Notifications.Api, Reports.Api,
-  Permissions.Api y Documents.Api usan el contrato de operación y compilan sin
-  AccessControl.Api. Permisos y Documentos piden la revalidación de su operación
+  Permissions.Api y Files.Api usan el contrato de operación y compilan sin
+  AccessControl.Api. Permisos y Files piden la revalidación de su operación
   mediante Core.Contracts (ADR 037). Permisos resuelve la sucursal con el
-  directorio compartido. Business conserva referencias para integrar sus rutas.
+  directorio compartido. Business declara sus operaciones mediante
+  `OperationMetadata` y el Host registra sus rutas en el grupo autorizado.
 - **RD-12**: cada pieza tiene su proyecto de pruebas en `Tests/` y corre sin
   levantar la API.
 - Un solo reloj inyectable `IClock` para todo el sistema (RD-11); ninguna clase
@@ -1924,12 +1952,13 @@ pirry-ledger/
 │   └── requirements/               Requisitos originales
 ├── Src/
 │   ├── Core/
-│   │   ├── PirryLedger.Core.Contracts/          Persistencia, IClock, notificaciones, Auth (Operation, AccessLevel), Permissions (IPermissionAuthority, IPermissionRequestGateway)
+│   │   ├── PirryLedger.Core.Contracts/          Contratos de autorización, persistencia, archivos, auditoría y otros módulos
 │   │   ├── PirryLedger.Core.AccessControl/      Domain, Application, Infrastructure, Api
 │   │   ├── PirryLedger.Core.Notifications/      Domain, Application, Infrastructure, Api
 │   │   ├── PirryLedger.Core.Permissions/       Domain, Application, Infrastructure, Api (Asignación 2)
 │   │   ├── PirryLedger.Core.Reports/           Domain, Application, Infrastructure, Api
-│   │   └── PirryLedger.Core.Documents/         Domain, Application, Infrastructure, Api (Práctica 4)
+│   │   ├── PirryLedger.Core.Files/             Documentos en SeaweedFS e imágenes privadas en R2
+│   │   └── PirryLedger.Core.Audit/             Domain, Application, Infrastructure, Api (Asignación 4)
 │   ├── Business/
 │   │   └── PirryLedger.Business/                Domain (Invoice, máquina de estados), Application, Infrastructure, Api
 │   └── Host/
@@ -1937,7 +1966,8 @@ pirry-ledger/
 └── Tests/
     ├── PirryLedger.Business.Tests/              Proyecto de pruebas xUnit
     ├── PirryLedger.Core.AccessControl.Tests/    Proyecto de pruebas xUnit
-    ├── PirryLedger.Core.Documents.Tests/        Proyecto de pruebas xUnit (Práctica 4)
+    ├── PirryLedger.Core.Audit.Tests/            Proyecto de pruebas xUnit
+    ├── PirryLedger.Core.Files.Tests/            Proyecto de pruebas xUnit (Práctica 4)
     ├── PirryLedger.Core.Notifications.Tests/    Proyecto de pruebas xUnit
     ├── PirryLedger.Core.Permissions.Tests/      Proyecto de pruebas xUnit
     ├── PirryLedger.Core.Reports.Tests/          Proyecto de pruebas xUnit
@@ -2021,9 +2051,10 @@ Convención de los ADR: nombre de archivo y título en inglés, contenido en esp
 | Todo cambio de contraseña de un Estándar exige aprobación de un Administrador, y la aprobación ocurre antes de que el código llegue al correo | `docs/adr/014-password-change-permission.md` |
 | Imágenes del catálogo: bucket privado en Cloudflare R2, firma de descarga y sincronización por cursor de revisión | `docs/adr/015-imagenes-del-catalogo.md` |
 | Firma del cuerpo completo en las subidas a R2, en lugar de la firma por bloques | `docs/adr/016-full-payload-signing-for-r2-uploads.md` |
-| Documentos en SeaweedFS por el protocolo S3: pieza propia del Core, clave generada por el servidor y borrado lógico | `docs/adr/017-document-storage-in-seaweedfs.md` |
+| Files guarda los documentos en SeaweedFS mediante S3, con una clave generada por el servidor y borrado lógico | `docs/adr/017-document-storage-in-seaweedfs.md` |
 | Las migraciones se aplican dentro de la composición, con el comando `--migrate` y el servicio `migrate` | `docs/adr/018-migrations-inside-the-composition.md` |
 | El correo de la composición: bandeja local sin puerto publicado y enviador en un proceso aparte | `docs/adr/019-email-inside-the-composition.md` |
+| Files prepara y almacena las fotos. Business confirma el cambio del catálogo y su evento dentro de la misma transacción PostgreSQL. | `docs/adr/039-catalog-image-files-and-audit.md` |
 
 ---
 
@@ -2097,10 +2128,10 @@ estado y con el checklist de la rúbrica.
 > peticiones a `POST /api/auth/register` responden `404` desde ADR 013 y su
 > escenario de recuperación de contraseña ya no es el vigente desde ADR 014. Se
 > deja así a propósito: es la evidencia de lo que se entregó en esa práctica.
-> Para comprobar el API actual, usa
-> [PirryLedger.Host.http](#guía-http-manual) o
-> [PirryLedger.Permissions.http](#guía-http-de-la-práctica-2), que sí están
-> al día.
+> La colección `PirryLedger.Permissions.http` también es histórica. Ambas
+> colecciones incluyen la demostración retirada del resumen de ventas.
+> Para comprobar la API actual, usa [la guía HTTP manual](#guía-http-manual) y
+> [la sección de Gestión de permisos](#38-gestión-de-permisos-rf-gp-01-a-rf-gp-07).
 
 ### Pruebas
 
@@ -2844,14 +2875,21 @@ deciden transiciones: llaman al agregado, que delega en la máquina.
 | RD-09 | Usuarios y estados viven en PostgreSQL y sobreviven al reinicio de la aplicación. La clave y la versión de cada imagen del catálogo también (sección 3.15). |
 | RD-10 | La conexión, el primer Administrador, SMTP y el bucket de imágenes se configuran mediante variables de entorno (sección 1, paso 4). Las siete del bucket son obligatorias: sin alguna, la aplicación no arranca y dice cuál falta. |
 | RD-11 | Las fechas de dominio, tokens, sesiones y cambios de contraseña se registran en UTC mediante `IClock`. |
-| RD-12 | AccessControl, Notifications, Permissions, Documents y Business tienen suites unitarias que corren sin levantar la API completa (`dotnet test`). |
+| RD-12 | AccessControl, Notifications, Permissions, Files y Business tienen suites unitarias que corren sin levantar la API completa (`dotnet test`). |
 
 ### 3.8 Gestión de permisos (RF-GP-01 a RF-GP-07)
 
-Todo lo de esta sección se ejecutó contra la API levantada siguiendo los pasos 1
-a 7, y las salidas son reales. La colección de peticiones está en
-`Src/Host/PirryLedger.Host/PirryLedger.Permissions.http`: son las mismas, en
-orden, para quien prefiera el cliente HTTP de VS Code o el de JetBrains.
+Sigue los pasos 1 a 7 para levantar la API. El permiso de demostración
+`ViewSalesSummary` y su ruta `GET /api/permissions/sales-summary` se retiraron.
+La ruta devuelve `404`. Crear o aprobar una solicitud de ese permiso devuelve
+`400`. Las solicitudes anteriores se conservan y el Administrador puede
+rechazar las pendientes. Se conservan también las concesiones y los eventos de
+auditoría registrados, sin migración de datos.
+
+Antes de desplegar este cambio, publica una versión de `pirry-ledger-standard`
+que retire los botones **Solicitar acceso al resumen** y **Ver resumen de
+ejemplo** de **Mis solicitudes**. Las versiones que todavía muestran esos
+botones recibirán `400` al solicitar el permiso y `404` al abrir el resumen.
 
 Antes de empezar necesitas un usuario **activado** (paso 8) y el token del
 Administrador (sección [El primer Administrador](#el-primer-administrador)).
@@ -2861,7 +2899,7 @@ Administrador (sección [El primer Administrador](#el-primer-administrador)).
 ```powershell
 $solicitud = Invoke-RestMethod -Uri 'http://localhost:8090/api/permissions/requests' -Method Post `
   -Headers $estHeaders -ContentType 'application/json' `
-  -Body (@{ requestedPermission = 'ViewSalesSummary' } | ConvertTo-Json)
+  -Body (@{ requestedPermission = 'ChangePassword' } | ConvertTo-Json)
 ```
 
 ```
@@ -2931,18 +2969,13 @@ SELECT state, approver_id, rejection_reason FROM per_permission_requests WHERE i
 
 #### RF-GP-05 — el permiso queda aplicado sin ninguna intervención extra
 
-Inmediatamente después de la aprobación, el solicitante ya puede ejecutar la
-acción que pidió:
+Después de aprobar `ChangePassword`, el solicitante puede cambiar su contraseña
+una vez con `POST /api/auth/change-password`. La sección 3.3 explica el cuerpo
+de la petición y cómo comprobar que se consumió la concesión. Facturación aplica
+`CancelInvoice:<id>` al aprobar la solicitud y la factura queda en `Cancelled`
+en esa misma operación, como se describe en la sección de anulación de facturas.
 
-```powershell
-Invoke-RestMethod -Uri 'http://localhost:8090/api/permissions/sales-summary' -Headers $estHeaders
-```
-
-```
-200  {"date":"2026-10-20","totalInvoices":12,"totalAmount":3500,"branch":"Sucursal Principal"}
-```
-
-Antes de aprobar, esa misma ruta responde `403`. La fila que lo hace posible:
+Para consultar la concesión de cambio de contraseña antes de consumirla:
 
 ```sql
 SELECT u.email, g.permission_name, g.granted_by_user_id, g.granted_at_utc
@@ -3190,7 +3223,7 @@ PermissionNames.CancelInvoice(Guid.Parse("11111111-1111-1111-1111-111111111111")
 
 #### El catálogo
 
-`PermissionCatalog` acepta dos clases de nombre: los fijos (`ViewSalesSummary`)
+`PermissionCatalog` acepta dos clases de nombre: los fijos (`ChangePassword` y `ResetPassword`)
 y los que cumplen la regla `CancelInvoice:<guid canónico>`. Cualquier otro
 nombre se rechaza con `400` al crear la solicitud. La convención está
 implementada dos veces a propósito (`PermissionNames` en Contracts y
@@ -3641,9 +3674,9 @@ dotnet test Tests\PirryLedger.Core.AccessControl.Tests\PirryLedger.Core.AccessCo
 
 ### 3.15 Imágenes del catálogo
 
-Cada producto del catálogo puede tener una foto. La foto **no** es un atributo
-del producto: es una fila propia (`bil_product_images`) y los bytes viven en un
-bucket **privado** de Cloudflare R2 (ADR 015).
+Cada producto del catálogo puede tener una foto. Business registra la
+asociación en `bil_product_images`. Files prepara los bytes y los guarda en un
+bucket **privado** de Cloudflare R2 (ADR 015 y ADR 039).
 
 Lo que resuelve:
 
@@ -3651,7 +3684,7 @@ Lo que resuelve:
   La versión es el `sha256` de los bytes guardados y la calcula el servidor.
 - El bucket es **privado**: no hay URL pública. Para leer una foto hace falta
   una **firma** que genera el servidor.
-- La firma dura `PIRRY_LEDGER_IMAGE_SIGNATURE_MINUTES` (15 por defecto) y
+- La firma dura `PIRRY_LEDGER_IMAGE_SIGNATURE_MINUTES` (la plantilla propone 15) y
   **solo se firma lo que el cliente no tiene**.
 - El cliente **no dice qué fotos tiene**: manda el **cursor** que el servidor le
   dio la última vez y recibe lo que cambió. El delta lo calcula el servidor con
@@ -3818,20 +3851,21 @@ veces no llega a veinte.
 #### Las pruebas
 
 ```powershell
-dotnet test Tests\PirryLedger.Business.Tests\PirryLedger.Business.Tests.csproj --filter "FullyQualifiedName~Imagenes"
+dotnet test Tests/PirryLedger.Business.Tests/PirryLedger.Business.Tests.csproj --configuration Release --filter "FullyQualifiedName~Imagenes"
+dotnet test Tests/PirryLedger.Core.Files.Tests/PirryLedger.Core.Files.Tests.csproj --configuration Release --filter "FullyQualifiedName~PruebasDeAlmacenamientoDeImagen|FullyQualifiedName~PruebasDeMetadatosDeImagen|FullyQualifiedName~PruebasDeDependencias"
 ```
 
-Cuentan las reglas del dominio, la limpieza de metadatos, la firma, el
-historial del conjunto, la subida, la activación del producto y la
-sincronización. No necesitan base de datos, ni bucket, ni red (RD-12).
+Business prueba el historial, la subida, la auditoría, la activación y la
+sincronización. Files prueba la preparación, la firma y los límites entre
+proyectos. Las suites usan dobles y se ejecutan sin PostgreSQL ni un bucket
+real (RD-12).
 
 Las pruebas de acceso (`PruebasDeAccesoALasRutasDeImagenes`) sí levantan la
 aplicación, pero en memoria (`TestServer`): hacen peticiones HTTP de verdad
 contra las rutas de verdad, con la cabecera `Authorization` y el filtro de
 acceso de verdad. Comprueban que sin sesión la respuesta es `401`, que el
 token de un Estándar recibe `403`, que el del Administrador sube la foto, y
-que la sincronización se limita a 20 por IP. Tampoco necesitan base de datos,
-ni bucket, ni red.
+que la sincronización aplica el límite configurado por IP.
 
 ---
 
@@ -3864,12 +3898,11 @@ uno de sus criterios. Los tokens son los mismos que en la sección anterior.
 
 | Método | Ruta | Qué hace |
 |---|---|---|
-| `POST` | `/api/permissions/requests` | Crea una solicitud de permiso. Cuerpo `{"requestedPermission":"ViewSalesSummary"}`. Responde `202` con el id. |
+| `POST` | `/api/permissions/requests` | Crea una solicitud de permiso. Cuerpo `{"requestedPermission":"ChangePassword"}`. Responde `202` con el id. |
 | `GET` | `/api/permissions/requests/mine` | Lista las solicitudes del solicitante actual. Responde `200`. |
 | `GET` | `/api/permissions/requests/pending` | Lista solicitudes en `Pending`. Exige `Administrator`. |
 | `POST` | `/api/permissions/requests/{id}/approve` | Aprueba una solicitud pendiente. Aplica el permiso en la misma operación. Responde `204`. |
 | `POST` | `/api/permissions/requests/{id}/reject` | Rechaza con motivo escrito. Cuerpo `{"reason":"..."}`. Responde `204`. |
-| `GET` | `/api/permissions/sales-summary` | Ruta de demostración del sistema de permisos. Responde `200` con datos fijos (`date`, `totalInvoices`, `totalAmount`, `branch`). Exige el permiso `ViewSalesSummary` concedido. |
 
 ### Catálogo de productos
 
@@ -4162,9 +4195,10 @@ El índice único `ux_bil_product_images_vigente` es **parcial**: cubre
 mucho una foto vigente. Las fotos que ya salieron del conjunto se quedan como
 historial y puede haber varias para el mismo producto.
 
-El historial **es** el dato: cada cambio inserta una fila y la anterior solo
-registra la revisión en la que salió. No hay tabla de auditoría aparte
-(ADR 015).
+El historial de revisiones permite sincronizar las tablets. Cada subida
+inserta una fila y el retiro registra la revisión en la fila anterior. Los
+eventos con el actor del cambio se conservan en `aud_entries`, en la misma
+transacción PostgreSQL que confirma el cambio del catálogo (ADR 039).
 
 Las cuatro columnas que apuntan a un usuario (`requester_id`, `approver_id`,
 `user_id` y `granted_by_user_id`) **no tienen clave foránea** en la base: la

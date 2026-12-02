@@ -23,11 +23,11 @@
     <Project Path="Src/Core/PirryLedger.Core.Permissions/PirryLedger.Core.Permissions.Infrastructure/PirryLedger.Core.Permissions.Infrastructure.csproj" />
     <Project Path="Src/Core/PirryLedger.Core.Permissions/PirryLedger.Core.Permissions.Api/PirryLedger.Core.Permissions.Api.csproj" />
   </Folder>
-  <Folder Name="/Src/Core/PirryLedger.Core.Documents/">
-    <Project Path="Src/Core/PirryLedger.Core.Documents/PirryLedger.Core.Documents.Domain/PirryLedger.Core.Documents.Domain.csproj" />
-    <Project Path="Src/Core/PirryLedger.Core.Documents/PirryLedger.Core.Documents.Application/PirryLedger.Core.Documents.Application.csproj" />
-    <Project Path="Src/Core/PirryLedger.Core.Documents/PirryLedger.Core.Documents.Infrastructure/PirryLedger.Core.Documents.Infrastructure.csproj" />
-    <Project Path="Src/Core/PirryLedger.Core.Documents/PirryLedger.Core.Documents.Api/PirryLedger.Core.Documents.Api.csproj" />
+  <Folder Name="/Src/Core/PirryLedger.Core.Files/">
+    <Project Path="Src/Core/PirryLedger.Core.Files/PirryLedger.Core.Files.Domain/PirryLedger.Core.Files.Domain.csproj" />
+    <Project Path="Src/Core/PirryLedger.Core.Files/PirryLedger.Core.Files.Application/PirryLedger.Core.Files.Application.csproj" />
+    <Project Path="Src/Core/PirryLedger.Core.Files/PirryLedger.Core.Files.Infrastructure/PirryLedger.Core.Files.Infrastructure.csproj" />
+    <Project Path="Src/Core/PirryLedger.Core.Files/PirryLedger.Core.Files.Api/PirryLedger.Core.Files.Api.csproj" />
   </Folder>
   <Folder Name="/Src/Core/PirryLedger.Core.Audit/">
     <Project Path="Src/Core/PirryLedger.Core.Audit/PirryLedger.Core.Audit.Domain/PirryLedger.Core.Audit.Domain.csproj" />
@@ -45,7 +45,7 @@
     <Project Path="Tests/PirryLedger.Core.Reports.Tests/PirryLedger.Core.Reports.Tests.csproj" />
     <Project Path="Tests/PirryLedger.Business.Tests/PirryLedger.Business.Tests.csproj" />
     <Project Path="Tests/PirryLedger.Core.AccessControl.Tests/PirryLedger.Core.AccessControl.Tests.csproj" />
-    <Project Path="Tests/PirryLedger.Core.Documents.Tests/PirryLedger.Core.Documents.Tests.csproj" />
+    <Project Path="Tests/PirryLedger.Core.Files.Tests/PirryLedger.Core.Files.Tests.csproj" />
     <Project Path="Tests/PirryLedger.Core.Notifications.Tests/PirryLedger.Core.Notifications.Tests.csproj" />
     <Project Path="Tests/PirryLedger.Core.Permissions.Tests/PirryLedger.Core.Permissions.Tests.csproj" />
     <Project Path="Tests/PirryLedger.Core.Audit.Tests/PirryLedger.Core.Audit.Tests.csproj" />

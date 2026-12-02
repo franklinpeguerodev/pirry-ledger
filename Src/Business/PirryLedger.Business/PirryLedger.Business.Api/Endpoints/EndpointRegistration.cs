@@ -1,3 +1,4 @@
+using PirryLedger.Core.Contracts.Files;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
@@ -127,7 +128,7 @@ public static class EndpointRegistration
         endpoints.MapPut("/api/admin/products/{id:guid}/image", (
             Guid id,
             HttpContext context,
-            ProductImageOptions options,
+            IPrivateImageFiles options,
             SetProductImage useCase,
             CancellationToken cancellationToken) =>
             RunAsync(async () =>
@@ -478,14 +479,14 @@ public static class EndpointRegistration
                 new ErrorResponse(error.Message),
                 statusCode: StatusCodes.Status404NotFound);
         }
-        catch (ProductImageTooLargeException error)
+        catch (ImageTooLargeException error)
         {
             // 413: el archivo es una imagen valida pero no cabe.
             return Results.Json(
                 new ErrorResponse(error.Message),
                 statusCode: StatusCodes.Status413PayloadTooLarge);
         }
-        catch (UnsupportedProductImageException error)
+        catch (InvalidImageContentException error)
         {
             // 415: el archivo no es una imagen admitida.
             return Results.Json(
@@ -546,7 +547,7 @@ public static class EndpointRegistration
     // (1 MiB): una foto de 5 MiB no cabe en el general. El limite se levanta
     // solo en esta ruta y solo hasta el maximo configurado mas el margen de
     // las cabeceras del formulario.
-    private static void RaiseBodyLimit(HttpContext context, ProductImageOptions options)
+    private static void RaiseBodyLimit(HttpContext context, IPrivateImageFiles options)
     {
         var feature = context.Features.Get<IHttpMaxRequestBodySizeFeature>();
 
@@ -555,7 +556,7 @@ public static class EndpointRegistration
             return;
         }
 
-        feature.MaxRequestBodySize = options.MaxBytes + MultipartOverheadBytes;
+        feature.MaxRequestBodySize = options.MaxUploadBytes + MultipartOverheadBytes;
     }
 
     // Lee el archivo de la peticion. El cuerpo ya esta acotado por el limite
@@ -564,32 +565,32 @@ public static class EndpointRegistration
     // memoria.
     private static async Task<byte[]> ReadImageAsync(
         HttpRequest request,
-        ProductImageOptions options,
+        IPrivateImageFiles options,
         CancellationToken cancellationToken)
     {
         if (!request.HasFormContentType)
         {
-            throw new UnsupportedProductImageException("La peticion debe ser un formulario con el archivo.");
+            throw new InvalidImageContentException("La peticion debe ser un formulario con el archivo.");
         }
 
         var form = await request.ReadFormAsync(cancellationToken);
 
         if (form.Files.Count != 1)
         {
-            throw new UnsupportedProductImageException("La peticion debe llevar exactamente un archivo.");
+            throw new InvalidImageContentException("La peticion debe llevar exactamente un archivo.");
         }
 
         var file = form.Files[0];
 
         if (!string.Equals(file.Name, "file", StringComparison.Ordinal))
         {
-            throw new UnsupportedProductImageException("El archivo del formulario se llama 'file'.");
+            throw new InvalidImageContentException("El archivo del formulario se llama 'file'.");
         }
 
         using var buffer = new MemoryStream();
         await using var stream = file.OpenReadStream();
 
-        var limite = options.MaxBytes + 1;
+        var limite = options.MaxUploadBytes + 1;
         var chunk = new byte[81920];
         long total = 0;
 
@@ -606,9 +607,9 @@ public static class EndpointRegistration
             await buffer.WriteAsync(chunk.AsMemory(0, leidos), cancellationToken);
         }
 
-        if (total > options.MaxBytes)
+        if (total > options.MaxUploadBytes)
         {
-            throw new ProductImageTooLargeException(options.MaxBytes);
+            throw new ImageTooLargeException(options.MaxUploadBytes);
         }
 
         return buffer.ToArray();

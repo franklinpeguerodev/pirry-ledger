@@ -8,7 +8,6 @@ using PirryLedger.Business.Application.Ports;
 using PirryLedger.Business.Application.UseCases;
 using PirryLedger.Business.Domain.Ports;
 using PirryLedger.Business.Infrastructure.Persistence;
-using PirryLedger.Business.Infrastructure.Storage;
 
 namespace PirryLedger.Business.Infrastructure;
 
@@ -17,12 +16,10 @@ public static class DependencyInjection
     public static IServiceCollection AddBusiness(
         this IServiceCollection services,
         string connectionString,
-        ImageStorageConfiguration imageStorage,
         BusinessDayCalendar calendar,
         TransferVerificationWindow transferWindow)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionString);
-        ArgumentNullException.ThrowIfNull(imageStorage);
         services.AddSingleton(calendar);
         services.AddSingleton(transferWindow);
 
@@ -48,15 +45,6 @@ public static class DependencyInjection
         services.AddScoped<ManageBusinessDays>();
         services.AddScoped<IProductRepository, ProductRepository>();
         services.AddScoped<IProductImageRepository, ProductImageRepository>();
-
-        // El bucket de imagenes (ADR 015). El cliente del SDK es seguro para
-        // usar entre varios hilos, asi que hay una sola instancia.
-        services.AddSingleton<IImageStore>(_ => new R2ImageStore(imageStorage));
-
-        // Las reglas de la imagen que vienen de la configuracion.
-        services.AddSingleton(new ProductImageOptions(
-            imageStorage.MaxBytes,
-            imageStorage.SignatureMinutes));
 
         // Hoy la notificacion al Administrador es vacia: se encola y un proceso
         // aparte la manda (regla de seguridad). La implementacion real llega en

@@ -4,9 +4,8 @@ using PirryLedger.Core.Notifications.Infrastructure;
 using PirryLedger.Core.AccessControl.Api;
 using PirryLedger.Core.AccessControl.Application;
 using PirryLedger.Core.AccessControl.Infrastructure;
-using PirryLedger.Core.Documents.Application;
-using PirryLedger.Core.Documents.Infrastructure.Storage;
-using PirryLedger.Business.Infrastructure.Storage;
+using PirryLedger.Core.Files.Application;
+using PirryLedger.Core.Files.Infrastructure.Storage;
 
 namespace PirryLedger.Host;
 
@@ -126,7 +125,7 @@ internal static class EnvironmentConfiguration
     // subida falla con un 503 que nadie sabe explicar. Con las variables
     // obligatorias, el Host puede informar el problema al arrancar.
     //
-    public static ImageStorageConfiguration? ReadImageStorage(IConfiguration configuration)
+    public static R2StorageConfiguration? ReadImageStorage(IConfiguration configuration)
     {
         var accountId = configuration[R2AccountIdVariable];
         var accessKeyId = configuration[R2AccessKeyIdVariable];
@@ -155,7 +154,7 @@ internal static class EnvironmentConfiguration
             return null;
         }
 
-        return new ImageStorageConfiguration(
+        return new R2StorageConfiguration(
             accountId!.Trim(),
             accessKeyId!.Trim(),
             secretAccessKey!.Trim(),
